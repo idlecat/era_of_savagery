@@ -1,0 +1,56 @@
+## Inspect a saved game headless: who works at what, and the society model's prices.
+## $GODOT --headless --path . --script res://tools/inspect_save.gd -- --load=slot [--secs=N]
+## (--secs: play on that long first, autopilot as tools/pacing.gd: dilemmas take their first option)
+extends SceneTree
+
+const Sim = preload("res://scripts/sim.gd")
+const MapGen = preload("res://scripts/mapgen.gd")
+const Scenarios = preload("res://scripts/scenarios.gd")
+const Cultures = preload("res://scripts/cultures.gd")
+const SaveGame = preload("res://scripts/save_game.gd")
+
+func _initialize() -> void:
+	var a := {}
+	for s in OS.get_cmdline_user_args():
+		var kv := s.trim_prefix("--").split("=", true, 1)
+		a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var data: Dictionary = SaveGame.read(a.get("load", "autosave1"))
+	if data.is_empty():
+		print("no such save")
+		quit()
+		return
+	var st: Dictionary = data["settings"]
+	Cultures.apply(st.get("culture", ""))
+	if MapGen.SIZES.has(st["map"]): MapGen.generate(st["map"], st["tribes"], st["seed"], str(st.get("land", "parkland")))
+	else: Scenarios.apply(st["map"])
+	var sim = Sim.new()
+	sim.new_game()
+	SaveGame.decode_into(sim, data["sim"])
+	sim.paused = false
+	var t := 0.0
+	while t < float(a.get("secs", "0")):
+		if sim.pending_event != "": sim.resolve_event(sim.pending_event, 0)
+		sim.paused = false
+		sim.tick(0.1)
+		t += 0.1
+	var soc = sim.soc
+	print("day %d  people %d  grown %d" % [sim.day(), sim.living().size(), soc._grown_ups()])
+	var jobs := {}
+	for u in sim.living():
+		var k: String = str(u.job.get("type", "none"))
+		if k == "craft": k += ":" + str(u.job.get("good", "?"))
+		if k == "gather": k += ":" + str(u.job.get("res", u.carry_kind))
+		if u.job.get("leisure", false): k += " (leisure)"
+		if u.career != "": k += " [" + u.career + "]"
+		jobs[k] = int(jobs.get(k, 0)) + 1
+	var ks := jobs.keys()
+	ks.sort_custom(func(x, y): return jobs[x] > jobs[y])
+	for k in ks: print("  %3d  %s" % [jobs[k], k])
+	var h: Dictionary = soc.hands_now()
+	var w: Dictionary = soc.weights(false)
+	print("hands now: ", h)
+	print("weights: ", w)
+	for g in soc.GOODS:
+		print("  %s: stock %.0f target %.0f coverage %.2f price %.3f" % [g, float(sim.stock.get(g, 0)), soc.good_target(g), soc.coverage_of(g), soc.good_weight(g, w, h)])
+	print("job_secs %s  rate tools %.2f" % [soc.S["work"]["job_secs"], soc.rate_of("tools")])
+	quit()

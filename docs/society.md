@@ -1239,6 +1239,26 @@ tools, the plough, irrigation: the productivity budget of §3) and the city's la
 challenge level if wanted (`society.json work.by_challenge`).
 
 
+### 14.20 Step 0 for households: the toolmakers' glut (2026-11-28)
+
+The 120-day city (seed 2, 139 people) had 60 people making tools with 116 in store. Not the
+tools' price itself (0.08 against the cookhouse's 21.9): the cookhouse and order have few
+places, so the Steward took the next best, and **a good's price never fell as makers were
+placed**: its coverage read the store only, not the makers at work, so it was the one price
+that stayed up and took every hand left over. Every other need counts the hands on it.
+Fixed by the model's own terms (`society.gd good_weight`, `good_target`): a good's coverage
+is the store plus a day of what its makers at work make, and a tool is wanted by those at the
+work it serves (`avg_users`, averaged over the rounds), not by every grown-up.
+
+Counting the hands at art (comfort) the same way was tried and left out: alone it took skill
+sensitivity to 0.15 and the hoarder's famine to 50% (8 runs each); art is mostly taken up
+idly, so its price is not the sink. 12 days, 8 runs: steward 0% famine, 0 hours of empty
+stores (6 before); hoarder 13% famine (in band); skill sensitivity 0.52 (0.80). 60 days,
+8 seeds: 76 people (69), 69-85, none died out. 120 days, seed 2: 144 people (139), 9 deaths
+(16), no one making tools (60) with 60 tools for 65 users and the price rising again.
+`tools/inspect_save.gd` reads a save headless (who works at what, each price); `tools/pacing.gd
+--save=slot` saves the end of a run to open in the game.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

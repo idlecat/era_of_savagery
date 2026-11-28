@@ -30,6 +30,7 @@ var _hand_s := {} # resource -> hand-seconds spent on it since the last measure
 var _measure_t := 0.0
 var placed := {} # choice -> hands placed this round (counted before the next)
 var avg_hands := {} # choice -> hands on it, averaged over the last avg_secs (short jobs, like a carving, come and go)
+var avg_users := {} # good -> hands at the work it serves (its `uses`), averaged like avg_hands: who wants a tool
 var last := {} # choice -> weight, the last round (for a game master and the HUD)
 
 func _init(s) -> void:
@@ -465,6 +466,11 @@ func round_start(dt: float) -> void:
 	measure(h, dt)
 	var k := clampf(dt / float(S["work"]["avg_secs"]), 0.0, 1.0)
 	for c in S["work"]["hand_needs"]: avg_hands[c] = lerpf(float(avg_hands.get(c, 0.0)), float(h.get(c, 0)), k)
+	for gd in GOODS:
+		if not GOODS[gd].has("uses"): continue
+		var users := 0.0
+		for res in GOODS[gd]["uses"]: users += float(h.get(res, 0))
+		avg_users[gd] = lerpf(float(avg_users.get(gd, users)), users, k)
 	# daily goods are used up: wear of what is wanted, a day
 	var g := str(S["comfort"]["good"])
 	if float(sim.stock.get(g, 0.0)) > 0.0:
@@ -496,8 +502,9 @@ func self_work(u: E.Unit) -> bool:
 func can_make(good: String) -> bool:
 	return GOODS.has(good) and sim.story.holds(GOODS[good].get("when", {}))
 
-## How many of `good` the tribe wants: per_worker for each grown-up. The count is kept for
-## the tick: the Steward's round asks for it for every good and every hand placed.
+## How many of `good` the tribe wants: per_worker for each who uses it: the hands at the work
+## it serves (averaged over the rounds), or for a good `for` all, everyone. The grown-ups'
+## count is kept for the tick: the Steward's round asks for it for every good and hand placed.
 var _cache_grown := 0
 var _cache_grown_t := -1.0
 func _grown_ups() -> int:
@@ -509,7 +516,10 @@ func _grown_ups() -> int:
 	_cache_grown_t = sim.time if sim.in_tick() else -1.0
 	return n
 func good_target(good: String) -> float:
-	var n: float = float(sim.living().size()) if GOODS[good].get("for", "") == "all" else float(_grown_ups()) # (a good for all is wanted by children too)
+	var n: float
+	if GOODS[good].get("for", "") == "all": n = float(sim.living().size()) # (a good for all is wanted by children too)
+	elif GOODS[good].has("uses"): n = float(avg_users.get(good, 0.0)) # (a tool is wanted by those at the work it serves, not by everyone)
+	else: n = float(_grown_ups())
 	return maxf(1.0, n * float(GOODS[good]["per_worker"]))
 
 ## A good's coverage: what is in store against what the tribe wants.
@@ -568,9 +578,10 @@ func tick(dt: float) -> void:
 func good_weight(good: String, w: Dictionary, hands: Dictionary) -> float:
 	if not can_make(good) or not sim.can_afford(GOODS[good]["cost"]): return 0.0
 	var gd: Dictionary = GOODS[good]
-	var c := coverage_of(good)
 	var made := float(S["work"]["job_secs"]) / float(gd["work"]) # (a full-time maker's day)
-	var dc := made / good_target(good)
+	var target := good_target(good)
+	var c := clampf((float(sim.stock.get(good, 0.0)) + float(hands.get(good, 0)) * made) / target, 0.0, 1.0) # (the stock and what the makers at it now will add: the price falls as makers are placed, like every other need's)
+	var dc := made / target
 	if gd.has("spoil"): # (stored food keeps: food's value, the more so with the stores to keep)
 		return value("food_now") * 0.3 * float(sim.living().size()) * (M.benefit(c + dc) - M.benefit(c))
 	if gd.has("cold"): # (worn against the cold: warmth's value, the more so with a winter ahead)

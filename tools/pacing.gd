@@ -2,7 +2,8 @@
 ## much went wrong (hardships, deaths) and how the tribe stood (food, people, mood). Used to
 ## see whether the game has long dead stretches or pile-ups of trouble (a director's job).
 ##
-## $GODOT --headless --path . --script res://tools/pacing.gd -- --days=20 --seed=1 --level=normal [--map=the_ford|standard...] [--out=/path.csv] [--dt=0.1]
+## $GODOT --headless --path . --script res://tools/pacing.gd -- --days=20 --seed=1 --level=normal [--map=the_ford|standard...] [--out=/path.csv] [--dt=0.1] [--save=slot]
+## (--save: the game at its end as a save slot, to open in the game: `$GODOT --path . -- --load=slot`)
 ##
 ## Autopilot: a Steward is appointed (the economy runs), dilemmas take their first option,
 ## contract emergencies their first allowed effect, and emergency mode runs with no orders.
@@ -62,6 +63,11 @@ func _initialize() -> void:
 			if sim.living().is_empty(): break
 			_new_day(sim)
 	if not cur.is_empty() and int(cur["day"]) <= days and sim.time >= end_t: _close_day(sim)
+	if a.has("save"): # (the settings main.gd rebuilds the map from)
+		var SaveGame = preload("res://scripts/save_game.gd")
+		var settings: Dictionary = SaveGame.settings_for(m, int(a.get("tribes", "3")) if MapGen.SIZES.has(m) else 0, sd, a.get("culture", ""), a.get("land", "random"))
+		var err: String = SaveGame.write(a["save"], sim, settings)
+		print("pacing: saved to slot %s %s" % [a["save"], err])
 	var out: String = a.get("out", "")
 	var csv := "seed,level,day,events,danger,warn,nature,crises,deaths,food,food_cap,pop,pop_cap,wood,fields,field_hands,mood,rivals_pop,rival_max,rival_cap,rival_warriors,rival_homes,rival_era,rivals_left,what\n"
 	for r in day_rows:

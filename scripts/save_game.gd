@@ -18,6 +18,10 @@ static func path_of(slot: String) -> String: return "%s/%s.sav" % [DIR, slot]
 
 ## Save `sim` (made from `settings`) into `slot`. `extra` rides along (the camera...).
 ## Returns "" or an error.
+## The New Game settings a save keeps and main.gd rebuilds the map from (one place for their keys).
+static func settings_for(map: String, tribes: int, seed_n: int, culture: String, land := "random") -> Dictionary:
+	return {"map": map, "tribes": tribes, "seed": seed_n, "culture": culture, "land": land}
+
 static func write(slot: String, sim, settings: Dictionary, extra := {}) -> String:
 	if not _slot_ok(slot): return "Bad slot name"
 	DirAccess.make_dir_recursive_absolute(DIR)

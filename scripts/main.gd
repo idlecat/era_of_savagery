@@ -752,6 +752,10 @@ func _debug_shot(args: Dictionary) -> void:
 					t += STEP
 				hud._close_modal()
 				world.focus_on(c.site)
+	if args.get("demo", "") == "" and args.has("zoom"): # (a loaded game: --load=slot --zoom=Z, the camera on the village)
+		hud._close_modal()
+		world.cam.zoom = Vector2(float(args["zoom"]), float(args["zoom"]))
+		world.focus_on(sim.D.VILLAGE + Vector2(0, 60))
 	if args.has("place"): # placing a building: its ghost at --at=x,y from the village (default 180,140)
 		var off: PackedStringArray = str(args.get("at", "180,140")).split(",")
 		var gp: Vector2 = sim.D.VILLAGE + (Vector2(float(off[0]), float(off[1])) if off.size() == 2 else Vector2(180, 140))
