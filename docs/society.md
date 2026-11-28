@@ -6,7 +6,8 @@ fixed its units and double counting after two reviews; draft 5 is a two-model br
 (claude and pi, three rounds): R as the food share, a budget that multiplies
 to ×3, order's two thresholds, a growth channel, food's two-window allocation weight,
 health's climb as care; then a pass against the other docs (walking's hunger, the City
-row, culture packs and the budget). §13 lists what is settled and what is open.
+row, culture packs and the budget). §13 lists what is settled and what is open. §14 logs
+what building it found; §15 plans households, each family acting in its own interest.
 
 The question: as the tribe learns, fewer hands are needed for food, and the freed hands
 make the tribe richer, healthier, safer, better kept. How much richer, at what cost, and
@@ -601,7 +602,8 @@ growth channel's value is fitted to the same shape: births clear deaths by a lit
 while the ceiling is far, and sit level with them at it (§13).
 
 **Ownership**: one communal store in the first cut; households keeping part of their
-trade's output (a ranked culture: an incentive, and inequality as a cost on order) later.
+trade's output (a ranked culture: an incentive, and inequality as a cost on order) later:
+planned in §15.
 
 **Neighbours read wealth**: trade grows with it, and so do raids (safety's demand).
 
@@ -690,7 +692,7 @@ section named; `git log -p -- docs/society.md` has the argument):
   Growth (births, leavers, comers) is its own channel; its value is fitted so births
   clear deaths by a little while the ceiling is far and sit level with them at it; a
   culture that values numbers raises it, a leaning like §3's culture factor.
-- **One communal store first**; households later.
+- **One communal store first**; households later (planned in §15).
 
 **Units and counting**
 
@@ -1236,3 +1238,203 @@ tools, the plough, irrigation: the productivity budget of §3) and the city's la
 `births.per_lines` and the food-security ramp it is the designer's next call (open #12), by
 challenge level if wanted (`society.json work.by_challenge`).
 
+
+## 15. Households: each family in its own interest (plan, 2026-11-28)
+
+**Why.** In the first cut one rule decides every hand: the tribe's price times the person's
+productivity (§8), and in practice the Steward reads it for everyone. At 100+ people the
+village looks like one mind moving pieces: no one shirks, haggles, gets rich or leaves for
+a better life, and no one builds anything the Steward didn't plan. §10 left ownership for
+later ("households keeping part of their trade's output"); this section plans it. It is a
+plan to iterate on, not settled; the open questions are in §15.11.
+
+**The idea in one line:** the tribe's prices stay the signal, but **each person reads them
+through their own interest**: what they keep of what they make, what they like doing, what
+it costs them. The first cut is the limit of this model where everything is shared and
+everyone cares for the whole, so nothing that works today has to be thrown away.
+
+### 15.1 What stays, what changes
+
+- **Stays:** the nine needs, coverage, benefit, the six channels, and the price
+  `V × N × ΔB` (§4, §5, §8), still computed once a round (`soc.round_start`). Prices remain
+  the one signal everyone reads; no rule is added for one case (the invisible hand, §8).
+- **Changes:** *who* weighs the price and *what share of it is theirs*. The Steward goes from
+  placing every idle hand to running the commons: public works paid from tribute (§15.5).
+- **One person is one household** (each person is a family line already, children
+  included): no separate household entity, no marriages. A household's state is on the
+  person and is saved like the rest (lowercase vars).
+
+### 15.2 Income: the share kept
+
+Work is valued at the price of what it supplies: a hand's day on need j is worth
+`p_j × s_u(j)`, the price times their own supply. Of that:
+
+- the worker **keeps** `keep`: it goes to their purse (`u.wealth`, in the same value units
+  as §10's wealth);
+- the **commons** gets `1 − keep` as tribute: the common stores (the goods themselves stay
+  in `sim.stock`, as now) and a public purse for public works.
+
+`keep` is set **by level** (`society.json households.keep`): a band shares all (0), a
+village keeps a little (~0.3), a town most (~0.6). The Council's policies move it (a
+tribute policy: heavy, light, tithe in food...), so it is a lever with a cost either way.
+
+In a band the reward for work is **esteem**, not wealth: work for the commons raises
+morale and bonds with those who gain by it (`u.morale`, `u.bonds`, already there). Esteem
+is the band's currency; wealth replaces it slowly as the share kept rises.
+
+### 15.3 The choice: each person's own payoff
+
+A person choosing work (when idle, as now) weighs each job j:
+
+```
+U_u(j) = p_j × s_u(j) × (keep + (1 − keep) × civic_u)   what the work earns them, and what they care that it earns everyone
+       + taste_u(j)                                        what they like: calling, traits, friends and kin working there
+       − cost_u(j)                                         the walk, the risk (weigh.gd), fatigue for heavy work
+```
+
+- **civic_u**, how much they care for the commons' gain, is the scale lever. It is high in
+  a band, where everyone sees everyone's work, and falls as the tribe outgrows that:
+  `civic = civic_band / (1 + (N / n0)^k)`, raised by order's coverage (watched work:
+  `order_coverage()`), and leaned by traits (devout up, lazy down; a culture pack may add
+  generous or greedy). `n0` is a Dunbar-like size, tunable (~60-150).
+- **taste_u(j)**: the calling points they have at the trade (`u.calling`), their traits
+  (gluttonous to food, devout to rites, belligerent to the hunt and arms, cautious to
+  building and stores, lazy to light work), friends and kin at the same work (`u.bonds`,
+  `parent_id`), the parent's trade. Small next to the price, so it shapes ties, not famines.
+- **cost_u(j)**: the walk in time times labour's price, the risk from `weigh.appraise`, and
+  fatigue for heavy work (`u.fatigue`).
+- **A soft choice**, not the maximum: `P(j) ∝ exp(U_u(j) / T)`, T tunable (`temper`). People
+  mostly take their best work, not always, so the village stays lively. The draw uses the
+  sim's seeded RNG, so a seed still plays the same game (`test_determinism`).
+
+**The first cut is the limit:** with `keep = 0`, `civic = 1`, no taste or cost and T → 0,
+U is today's `best_for`: price × productivity. So the households model can go in one knob
+at a time, measured against today's balance at each step.
+
+**The Steward fades with size.** The share of the idle the Steward places is `civic`
+(all in a band, few in a town). The rest choose for themselves by U. The Steward keeps
+the public works crews (§15.5) and advice.
+
+### 15.4 Spending: what a purse buys
+
+A purse is worth something only if it buys things a household wants. In order of the work:
+
+1. **A better home**: a household with enough in its purse upgrades its home (hut → large
+   hut, a longhouse for kin). Room for births and comfort for the kin.
+2. **Private buildings that pay**: a tavern (brewing turns surplus grain into comfort:
+   patrons pay the owner), a workshop (its trade's productivity, the potters' yard and
+   weavers' hall of step 5), a market stall. A household builds one when the purse covers
+   its cost with a margin and it pays back over its life (`society_model.payback`): its
+   income against its cost. It is built by hands it hires, paid from the purse at the
+   going price, so builders see a wage like any other price.
+3. **Goods** (stage 4 of §15.10): tools, cloth, pots owned by the household, not the
+   common stock.
+4. **Feasts and gifts**: esteem and bonds; a rich family may fund a festival.
+
+**Public goods are the Council's.** Walls, roads, granaries, the council ring, temples:
+everyone gains and no one household gains enough to pay, so they are built from tribute by
+price (step 10's rule, §14.15, §14.18) and payback against their cost. This is how walls
+and roads come: the safety price rises as rival bands grow, the walk's price as the town
+spreads, and once their payback clears the cost the Council raises them. Taverns, markets
+and workshops come from households, because they pay their owners.
+
+### 15.5 Prices: from the planner's to the market's
+
+- **First cut: the planner's prices for all.** `V × N × ΔB` already falls as a need is
+  covered, so it acts as a demand curve. Households only respond to it. The tools glut
+  (60 of 139 making tools at day 120, §14.19's city run) is a wrong price to fix first, not
+  something households should hide: with a right price, toolmakers would leave as it falls.
+- **Later, private goods priced by trade.** Once households own goods (stage 4), a private
+  good's price moves each round with what households want against what is offered:
+  `p ← p × (1 + k × (demand − supply) / supply)`, clamped. Public needs (safety, order, the
+  walk, the stores) keep the planner's price, paid from tribute.
+
+### 15.6 What it should produce (§11's loops, and new ones)
+
+Without a rule of their own:
+
+- **Shirking at scale**: as civic falls and keep is low, a big tribe's people take more
+  leisure and the easiest work. Order (keepers, the council ring) or a higher keep wins
+  the work back. Order's demand rises with size for a reason (§6).
+- **Specialisation**: what pays its holder best is kept up; a craft no one buys is dropped.
+- **Inequality**: skilled and lucky households grow rich. Envy is a cost: the poor's
+  contentment falls by the spread of purses (a Gini term in `mood_term`), and order's
+  demand rises with it.
+- **Leaving**: a household whose standard falls below a neighbour's leaves (already in the
+  growth channel); a rich family taxed hard may found an outpost.
+- **Disputes**: high tribute with low civic raises a Council dilemma (a strike, a refusal),
+  in the shared dilemma format (`config/dilemmas.json`).
+- **Patronage**: a rich craftsman pays a pupil (the `train` service, with a purse).
+
+### 15.7 The parameters (`society.json households`, all tunable)
+
+| Key | What it sets | To start |
+|---|---|---|
+| `keep` per level | the share of their work's value a household keeps | band 0, village 0.3, town 0.6 |
+| `civic_band`, `n0`, `k` | care for the commons, and the size where it halves | 1.0, ~100, 2 |
+| `civic_order` | how much order's coverage raises civic | 0.5 |
+| `traits` | each trait's lean on civic and on taste per need | small, ±0.1-0.3 |
+| `taste` | weight of calling, kin and friends | ~10% of a typical price |
+| `temper` (T) | how often people pick less than their best | fitted so ~70-80% take their best |
+| `steward_share` | the Steward's share of placing, as civic | = civic |
+| `envy` | contentment lost per unit of Gini | fitted |
+| `build_margin` | purse over cost before a household builds | 1.5 |
+| `price_k`, `price_clamp` | how fast a traded price moves, and its limits | 0.1, ×0.25-×4 |
+
+They are tunables in the sense of `make_it_fun.md`: chosen by the measures, per challenge
+level if wanted (`work.by_challenge`).
+
+### 15.8 Cost and determinism
+
+- **Performance:** prices once a round, as now. A person decides only when idle, over the
+  jobs open to them (about a dozen), so each decision is small and the whole is O(people).
+  No rule loops over everyone for each person (purses for the Gini are summed once a round).
+  `test_perf` guards it.
+- **Determinism:** the soft choice draws from the sim's seeded RNG; `test_determinism`.
+- **Saving:** `u.wealth` and the public purse are lowercase and saved; the config is
+  UPPERCASE or `Config` data.
+
+### 15.9 For a game master
+
+- `soc.summary()` gains the households: total and public purse, the Gini, the richest
+  households, keep, civic, the share the Steward places, traded prices.
+- Story actions and conditions: `give_wealth` (to a person or the commons), `tribute`
+  (set by policy), conditions on `gini` and `public_wealth`.
+- Policies: tribute heavy or light, common land or household plots, price limits.
+
+### 15.10 Order of work
+
+Each stage is measured as now: the tests, G1's bands (`tools/metrics.gd`), 8 seeds × 60
+days with no band dying out, the 120-day city run (`tools/pacing.gd --save`, opened in the
+game), and the baseline rewritten.
+
+0. **Fix the tools price** (prerequisite): 60 of 139 making tools at day 120 means the
+   price over a tool's life is wrong at size.
+1. **The personal choice**: taste, cost and the soft choice, with keep 0 and civic 1.
+   Should leave the balance about where it is, while the village looks less uniform.
+2. **Purses and civic**: keep by level, civic falling with N and rising with order, the
+   Steward's share fading, a tribute policy. Check that a self-interested town still farms
+   (food's price must rise fast enough when stores fall).
+3. **Spending**: home upgrades, then the tavern with brewing, then workshops; public works
+   by price and payback from the public purse (walls, roads).
+4. **Owned goods and traded prices**: tools, cloth and pots owned by households, prices that
+   move with trade, a market where they meet.
+5. **The consequences**: envy and the Gini, leaving, disputes as dilemmas, patronage.
+
+### 15.11 Open questions
+
+- **H1. A purse in value, or goods owned?** The first cut keeps the goods common and
+  the purse a number. Is a number enough until stage 4, or does a purse that buys nothing
+  real feel empty?
+- **H2. Does food still pay?** If crafts pay their holders more than food does, a
+  self-interested town may farm too little. The price falls only as a need is covered, so
+  food's price should climb as stores fall. The calculator should show the share of food
+  hands under keep and civic before stage 2. Fallback: tribute in kind (food) or common
+  fields.
+- **H3. Who owns the land?** Common fields (worked for the commons, the band's way) or
+  household plots (farming pays the farmer, a strong incentive, and a reason for land
+  disputes)? Maybe a policy.
+- **H4. Esteem as a currency**: is morale and bonds enough for a band, or does esteem
+  need its own number (standing, a voice at the Council)?
+- **H5. What the player sees**: a household's purse on the person's sheet, the Gini and
+  public purse on a Society panel, who built the tavern in the chronicle.
