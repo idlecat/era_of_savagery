@@ -45,8 +45,8 @@ func weapon(u: E.Unit) -> Dictionary: return sim.arms.ranged(u)
 ## config's solo_margin, blow for blow (from afar, with their weapon, if an archer).
 func can_solo(u: E.Unit, p: E.Predator) -> bool:
 	var al: Dictionary = C["alone"]
-	var hit: float = sim.unit_atk(u) * (10.0 / (10.0 + p.def)) / maxf(0.1, sim.arms.cd(u))
-	var bitten: float = p.atk * (10.0 / (10.0 + sim.unit_def(u))) / 1.25
+	var hit: float = sim.unit_atk(u) * sim.armor_mult(p.def) / maxf(0.1, sim.arms.cd(u))
+	var bitten: float = p.atk * sim.armor_mult(sim.unit_def(u)) / 1.25
 	if hit <= 0.0: return false
 	return u.hp / maxf(bitten, 0.01) >= p.hp / hit * float(al["solo_margin"])
 
@@ -250,7 +250,7 @@ func _shoot(u: E.Unit, p: E.Predator, b: Dictionary, w: Dictionary, dt: float) -
 	u.doing = "fight"
 	if u.cd > 0: return
 	u.cd = sim.arms.cd(u)
-	var dmg: float = sim.unit_atk(u) * randf_range(0.8, 1.2) * (10.0 / (10.0 + p.def)) # (unit_atk holds the weapon)
+	var dmg: float = sim.unit_atk(u) * sim.blow_roll() * sim.armor_mult(p.def) # (unit_atk holds the weapon)
 	var crit: bool = randf() < 0.04 * u.lv(str(a["skill"])) + sim.arms.crit(u)
 	shots.append({"from": u.pos, "to": p.pos, "t": 0.0, "life": float(a["flight"]), "weapon": str(w["id"])})
 	sim.arms.used(u)

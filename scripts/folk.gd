@@ -168,7 +168,7 @@ func come_of_age(u: E.Unit) -> void:
 	sim.remember(u, tr("came of age before the whole tribe on Day %d") % sim.day(), 7)
 	sim.add_log(tr("%s comes of age. The tribe gathers at the fire to welcome a new grown member.") % tr(u.name), "story", [u])
 	sim.popup(u.pos + Vector2(0, -30), tr("%s comes of age!") % tr(u.name), Color("#ffd6f0"), true)
-	sim.devotion = minf(100.0, sim.devotion + 2)
+	sim.add_devotion(2)
 	lift(5.0)
 	sim.life.praise(u, "come_of_age")
 
@@ -269,7 +269,7 @@ func _masterpiece(u: E.Unit, kind: String) -> void:
 	var what: String = names.pick_random()
 	treasures.append({"name": what, "maker": u.name, "day": sim.day()})
 	lift(float(F["art"]["masterpiece"]["mood"]))
-	sim.devotion = minf(100.0, sim.devotion + float(F["art"]["masterpiece"]["devotion"]))
+	sim.add_devotion(float(F["art"]["masterpiece"]["devotion"]))
 	sim.remember(u, tr("made the %s, a treasure of the tribe, on Day %d") % [tr(what), sim.day()], 8)
 	sim.inv.feat("masterpiece", tr("Made a masterpiece: the %s") % tr(what), u,
 		{"desc": tr("A treasure of the tribe, made by %s. The whole tribe comes to see it, and its mood rises.") % tr(u.name)})

@@ -52,7 +52,7 @@ var paused := false
 var speed := 1.0
 var stock := {"food": 45.0, "wood": 35.0, "lore": 0.0, "stone": 0.0, "herbs": 0.0, "copper": 0.0, "tin": 0.0, "goods": 0.0, "tools": 0.0, "hides": 0.0, "cloth": 0.0, "pots": 0.0}
 var known_finds := {} # find id -> day discovered
-var mushroom_loads := 0 # the tribe learns which mushrooms are safe
+var find_loads := {} # find id -> loads stored so far (a find's `risk`: the tribe learns which are safe)
 var find_t := 0.0
 var smelter_day := 0
 var devotion := 0.0
@@ -844,6 +844,20 @@ func struct_near(type: String, p: Vector2, r: float) -> bool:
 	return false
 
 # ------------------------------------------------------------------ stats
+## How much of a blow gets through a defence `def` (rules.json combat.armor): armor / (armor + def).
+func armor_mult(def: float) -> float:
+	var k := float(RULES["combat"]["armor"])
+	return k / (k + def)
+
+## A blow's roll: a random factor in rules.json combat.spread.
+func blow_roll() -> float:
+	var sp: Array = RULES["combat"]["spread"]
+	return randf_range(float(sp[0]), float(sp[1]))
+
+## Raise the tribe's devotion by x, never past rules.json devotion.max.
+func add_devotion(x: float) -> void:
+	devotion = minf(float(RULES["devotion"]["max"]), devotion + x)
+
 func unit_atk(u: E.Unit) -> float:
 	var a := u.atk * (1.0 + 0.15 * u.lv("combat"))
 	if has_tech("tools"): a += 2
@@ -1252,7 +1266,7 @@ func update_unit(u: E.Unit, dt: float) -> void:
 			u.face = p.pos if close else null
 			if close and u.cd <= 0:
 				u.cd = arms.cd(u)
-				var dmg := unit_atk(u) * randf_range(0.8, 1.2) * (10.0 / (10.0 + p.def)) * hunt.dmg_mult(u, p)
+				var dmg := unit_atk(u) * blow_roll() * armor_mult(p.def) * hunt.dmg_mult(u, p)
 				var crit := randf() < 0.05 * u.lv("forage") + arms.crit(u)
 				arms.used(u)
 				damage_pred(p, dmg * 1.8 if crit else dmg, u, crit)
@@ -1310,7 +1324,7 @@ func update_unit(u: E.Unit, dt: float) -> void:
 				var boost := ritual_mult(u.pos)
 				if evo.has_trad("ancestor_rites"): boost *= 1.3
 				stock["lore"] += dt * 0.22 * (1.0 + 0.2 * u.lv("lore")) * boost
-				devotion = minf(100.0, devotion + dt * 0.07 * (1.0 + 0.1 * u.lv("lore")) * (1.3 if evo.has_trad("ancestor_rites") else 1.0) * inv.mul("devotion"))
+				add_devotion(dt * 0.07 * (1.0 + 0.1 * u.lv("lore")) * (1.3 if evo.has_trad("ancestor_rites") else 1.0) * inv.mul("devotion"))
 				evo.practice(u, "ritual", dt)
 				evo.drift("spiritual", 0.01 * dt)
 				gain_xp(u, "lore", dt * 0.6)
@@ -1407,7 +1421,7 @@ func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 			set_job(u, {})
 			popup(u.pos + Vector2(0, -30), tr("Needs Polished Stone Tools") if fd.get("needs", "") == "tools" else tr("The river is frozen"), Color("#ff9b7a"))
 			return
-	var near: float = {"tree": 16.0, "boulder": 16.0, "fish": 34.0}.get(n.kind, 14.0)
+	var near: float = D.node_kind(n.kind, "near")
 	if approach(u, gather_spot(u, n, near, int(j.get("slot", 0))), 6.0, dt):
 		if n.kind == "deer": # the hunt
 			evo.practice(u, "hunt", 3.0)
@@ -1421,14 +1435,14 @@ func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 			if randf() < 0.05 * u.lv("forage"):
 				popup(u.pos + Vector2(0, -30), tr("Lethal strike!"), Color("#ffb36b"))
 				n.amount += 5
-		u.act = fd["act"] if not fd.is_empty() else {"tree": "Chopping wood", "carcass": "Butchering game", "boulder": "Quarrying stone"}.get(n.kind, "Picking berries")
-		u.doing = {"tree": "chop", "carcass": "butcher", "boulder": "quarry"}.get(n.kind, "pick")
+		u.act = fd["act"] if not fd.is_empty() else D.node_kind(n.kind, "act")
+		u.doing = D.node_kind(n.kind, "doing")
 		u.face = n.pos # (they work with their eyes on what they are taking)
-		var base: float = fd["rate"] if not fd.is_empty() else {"tree": 1.2, "carcass": 1.4, "boulder": 0.6}.get(n.kind, 1.0)
+		var base: float = fd["rate"] if not fd.is_empty() else D.node_kind(n.kind, "rate")
 		var rate := base * float(soc.work_val("gather").get(j["res"], 1.0)) * skill_mult(u.lv("forage")) * (soc.tool_mult(j["res"]) if soc.on else (1.3 if has_tech("tools") and n.kind != "bush" else 1.0)) * work_mul(u)
 		if evo.has_trad("peaceful_ways"): rate *= 1.2
-		rate *= inv.gather_mult(n.kind, fd["practice"] if not fd.is_empty() else {"tree": "chop", "carcass": "hunt", "boulder": "quarry"}.get(n.kind, "berry"))
-		var activity: String = fd["practice"] if not fd.is_empty() else {"tree": "chop", "carcass": "hunt", "boulder": "quarry"}.get(n.kind, "berry")
+		var activity: String = fd["practice"] if not fd.is_empty() else D.node_kind(n.kind, "practice")
+		rate *= inv.gather_mult(n.kind, activity)
 		evo.practice(u, activity, dt * fd.get("practice_x", 1.0))
 		match activity:
 			"hunt", "berry": evo.drift("settled", -0.006 * dt)
@@ -1528,18 +1542,19 @@ func complete_structure(s: E.Structure, u: E.Unit) -> void:
 	s.style = evo.era
 	var drift: Dictionary = D.STRUCTURES[s.type].get("drift", {})
 	for v in drift: evo.drift(v, float(drift[v]))
-	if s.type == "aurochs_pen" and ours(s):
+	var ob: Dictionary = D.STRUCTURES[s.type].get("on_built", {}) if ours(s) else {} # (structures.json on_built: named verbs)
+	if ob.get("tame_ox", false):
 		oxen += 1
 		ox_care = maxf(ox_care, 80.0)
 		last_herd_day = day() # the next calf comes at a later dawn
-		add_log(tr("An aurochs calf is tamed and led into the new pen. Feed it and tend it, and it will carry our loads."), "build")
+	if ob.has("log"): add_log(tr(ob["log"]), "build")
 	var name: String = tr(D.STRUCTURES[s.type]["name"])
 	popup(s.pos + Vector2(0, -30), tr("%s complete!") % name, Color("#b6f28a"), true)
 	add_log(tr("%s completed%s.") % [name, (tr(" by %s's crew") % tr(u.name)) if u else ""], "build", [u] if u else [])
 	if ours(s): react.trigger("built", {"at": s.pos})
 	if u and ours(s) and s.type in ranks.C.get("first_builds", []) and structures.filter(func(o): return o.built and o.type == s.type and ours(o)).size() == 1:
 		ranks.deed(u, "raise_first") # (raised the tribe's first of its kind)
-	if s.type == "grand_altar": summon_guardian(s)
+	if D.STRUCTURES[s.type].get("on_built", {}).get("guardian", false): summon_guardian(s)
 
 # ------------------------------------------------------------------ natural finds
 ## Scatter clusters of each find over the map (see D.FINDS "where").
@@ -1696,20 +1711,22 @@ func discover_find(id: String, u: E.Unit, at: Vector2) -> void:
 func _find_effects(u: E.Unit, amt: int) -> void:
 	var kind := u.carry_kind
 	u.carry_kind = ""
-	match kind:
-		"mushroom":
-			mushroom_loads += 1
-			if mushroom_loads <= 8 and u.lv("lore") < 2 and randf() < 0.3:
-				hurt_unit(u, 10.0, null)
-				popup(u.pos + Vector2(0, -30), tr("A bad mushroom!"), Color("#c8a8ff"))
-				remember(u, tr("was poisoned by a bad mushroom on Day %d") % day(), 4)
-			elif mushroom_loads == 9:
-				add_log(tr("The tribe has learned which mushrooms are safe to eat."), "story")
-		"honey":
-			devotion = minf(100.0, devotion + amt * 0.12)
-			popup(u.pos + Vector2(0, -40), tr("Sweet honey!"), Color("#ffd36b"))
-		"ochre":
-			evo.drift("spiritual", 0.6)
+	var fd: Dictionary = D.FINDS.get(kind, {})
+	if fd.has("risk"): # (the first loads may harm the gatherer, until the tribe learns which are safe)
+		var rk: Dictionary = fd["risk"]
+		find_loads[kind] = int(find_loads.get(kind, 0)) + 1
+		var n: int = find_loads[kind]
+		if n <= int(rk["loads"]) and u.lv("lore") < int(rk["lore_below"]) and randf() < float(rk["chance"]):
+			hurt_unit(u, float(rk["hurt"]), null)
+			popup(u.pos + Vector2(0, -30), tr(rk["say"]), Color(rk["color"]))
+			remember(u, tr(rk["memory"]) % day(), 4)
+		elif n == int(rk["loads"]) + 1:
+			add_log(tr(rk["learned"]), "story")
+	if fd.has("stored"): # (what a load does in the stores)
+		var st: Dictionary = fd["stored"]
+		if st.has("devotion_per"): add_devotion(amt * float(st["devotion_per"]))
+		if st.has("say"): popup(u.pos + Vector2(0, -40), tr(st["say"]), Color(st.get("color", "#ffffff")))
+		for ax in st.get("culture", {}): evo.drift(ax, float(st["culture"][ax]))
 
 # ------------------------------------------------------------------ settlements
 ## Where our people live: the home village, plus every outpost a settle contract founded.
@@ -2219,7 +2236,7 @@ func _do_bury(u: E.Unit, j: Dictionary, dt: float) -> void:
 				remember(u, tr("buried %s on Day %d") % [tr(b.name), day()], 6)
 				add_log(tr("%s is laid to rest in the burial ground.") % tr(b.name), "story", [b])
 				popup(bg.pos + Vector2(0, -40), tr("%s is laid to rest") % tr(b.name), Color("#d8d0e8"), true)
-				devotion = minf(100.0, devotion + 1.0)
+				add_devotion(1.0)
 				evo.drift("spiritual", 1.0)
 				end_errand(u)
 
@@ -2664,7 +2681,7 @@ func update_predator(p: E.Predator, dt: float) -> void:
 			if prey == guardian:
 				guardian.hp -= p.atk * 0.6
 			else:
-				var dmg := p.atk * randf_range(0.8, 1.2) * (10.0 / (10.0 + unit_def(prey)))
+				var dmg := p.atk * blow_roll() * armor_mult(unit_def(prey))
 				hurt_unit(prey, dmg, p)
 				react.trigger("attacked", {"victim": prey, "attacker": p, "at": prey.pos})
 				popup(prey.pos + Vector2(0, -20), tr("-%d") % roundi(dmg), Color("#ff8080"))
@@ -3855,7 +3872,7 @@ func _discover(lm: Dictionary) -> void:
 	var got := give(rw)
 	for k in got: parts.append(tr("+%d %s") % [got[k], tr(k)])
 	if lm.has("devotion"):
-		devotion = minf(100.0, devotion + lm["devotion"])
+		add_devotion(lm["devotion"])
 		parts.append(tr("+%d devotion") % lm["devotion"])
 	if lm.has("reveal"): reveal(lm["pos"], lm["reveal"])
 	for tid in lm.get("insight", {}):

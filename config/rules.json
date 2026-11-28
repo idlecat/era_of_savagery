@@ -53,6 +53,15 @@
   "cold_floor": 0.35,
   "freezing_warn": 0.4
  },
+ "combat": {
+  "_doc": "The shared rules of a blow (sim.armor_mult, sim.blow_roll): a blow's harm is the attack times armor / (armor + the target's defence), times a roll in `spread`. Every fight uses them: people and beasts, hunts, raids, and threat.gd's reckoning of who is worth what.",
+  "armor": 10.0,
+  "spread": [0.8, 1.2]
+ },
+ "devotion": {
+  "_doc": "The tribe's devotion (sim.devotion) never goes past `max` (sim.add_devotion: every gain goes through it).",
+  "max": 100.0
+ },
  "defense": {
   "_doc": "When a person is hit (sim.update_unit): within hit_secs of the blow they fight back, or flee below flee_below of full health (the belligerent never flee; children and scouts always do).",
   "hit_secs": 2,

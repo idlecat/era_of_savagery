@@ -567,8 +567,9 @@ func test_translations() -> void:
 	var letters := RegEx.create_from_string("[A-Za-z]{2}")
 	var markup := RegEx.create_from_string("\\[/?[a-z_]+(=[^\\]]*)?\\]|%[-+0-9.]*[dsf]")
 	var missing: Array = []
-	for f in ["sim", "contract_system", "evolution", "hazards", "nature", "folk", "rivals", "legacy", "hud", "world_view", "persona_engine", "llm_client", "new_game_ui", "story", "mapgen", "culture", "cultures", "inventions", "life", "careers"]:
-		var src := FileAccess.get_file_as_string("res://scripts/%s.gd" % f)
+	for f in DirAccess.get_files_at("res://scripts"): # (every script: a new one can't be missed)
+		if not f.ends_with(".gd"): continue
+		var src := FileAccess.get_file_as_string("res://scripts/" + f)
 		for m in re.search_all(src):
 			var k := m.get_string(1).c_unescape()
 			if letters.search(markup.sub(k, "", true)) == null: continue
@@ -578,6 +579,12 @@ func test_translations() -> void:
 		"The tribe gathers around the bonfire, in a land no one has walked before."]
 	for k in D.LANDMARK_KINDS: data_keys += D.LANDMARK_KINDS[k]["names"] + D.LANDMARK_KINDS[k]["texts"]
 	for k in D.BASE_TEMPERAMENTS: data_keys += D.BASE_TEMPERAMENTS[k]["epithets"] + D.BASE_TEMPERAMENTS[k]["memories"]
+	for f in D.BASE_FINDS.values(): # (a find's risk and what a load does in the stores: texts in data)
+		for part in ["risk", "stored"]:
+			for key in ["say", "memory", "learned"]:
+				if f.get(part, {}).has(key): data_keys.append(f[part][key])
+	var CS = preload("res://scripts/contract_system.gd") # (text tables kept as consts: tr() at their use, so the scan can't see them)
+	for tbl in [CS.EFFECTS, CS.WAR_OBJECTIVE_TEXT, CS.SEEK_WORDS, CS.SEEK_ACTS]: data_keys += tbl.values()
 	data_keys += D.BASE_TRIBE_NAMES + D.BASE_BIRTH_NAMES
 	for h in D.BASE_CHOSEN: data_keys += [h["name"], h["epithet"], h["label"], h["desc"]]
 	# culture packs carry their own Chinese (zh.json)

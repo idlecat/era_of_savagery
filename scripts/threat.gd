@@ -77,7 +77,7 @@ func power(ps: Array) -> float:
 	for p in ps:
 		if not threatening(p): continue
 		hp += maxf(0.0, p.hp)
-		dps += p.atk * (10.0 / (10.0 + float(v["def"]))) / float(v["blow_cd"]) * float(v["weight"].get(p.kind, 1.0))
+		dps += p.atk * sim.armor_mult(float(v["def"])) / float(v["blow_cd"]) * float(v["weight"].get(p.kind, 1.0))
 	return hp * dps
 
 ## One of ours in the same reckoning: their health times the damage they deal a second
@@ -225,7 +225,7 @@ func _hp_dps(u: E.Unit, ps: Array) -> Array:
 		def += p.def
 		n += 1
 	def = def / float(maxi(1, n))
-	var dps: float = sim.unit_atk(u) * (10.0 / (10.0 + def)) / maxf(0.1, sim.arms.cd(u))
+	var dps: float = sim.unit_atk(u) * sim.armor_mult(def) / maxf(0.1, sim.arms.cd(u))
 	return [maxf(0.0, u.hp), dps]
 
 ## The group's beast nearest to `u` (who should meet the closest threat).

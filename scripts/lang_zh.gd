@@ -2103,6 +2103,8 @@ const STRINGS := {
 	"Not outdated": "尚未过时",
 	"Unknown structure": "未知建筑",
 	"Unknown tech": "未知技术",
+	"Forging the world… %d%%  (first launch only)": "正在锻造世界… %d%%（仅首次启动）",
+	"Forging the world…": "正在锻造世界…",
 	"Road": "道路",
 	"click where it begins": "点击起点",
 	"%d paces · %s · click where it ends": "%d 步 · %s · 点击终点",

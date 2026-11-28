@@ -137,7 +137,7 @@ const TOP_KEYS := ["id", "name", "desc", "place", "period", "history", "source",
 const COMMON := ["id", "name", "desc", "history", "source"]
 const INVENTION_KEYS := ["kind", "practice", "needs", "effects", "hint", "words"]
 const FIND_KEYS := ["group", "res", "amount", "rate", "regrow", "winter", "needs", "where", "count", "cluster", "act",
-	"practice", "practice_x", "look", "effects", "seed", "culture", "gives"]
+	"practice", "practice_x", "look", "effects", "seed", "culture", "gives", "risk", "stored"]
 const PERSON_KEYS := ["epithet", "as", "stats", "memory", "when", "label", "chance", "text"]
 const EVENT_KEYS := ["title", "text", "when", "chance", "options", "do"]
 const OPTION_KEYS := ["label", "desc", "cost", "needs", "do", "result", "else_do", "else_result"]

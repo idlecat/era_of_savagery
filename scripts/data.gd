@@ -425,9 +425,31 @@ const SKILL_NAMES := {
 #   where    world-gen placement; count = clusters
 #   act      activity text; practice = evolution activity it counts as
 #   seed     insight into techs on discovery; culture: culture drift on discovery; gives: stock on discovery
+## The everyday resource nodes, how they are worked (sim._gather): `near` how close the hands
+## stand, `act` and `doing` what they are seen at, `rate` (a find's own row in FINDS wins for
+## act, rate and practice) and the `practice` it is (inventions). A kind not listed works as
+## "_default" (a berry bush); a row may give only some keys.
+const NODE_KINDS := {
+	"_default": {"near": 14.0, "act": "Picking berries", "doing": "pick", "rate": 1.0, "practice": "berry"},
+	"tree": {"near": 16.0, "act": "Chopping wood", "doing": "chop", "rate": 1.2, "practice": "chop"},
+	"boulder": {"near": 16.0, "act": "Quarrying stone", "doing": "quarry", "rate": 0.6, "practice": "quarry"},
+	"carcass": {"act": "Butchering game", "doing": "butcher", "rate": 1.4, "practice": "hunt"},
+	"fish": {"near": 34.0},
+}
+
+## How a node of `kind` is worked: its NODE_KINDS row's `key`, else the default's.
+static func node_kind(kind: String, key: String):
+	return NODE_KINDS.get(kind, {}).get(key, NODE_KINDS["_default"][key])
+
+## A find's `risk` (sim._find_effects): of the first `loads` loads the tribe stores, a gatherer
+## under `lore_below` lore is hurt `hurt` by one at `chance` (they `say` it, and remember
+## `memory`); after them the chronicle says `learned`. Its `stored`: what a load does in the
+## stores: `devotion_per` unit, `culture` drift per load, and what is said (`say`, `color`).
 const BASE_FINDS := {
 	"mushroom": {"name": "Forest Mushrooms", "group": "food", "res": "food", "amount": 18, "rate": 1.0, "regrow": 0.06, "winter": false,
 		"where": "forest", "count": 6, "act": "Gathering mushrooms", "practice": "berry",
+		"risk": {"loads": 8, "lore_below": 2, "chance": 0.3, "hurt": 10.0, "say": "A bad mushroom!", "color": "#c8a8ff",
+			"memory": "was poisoned by a bad mushroom on Day %d", "learned": "The tribe has learned which mushrooms are safe to eat."},
 		"desc": "Food from the forest floor - but a bad one poisons the gatherer until the tribe learns which are safe (or a Lore 2+ gatherer picks)."},
 	"tubers": {"name": "Wild Tubers", "group": "food", "res": "food", "amount": 30, "rate": 0.7, "regrow": 0.05, "winter": true,
 		"where": "meadow", "count": 5, "act": "Digging tubers", "practice": "berry",
@@ -437,6 +459,7 @@ const BASE_FINDS := {
 		"desc": "Seed-heads of wild grass. Gathering them teaches farming twice as fast."},
 	"honey": {"name": "Wild Honey", "group": "food", "res": "food", "amount": 24, "rate": 0.8, "regrow": 0.05, "winter": false, "cluster": 1,
 		"where": "forest_edge", "count": 4, "act": "Taking honey", "practice": "hunt",
+		"stored": {"devotion_per": 0.12, "say": "Sweet honey!", "color": "#ffd36b"},
 		"desc": "Sweet food that lifts the spirit (+devotion). The bees sting - unless Friction Fire is known to smoke them out."},
 	"fish": {"name": "Fish Shoal", "group": "food", "res": "food", "amount": 24, "rate": 1.2, "regrow": 0.14, "winter": false,
 		"where": "river", "count": 6, "act": "Fishing", "practice": "hunt",
@@ -458,6 +481,7 @@ const BASE_FINDS := {
 		"desc": "Heavy dark stones, rare and far. Bronze cannot be made without it."},
 	"ochre": {"name": "Red Ochre", "group": "ore", "res": "lore", "amount": 20, "rate": 0.7, "regrow": 0.0, "winter": true,
 		"where": "meadow", "count": 2, "act": "Digging red ochre", "practice": "ritual", "culture": {"spiritual": 3.0},
+		"stored": {"culture": {"spiritual": 0.6}},
 		"desc": "Red earth for painting bodies, walls and the dead: each load is lore, and the tribe grows more spiritual."},
 	"obsidian": {"name": "Obsidian", "group": "ore", "res": "stone", "amount": 20, "rate": 0.7, "regrow": 0.0, "winter": true,
 		"where": "volcano", "count": 0, "act": "Gathering obsidian", "practice": "quarry",
