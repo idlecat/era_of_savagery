@@ -5,6 +5,13 @@ on three questions: is the game fun, does it look good, and do the people act li
 people. This doc reviews that work as a whole and sets the order for what comes next.
 The detail lives in the design docs it points to:
 
+- **[VISION.md](VISION.md) (2026-11-28): the goal restated.** The project is a simulation
+  of a society's evolution from a band to an advanced city, from simple rules that mirror
+  the real world, steered by the player. [vision_plan.md](vision_plan.md) lists the gaps
+  between it and the code, sorts every system and orders the work (phase 0: one economy,
+  methods as data, one level, the storyteller switch; then households, a longer ladder of
+  methods, rivals on the same model, the player as influence, measures of emergence). It
+  sets the order from here; §3 below is the order it replaces.
 - [make_it_fun.md](make_it_fun.md): the fun plan (A–I, G). Its status table is the
   record of what landed.
 - [city_proposal.md](city_proposal.md): from a tribe of 50 to cities of 1,000. Its
@@ -14,7 +21,7 @@ The detail lives in the design docs it points to:
 - [simplify.md](simplify.md): an audit for fewer, simpler rules (partly done; its
   building-plan item is society_plan.md step 10).
 - [CONFIG.md](CONFIG.md), [CULTURES.md](CULTURES.md): data formats. [PRD.md](PRD.md):
-  the original product idea.
+  the original product idea (origins; its features are the optional storyteller layer).
 
 ## 1. What the three days did
 
@@ -357,3 +364,11 @@ recast health, order, safety and the standard; 10-11 the building plan and wealt
   ~6, and worked fields yield less than bushes (15.5 a hand-day). The decision before step
   3 (society.md open #11): bring the game's gathering down to the model, or the model's
   band up to the game.
+- **2026-11-28, the goal restated.** The project's aim had moved from the PRD's
+  Task Contract RTS to a simulation of a society's evolution, steered by the player;
+  [VISION.md](VISION.md) now says so, and CLAUDE.md, the README and PRD.md point at it. A
+  review against it ([vision_plan.md](vision_plan.md) §1) found: two economies in the code
+  (16 `soc.on` branches, the suite on the old rule), rivals that scale with us instead of
+  living by the model, methods hardcoded and ending at bronze, three disagreeing kinds of
+  progress (eras, tiers, levels), an unstated time scale, and tuning toward a target table
+  with nothing measuring divergence. Next: its phase 0, then households stages 2-5.

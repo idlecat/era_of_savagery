@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Godot 4.7 (GDScript only) prototype of `docs/PRD.md`: a pause-and-play tribe RTS where node-triggered LLM "Task Contracts" are negotiated once and then executed by a deterministic state machine. README.md documents gameplay systems in detail. `docs/ROADMAP.md` says where the work stands and what comes next (the plans: `docs/make_it_fun.md`, `docs/city_proposal.md`, and next `docs/society.md`, the model of the tribe as a society, with `docs/society_plan.md`, its implementation plan).
+Godot 4.7 (GDScript only): a simulation of a human society's evolution from a band of foragers to an advanced city, built from simple rules that mirror the real world, so that complexity emerges; the player steers it through policies, dilemmas and decisions. **`docs/VISION.md` is the north star** (goal, pillars, how emergence is measured) and `docs/vision_plan.md` the plan toward it (the gaps, every system sorted into core / reframe / optional storyteller layer / retire, the phases, the open decisions). `docs/society.md` is the model of the tribe as a society (`docs/society_plan.md`, its implementation). `docs/ROADMAP.md` says where the work stands. `docs/PRD.md` is the origin (a tribe RTS with node-triggered LLM "Task Contracts", now part of the optional storyteller layer); `docs/make_it_fun.md` and `docs/city_proposal.md` are earlier plans, largely built. README.md documents gameplay systems in detail.
 
 ## Principles
 

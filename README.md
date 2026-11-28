@@ -1,6 +1,6 @@
 # Era of Savagery: Clan Chronicles
 
-A Godot 4 game built from the MVP scope in [docs/PRD.md](docs/PRD.md). It uses a 2.5D isometric view (an Age-of-Empires-style diamond map). People, animals, plants and buildings are 3D models built in code and pre-rendered to sprites, so there are no external art assets. The simulation runs in flat world coordinates, and only rendering and mouse picking are projected.
+A Godot 4 simulation of a human society's evolution, from a band of foragers to an advanced city: simple rules that mirror the real world, from which the complexity emerges, steered by the player through policies, dilemmas and decisions ([docs/VISION.md](docs/VISION.md)). It began as the MVP of [docs/PRD.md](docs/PRD.md), a tribe RTS with LLM-negotiated Task Contracts, which lives on as an optional storyteller layer. It uses a 2.5D isometric view (an Age-of-Empires-style diamond map). People, animals, plants and buildings are 3D models built in code and pre-rendered to sprites, so there are no external art assets. The simulation runs in flat world coordinates, and only rendering and mouse picking are projected.
 
 ## Download
 
@@ -43,7 +43,7 @@ Install Godot 4.7.2 and its export templates (Editor → Manage Export Templates
 
 ## Design docs
 
-[docs/ROADMAP.md](docs/ROADMAP.md) reviews where the game stands and sets what comes next; [docs/make_it_fun.md](docs/make_it_fun.md) is the fun plan and the record of what landed; [docs/city_proposal.md](docs/city_proposal.md) is the plan from a tribe to cities of a thousand (largely built); [docs/society.md](docs/society.md) models the tribe as a society (needs, capital, levels: what the freed hands do), and [docs/society_plan.md](docs/society_plan.md) is its implementation plan; [docs/CONFIG.md](docs/CONFIG.md) and [docs/CULTURES.md](docs/CULTURES.md) describe the data formats.
+[docs/VISION.md](docs/VISION.md) is the north star (the goal and its pillars) and [docs/vision_plan.md](docs/vision_plan.md) the plan toward it; [docs/ROADMAP.md](docs/ROADMAP.md) reviews where the game stands and sets what comes next; [docs/make_it_fun.md](docs/make_it_fun.md) is the fun plan and the record of what landed; [docs/city_proposal.md](docs/city_proposal.md) is the plan from a tribe to cities of a thousand (largely built); [docs/society.md](docs/society.md) models the tribe as a society (needs, capital, levels: what the freed hands do), and [docs/society_plan.md](docs/society_plan.md) is its implementation plan; [docs/CONFIG.md](docs/CONFIG.md) and [docs/CULTURES.md](docs/CULTURES.md) describe the data formats.
 
 ## LLM setup (DeepSeek / GLM)
 

@@ -1,5 +1,7 @@
 # Product Requirements Document (PRD): *Era of Savagery: Clan Chronicles*
 
+> **Origins, not the current goal (2026-11-28).** This is the idea the project started from. The goal is now [VISION.md](VISION.md): a simulation of a society's evolution from a band to a city, steered by the player. The Task Contracts, hero progression and RTS control described here are kept as an optional storyteller layer ([vision_plan.md](vision_plan.md) §2).
+
 **Document Version**: v2.0 (Includes "Task Contract & Node-Triggered LLM Architecture")  
 **Genre**: Pause-and-Play Real-Time Strategy (RTS) / Tribe Simulation & Management / Individual RPG Progression  
 **Core Inspirations**: *Jurassic War* (individual unit experience & progression), *Civilization* series (macro tech tree & historical/mythological branching choices), *RimWorld* (semi-autonomous AI & individual emergent storytelling)

@@ -1,0 +1,129 @@
+# From the code today to the vision
+
+Written 2026-11-28, after a review of the docs and the code against [VISION.md](VISION.md).
+§1 lists the gaps found, §2 sorts every system, §3–§5 order the work, and §6 holds the
+decisions still to make, each with the default we proceed on until it is made.
+[society.md](society.md) stays the model; this plan says what it must become and in what
+order. Progress goes into [ROADMAP.md](ROADMAP.md)'s log.
+
+## 1. The gaps
+
+1. **The docs described another game.** PRD.md, the opening of CLAUDE.md and the README
+   called the project a Task Contract RTS. *Fixed with this plan* (VISION.md, the
+   repointed openings, PRD.md marked as origins).
+2. **Two economies in the code.** 16 `if soc.on … else <old rule>` branches (`sim.gd`,
+   `careers.gd`, `improve.gd`, `folk.gd`, `hazards.gd`). `tests/_new_sim()` sets
+   `soc.on = false`, so most of the suite tests the old need rule, not the game.
+3. **Rivals are difficulty scalers, not societies.** `config/rivals.json`: a clan's era
+   rises by day (`growth.era_days {2: 8, 3: 24}`), its size follows ours
+   (`max_pop.per_our_pop`, war bands `per_our_pop`), coalitions start at our 250 people.
+   None of it runs the society model.
+4. **Authored pacing over emergent hardship.** The director caps hardships by tension and
+   sends mercy gifts. Dilemmas fire at fixed thresholds (overpopulation, eras).
+5. **Methods are hardcoded and the ladder stops at Bronze.** `D.TECHS` is a const of 9
+   techs in `data.gd`, and 34 `has_tech("x")` checks carry literal effects (+2 attack,
+   ×2 warmth reach, ×0.5 spoilage). That breaks the config rule and society.md's rule
+   that methods only change parameters. Nothing lies past the Tribal Code and bronze.
+6. **Three kinds of progress that disagree.** Eras (by tech, 3), tiers (`rules.json`
+   tiers: village 20, town 150, city 500) and society levels (`society.json` levels:
+   band 20, camp 50, village 150, town 500, city 1,000).
+7. **The time scale is unstated.** A season is 2 days, a year 8, so a 150-day game goes
+   from band to ~650 people in ~19 game years, while births are a timer
+   (`rules.json` births: one per 45 s per 8 lines).
+8. **Person or household.** One unit is one family line, but much of the code treats it
+   as an individual (knacks, ranks, fatigue, speech). Households (society.md §15) need the
+   household reading.
+9. **The tuning targets an outcome.** The calculator and the metrics tune toward
+   society.md's table of hands per need. Nothing checks that policies make different
+   societies.
+10. **Scale.** 1,000 working people tick in ~37 ms (target 25), every person a full
+    agent. An advanced city needs more people than agents can carry.
+
+## 2. Every system, sorted
+
+| Group | Systems | What happens to them |
+|---|---|---|
+| **Core rules** | `sim`, `society` + `society_model`, `life`, `weigh`, `nature`, `hazards` (seasons, weather, sickness), `evolution` (knowledge by practice, oral loss, culture), `inventions`, `policy`, `improve` (by price), `careers` (as households' trades), `folk`, `roads`, `threat`, `hunt`, `arms`, `reactions` | Kept and extended. New rules go here. |
+| **Reframe** | techs and eras, tiers, dilemma triggers, `rivals`, outposts and `contracts.settle` | Rebuilt on the model (§3–§5): methods as data, one level notion, dilemmas from state, rivals and far settlements as aggregate societies. |
+| **Storyteller layer** (optional) | `contract_system` (research and war contracts, negotiation), `crisis`, `ranks`, `director`, `challenges`, `legacy` victory paths, `persona_engine` / `llm_client`, scenario scripts | Kept working, not extended. One switch (`storyteller`, off in a pure-sim mode) turns them off. The LLM game master later sits in the director's seat. |
+| **Retire** | the `soc.on = false` paths; `D.TECHS` as a const; rival `per_our_pop`, `era_days`, the coalition threshold | Deleted once their replacement lands. |
+
+## 3. Phase 0: one game, said once (small, first)
+
+| # | Step | Done when |
+|---|------|-----------|
+| 0.1 | VISION.md and this plan; CLAUDE.md, README and ROADMAP repointed; PRD.md marked as origins | *done 2026-11-28* |
+| 0.2 | **One economy.** Delete the 16 `soc.on` branches and the old need rule; `soc.on` is gone; `_new_sim()` runs the model. Tests that pinned old-rule numbers are rewritten against the model, not switched off | the suite passes on the model; `tools/replay.gd` and the balance baseline rewritten in the same commit |
+| 0.3 | **Methods as data.** `D.TECHS` into `config/techs.json` (a culture pack may add some, like inventions). Each `has_tech("x")` effect becomes an effect in the shared format (`{stat, mul\|add, of}`, folded by `inv`) or a model parameter in `society.json` by method; the gates (who may quarry, what may be built) become `story.holds()` conditions | no `has_tech("<literal>")` left in the rules; `replay.gd` lines unchanged (a refactor) |
+| 0.4 | **One level.** The society level is derived each round from the methods in use and the size (society.md §7: the binding constraint); `tier_of()` reads it and keeps only names; eras become a reading of the methods held, for the chronicle | `rules.json` tiers and `society.json` levels agree by construction; `places_summary()` shows the level and its binding constraint |
+| 0.5 | **The storyteller switch.** A New Game option (and `settings`) that turns off the systems of the storyteller group, the director's pacing and mercy gifts included | a 60-day game plays with it off, `check_invariants()` clean, `test_smoke` runs both ways |
+
+## 4. Phase 1: households (society.md §15, stages 2–5)
+
+The heart of the goal: the planner's economy becomes a society of families acting in
+their own interest. The order stays §15.10's:
+
+- **Stage 2, purses and civic:** keep by level, civic falling with size and rising with
+  order, the Steward's share fading, a tribute policy.
+- **Stage 3, spending:** home upgrades, the tavern, workshops; public works by price and
+  payback from the public purse.
+- **Stage 4, owned goods and traded prices:** a market where they meet.
+- **Stage 5, the consequences:** envy and the Gini, leaving, disputes as dilemmas,
+  patronage.
+
+Each stage is measured as §15.10 says, plus the divergence report (§5, phase 5) as soon as
+it exists.
+
+## 5. Phases 2–5
+
+**Phase 2: a longer ladder of methods, found by necessity.**
+- Invention follows the binding constraint: the practice that leads to a method counts
+  more while the price of the need it relaxes is high (a hungry winter teaches storage, a
+  crowded town teaches law). This is one weight in `evo.practice()`, not a rule per tech.
+- Past Bronze, institutions are methods like any tool: tallies and writing (records:
+  spoilage, order's span), money (trade's cost, households' prices), law and courts
+  (order's span, disputes), land tenure (H3 of §15.11), irrigation and the plough (land
+  yield Y), iron (tools, arms), markets, and a state (tribute across settlements). Each
+  is data: what practice and needs open it, and which model parameters it moves.
+- Done when a long game climbs past the town on methods the tribe found, and a tribe
+  that doesn't find them hits its level's ceiling instead.
+
+**Phase 3: every actor on one rule, at two resolutions.**
+- Move the year's solve from `tools/society_calc.gd` into `society_model.gd`, stepped by
+  the day: an **aggregate society** (people, hands per need, stocks, methods, standard).
+- Rival clans and far settlements run on it: they grow to their own ceilings, learn, fall
+  short in winter, raid when their safety price says war pays, trade when goods' prices
+  differ, and pass methods on by contact. Delete `per_our_pop`, `era_days` and the
+  coalition threshold. Their villages on the map are drawn from the aggregate
+  (`rivals.develop()` reads it).
+- Our home settlement stays agent-level. A settlement far from the camera may later run
+  aggregated too, which is the road past a thousand people.
+- Done when rivals differ from game to game for reasons a game master can read in
+  `rivals.summary()`, and threat still grows with wealth (society.md §6: safety scales on
+  wealth) without reading our size.
+
+**Phase 4: the player as influence.**
+- The Council's policies grow with institutions: tribute and keep, land (common or
+  household plots), labour, law, faith, trade, war. Each choice moves parameters only.
+- Dilemmas come from conflicts in the state: a strike when tribute is high and civic low,
+  land disputes, succession, schism, a rich family's founding. All in the shared dilemma
+  format; the fixed-threshold triggers (overpopulation at 20, era dilemmas) become
+  conditions on the state (the binding constraint, coverage, the Gini).
+- Direct control of people stays (Tier 1), but nothing in the society's course needs it.
+- Done when a game can be played to a city by policies and dilemmas alone.
+
+**Phase 5: measure emergence.**
+- A **divergence report** in `tools/metrics.gd`: games under different policy sets
+  (`tests/policies/*.json`) and lands, compared on structure (hands per need, Gini,
+  institutions held, size, wars). Bands for how far apart they must be.
+- A **stylized-facts check** (VISION.md §4) against the model's own runs.
+- Done when both run in CI beside the balance canary (warnings, not failures).
+
+## 6. Decisions still open
+
+| # | Decision | Default we proceed on |
+|---|----------|-----------------------|
+| D1 | **The time scale.** Does a game year stand for a generation once past the band (shown at a rate that grows with the society), or stay literal? | Unchanged until phase 2; the phases don't depend on it |
+| D2 | **Unit = household.** Do the rules work at the household level, with individual traits as flavour? | Yes (VISION.md §3); new rules decide at the household |
+| D3 | **Realism or a visible climb.** Do food shares move toward history's 60–80%, or keep society.md's faster curve? | Keep the faster curve; match history's shapes, not its numbers (VISION.md §4) |
+| D4 | **The PRD features.** Contracts, ranks, crisis command, victory paths: optional layer, trimmed, or retired? | Optional storyteller layer, kept working, not extended (§2) |

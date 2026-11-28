@@ -1,0 +1,86 @@
+# Vision: a society that evolves from a band to a city
+
+Written 2026-11-28. This is the north star of the project. It replaces [PRD.md](PRD.md)
+(the original idea: an RTS with LLM Task Contracts and hero progression) as the statement
+of what the game is. [vision_plan.md](vision_plan.md) is how the code gets there;
+[ROADMAP.md](ROADMAP.md) records where the work stands.
+
+## 1. The goal
+
+**A simulation of a human society's evolution, which the player steers.** A band of
+foragers grows, through camps, villages and towns, into an advanced city. The simulation
+is built from **simple rules that mirror the real world** (people need food, warmth and
+safety; work takes time and walking; tools wear; land gives less to each extra hand;
+strangers trust less than kin). The complexity is meant to **emerge** from those rules:
+the division of labour, wealth and inequality, institutions, conflict and the climb from
+one level to the next. None of it is scripted.
+
+The player is not a general moving units. They are the **will of the society**: they set
+policies, decide dilemmas, found settlements and choose how to meet a threat. These
+levers change the rules' parameters, never the outcome directly.
+
+## 2. Pillars
+
+1. **Simple rules from the real world.** Every rule should be explainable in one sentence
+   about how people live ("a family works where its work is worth most to it", "a
+   stranger's dispute needs a keeper"). A rule that exists only to produce a result
+   (a timer, a rubber band, a threshold picked to make a moment happen) is a defect.
+2. **One rule for every actor.** Our families, the clans beyond the river and our distant
+   settlements live by the same model. They may run at different resolutions (agents up
+   close, aggregates far away), but the rule is the same. See the invisible hand in
+   [society.md](society.md) §8.
+3. **Fix the price, not the symptom.** When the society does something wrong, the value
+   or price behind the choice is wrong. A special case for one building or one job hides
+   that.
+4. **Progress is a change of method.** A level (band, camp, village, town, city and
+   beyond) is the set of methods in use and the one constraint that binds first
+   ([society.md](society.md) §7). Methods (tools, pottery, the Code, money, writing)
+   change the model's parameters and nothing else. Growth stops at a ceiling, never at a
+   timer.
+5. **The player's levers are parameters.** Policies set things like the share a family
+   keeps, how land is held and what is worth more. Dilemmas arise from conflicts the
+   state produces (a strike, a land dispute, a schism, a succession), not from fixed
+   triggers.
+6. **Rules are data, and every lever is open.** The configuration-over-code and
+   game-master principles of CLAUDE.md hold: any change the player can make is a named
+   operation with JSON arguments, and every state is readable as a summary. An LLM game
+   master may later drive the same levers. The sim stays deterministic and LLM-free.
+7. **Emergence is measured.** We test that different policies and places grow
+   *different* societies, and that the shapes look like history's (§4). Hitting a target
+   table is not the test.
+
+## 3. What a unit is, and what a day is
+
+- **A unit is a household, a family line** (no ageing, no mates). Its income, purse,
+  trade and choices are the household's. Individual colour (a weapon knack, a rank's
+  epithet, a word spoken at the fire) is flavour drawn on the person and does not decide
+  the society's course.
+- **The day's rhythm is drawn, the society's course is slow.** Meals, nights, seasons
+  and the walk make the world readable and give the rules their costs. How long a game
+  year stands for once the tribe has outgrown a band is an open decision
+  ([vision_plan.md](vision_plan.md) §6, D1).
+
+## 4. How we know it works
+
+- **Divergence.** Under different policy sets, lands and seeds, the societies differ in
+  structure: hands per need, inequality, institutions held, size, how they meet war. If
+  every game ends up the same town, the rules are too narrow or a hidden script decides.
+- **Stylized facts.** The shapes match history even where the numbers are faster
+  (a gameplay curve, [society.md](society.md) §1): food's share of the hands falls only
+  as methods arrive; order gets costly past face-to-face size (about 50 and 150 people);
+  growth presses against the land until a method lifts the ceiling; richer places draw
+  raiders; inequality grows with private keep and is checked by institutions.
+- **Naturalness.** People still act like people at a thousand (the naturalness report of
+  `tools/metrics.gd`).
+- **Readable.** A player can see why the society is where it is: the binding constraint,
+  the prices and who is rich are on the screen.
+
+## 5. What stays of the original idea
+
+The PRD built a lot that still serves the goal: the deterministic sim, the needs and
+everyday life, weighing risk, nature and seasons, practice-based knowledge, the Council's
+policies and the dilemma format. Its hero and RTS features (Task Contracts, emergency
+command, ranks with trials, the director's pacing, challenges, victory paths) become an
+optional **storyteller layer** on top of the sim: kept working, not extended, and
+switchable off for a pure simulation. [vision_plan.md](vision_plan.md) §2 sorts every
+system.
