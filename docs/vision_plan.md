@@ -182,6 +182,13 @@ history). Each item names the phase it belongs to, or none.
 - **The LLM game master over MCP**: waits until phases 0-4 have settled the operations it
   would expose.
 - **More culture packs**: breadth after depth.
+- **Numbers still in the code** (from a hardcoded-rules audit, 2026-11-28; its no-change
+  part landed in efbb217): the stat pipeline (`unit_atk`/`unit_def`/`unit_speed`/
+  `work_mul`: bronze, obsidian, the weapon rack, base speed, loads, sickness) into a
+  `rules.json` stats table; and numbers in famine, winter herds, knowledge spread, rival
+  parley thresholds, the field wedge, children's play, trade trips, hunt crits, contract
+  sanitize bounds and the starting stock. For each, ask first whether the model should
+  decide it (delete or fold it in) before moving it to data; most go with 0.3.
 
 **Storyteller layer** (designed, not built; kept so, unless the layer is revisited, §2)
 - Site factors for buildings (a river band, a ghost's site, `site_value()`) and timing (a
