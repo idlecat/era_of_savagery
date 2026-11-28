@@ -144,9 +144,11 @@ func squad(ps: Array, pool: Variant = null, cap := -1, victim = null) -> Array:
 	var limit: int = maxi(0, (int(C["most"]) if cap < 0 else mini(cap, int(C["most"]))) - fighting.size())
 	var want: float = need(ps)
 	var cands: Array = pool.filter(func(u): return able(u) and not taken.has(u.id))
+	var sc := {} # (each candidate scored once: a score walks their arms, trade and the weapon racks)
+	for u in cands: sc[u.id] = score(u, ps, victim)
 	cands.sort_custom(func(a, b):
-		var sa := score(a, ps, victim)
-		var sb := score(b, ps, victim)
+		var sa: float = sc[a.id]
+		var sb: float = sc[b.id]
 		return sa > sb if sa != sb else a.id < b.id) # (ties by id: the same game plays the same)
 	var out: Array = []
 	if have >= want and not fighting.is_empty(): return out # (the threat is met already)

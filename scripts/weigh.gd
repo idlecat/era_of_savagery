@@ -86,18 +86,20 @@ func budget(u: E.Unit, res := "") -> float:
 	return maxf(0.0, u.hp - keep) / float(C["safety"])
 
 # ------------------------------------------------------------ warmth
-## Where warmth is: our built fires (the village if there are none).
+## Where warmth is: our built fires, each [position, how far it warms] (a longhouse hearth
+## warms its share of a fire's reach: sim.serves), or the village if there are none.
 func warm_points() -> Array:
 	var out: Array = []
-	for s in sim.serving("warmth"): out.append(s.pos)
-	if out.is_empty(): out.append(D.VILLAGE)
+	var r: float = sim.warm_reach()
+	for s in sim.serving("warmth"): out.append([s.pos, r * sim.serves(s, "warmth")])
+	if out.is_empty(): out.append([D.VILLAGE, r])
 	return out
 
-## Straight-line walk from p into the warmth of the nearest of `fires`.
+## Straight-line walk from p into the warmth of the nearest of `fires` ([position, reach]).
 func _warm_d(fires: Array, p: Vector2) -> float:
 	var best := INF
-	for f in fires: best = minf(best, p.distance_to(f))
-	return maxf(0.0, best - sim.warm_reach())
+	for f in fires: best = minf(best, maxf(0.0, p.distance_to(f[0]) - float(f[1])))
+	return best
 
 ## The nearest fire of ours by the way people walk (over fords), or null. While the river is
 ## in flood, a fire on p's own side of it first.

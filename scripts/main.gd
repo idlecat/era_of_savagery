@@ -129,7 +129,7 @@ func _new_game_settings() -> Dictionary:
 		if not MapGen.SIZES.has(m) and Scenarios.by_id(m) == null: m = "standard"
 		var tribes := int(args.get("tribes", str(MapGen.SIZES[m]["def"]) if MapGen.SIZES.has(m) else "0"))
 		var cu: String = args.get("culture", Scenarios.culture_of(m))
-		return {"map": m, "tribes": tribes, "seed": int(args.get("seed", str(randi() % 1000000))), "culture": "" if cu == "none" else cu, "land": args.get("land", "random")}
+		return SaveGame.settings_for(m, tribes, int(args.get("seed", str(randi() % 1000000))), "" if cu == "none" else cu, args.get("land", "random"))
 	var ui := NewGameUI.new()
 	add_child(ui)
 	var s: Dictionary = await ui.chosen

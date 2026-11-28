@@ -5674,6 +5674,14 @@ func test_tick_caches() -> void:
 	var victim = sim.living()[3]
 	sim.kill_unit(victim, null)
 	check(sim.living().size() == before - 1 and not victim in sim.living(), "someone dying mid-tick is gone from the list at once")
+	var leaver = sim.living()[4]
+	sim.hold_lists() # (as in a tick: the list is kept until something changes it)
+	var n_held: int = sim.living().size()
+	leaver.job = {"type": "depart", "to": leaver.pos}
+	leaver.job_t = sim.time
+	sim.life.do_depart(leaver, leaver.job, 0.05)
+	check(leaver.gone and sim.living().size() == n_held - 1 and not leaver in sim.living(), "a family that leaves mid-tick is gone from the list at once")
+	sim.release_lists()
 	sim.tick(0.05)
 	var st = sim.add_structure("bonfire", sim.dry_spot(D.VILLAGE + Vector2(-40, 25)))
 	sim.complete_structure(st, null)

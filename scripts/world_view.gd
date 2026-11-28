@@ -2840,7 +2840,24 @@ const POPUP_CAP := 4 # small popups (+1 XP...) at once, the newest
 const NAME_ALWAYS := 3 # priority from which a name is drawn even over another label
 var names_all := false # the player's "Always show names" setting (hud.gd)
 var alt_held := false # Alt held over the map: every name, as long as it is held
-var _label_rects: Array[Rect2] = [] # the labels drawn this frame (_label_room)
+var _label_rects: Dictionary = {} # grid cell (LABEL_CELL px) -> the labels drawn this frame that touch it (_label_room)
+const LABEL_CELL := 64.0
+
+## Whether r overlaps no label drawn this frame (asks only the grid cells r touches).
+func _label_free(r: Rect2) -> bool:
+	for cx in range(floori(r.position.x / LABEL_CELL), floori(r.end.x / LABEL_CELL) + 1):
+		for cy in range(floori(r.position.y / LABEL_CELL), floori(r.end.y / LABEL_CELL) + 1):
+			for o in _label_rects.get(Vector2i(cx, cy), []):
+				if o.intersects(r): return false
+	return true
+
+## Records r as drawn this frame, in every grid cell it touches.
+func _label_take(r: Rect2) -> void:
+	for cx in range(floori(r.position.x / LABEL_CELL), floori(r.end.x / LABEL_CELL) + 1):
+		for cy in range(floori(r.position.y / LABEL_CELL), floori(r.end.y / LABEL_CELL) + 1):
+			var k := Vector2i(cx, cy)
+			if not _label_rects.has(k): _label_rects[k] = []
+			_label_rects[k].append(r)
 
 ## Whether every person is named now: the setting, Alt held, or zoomed in close.
 func show_all_names() -> bool:
@@ -2859,10 +2876,8 @@ func name_priority(u) -> int:
 func _label_room(p: Vector2, text: String, size: int, force := false) -> bool:
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var r := Rect2(p.x - w / 2 - 2, p.y - size, w + 4, size + 4)
-	if not force:
-		for o in _label_rects:
-			if o.intersects(r): return false
-	_label_rects.append(r)
+	if not force and not _label_free(r): return false
+	_label_take(r)
 	return true
 
 func _unit_base(u) -> Vector2:
@@ -2911,10 +2926,8 @@ func _speech(at: Vector2, u, left: float, words := true, force := false) -> void
 
 ## Like _label_room() for a speech bubble's box.
 func _bubble_room(r: Rect2, force: bool) -> bool:
-	if not force:
-		for o in _label_rects:
-			if o.intersects(r): return false
-	_label_rects.append(r)
+	if not force and not _label_free(r): return false
+	_label_take(r)
 	return true
 
 ## A round speech bubble with one small pictogram inside, fading out at the end.

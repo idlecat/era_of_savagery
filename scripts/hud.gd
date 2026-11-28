@@ -1381,7 +1381,7 @@ func _building_action(id: int, what: String) -> void:
 		bld_confirm = -1
 		err = sim.demolish(id)
 		if err == "": world.select_only(null)
-	if err != "": sim.popup(s.pos, err, Color("#ff8080"))
+	if err != "": sim.popup(s.pos, tr(err), Color("#ff8080"))
 	bld_sig = ""
 	if sim.struct_by_id(id) and world.selected_struct == id: _refresh_building(s)
 
@@ -1920,8 +1920,10 @@ func _on_event(id: String, open_now := false) -> void:
 		return
 	trader_wait = {}
 	var d: Dictionary = sim.event_def(id)
-	if d.is_empty(): # (an id nothing knows, e.g. a game master's typo: nothing to ask)
-		if sim.pending_event == id: sim.pending_event = ""
+	if d.is_empty(): # (an id nothing knows, e.g. a game master's typo: nothing to ask, so the game goes on)
+		if sim.pending_event == id:
+			sim.pending_event = ""
+			sim.paused = false
 		return
 	var v := _open_modal("☼ " + d["title"], 820)
 	var txt := _rich(0, true)

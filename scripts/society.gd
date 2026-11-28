@@ -671,11 +671,12 @@ func do_heal(u: E.Unit, j: Dictionary, dt: float) -> void:
 ## Safety's coverage, a stock against a pressure: the standing strength of everyone able to
 ## fight (threat.gd's force: their health and blows, weapons and mastery folded in) against
 ## the force wanted for the biggest band a clan that may raid us could send now
-## (rivals.expected_band, threat.need). 1 with no such clan. Once a second.
+## (rivals.expected_band, threat.need). 1 with no such clan. Once a round of the Steward's
+## placements (vice.every): the force walks everyone able, which is dear in a town.
 var _cache_safety := 1.0
-var _cache_safety_t := -10.0
+var _cache_safety_t := -1e9
 func safety_coverage() -> float:
-	if sim.time - _cache_safety_t < 1.0 and sim.time >= _cache_safety_t: return _cache_safety
+	if sim.time - _cache_safety_t < float(sim.RULES["vice"]["every"]) and sim.time >= _cache_safety_t: return _cache_safety
 	_cache_safety_t = sim.time
 	var band: Array = sim.rivals.expected_band()
 	if band.is_empty():

@@ -2533,10 +2533,16 @@ func hurt_unit(u: E.Unit, dmg: float, attacker) -> void:
 		u.attacker_id = attacker.id
 	if u.hp <= 0: kill_unit(u, attacker)
 
+## Someone has left the living (died or left the tribe): the lists made from them
+## (living(), people_of(), beds_taken()...) are made again, within the tick too. Call it in
+## the same step as setting u.dead.
+func note_gone() -> void:
+	_cache_gone += 1
+
 func kill_unit(u: E.Unit, killer) -> void:
 	director.note("death")
 	u.dead = true
-	_cache_gone += 1 # (living() makes its list again)
+	note_gone() # (living() makes its list again)
 	u.hp = 0
 	u.job = {}
 	u.fell_t = time

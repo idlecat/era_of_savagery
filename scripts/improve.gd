@@ -395,7 +395,7 @@ func _ring_spot(st: String, anchor: Vector2, center: Vector2, far: float, struct
 static func lot_coord(k: int, L: Dictionary) -> float:
 	var m := absi(k) - 1
 	var pitch := float(L["pitch"])
-	var x := float(L["street"]) / 2.0 + m * pitch + float(m / int(L["block"])) * float(L["street"]) + pitch / 2.0
+	var x := float(L["street"]) / 2.0 + m * pitch + float(floori(float(m) / float(L["block"]))) * float(L["street"]) + pitch / 2.0
 	return x if k > 0 else -x
 
 ## The nearest free lot to `anchor` for `st` on its lattice round `center`, beyond the core,

@@ -36,6 +36,7 @@ var _t := 0.0
 var _cache_squad: Array = []
 var _cache_squad_key := ""
 var _cache_squad_t := -1.0
+var _cache_squad_r = null # the response the cached squad was for (by identity)
 
 func _init(s) -> void:
 	sim = s
@@ -264,12 +265,13 @@ func _defend_squad(r: Dictionary, ctx: Dictionary) -> Array:
 	var p = ctx.get("attacker")
 	var v = ctx.get("victim")
 	var cap := int(r.get("count", 3))
-	var key := "%d:%d:%d:%s" % [p.id if p else -1, v.id if v else -1, cap, str(r)]
-	if _cache_squad_t == sim.time and _cache_squad_key == key: return _cache_squad
+	var key := "%d:%d:%d" % [p.id if p else -1, v.id if v else -1, cap]
+	if _cache_squad_t == sim.time and _cache_squad_key == key and is_same(_cache_squad_r, r): return _cache_squad # (the response by identity: config dicts are shared, and str(r) cost a build per call)
 	var ps: Array = sim.threat.group_of(p)
 	var pool: Array = _helpers(r, ctx).filter(func(o): return _fits(r, o))
 	_cache_squad = sim.threat.squad(ps, pool, cap, v)
 	_cache_squad_key = key
+	_cache_squad_r = r
 	_cache_squad_t = sim.time
 	return _cache_squad
 
