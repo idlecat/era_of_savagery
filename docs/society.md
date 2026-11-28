@@ -1270,7 +1270,10 @@ Work is valued at the price of what it supplies: a hand's day on need j is worth
 `p_j × s_u(j)`, the price times their own supply. Of that:
 
 - the worker **keeps** `keep`: it goes to their purse (`u.wealth`, in the same value units
-  as §10's wealth);
+  as §10's wealth). Until goods are owned (stage 4) **a purse is a claim on the commons**,
+  a ledger of credit, not goods: whatever a household's private project draws from the
+  common stores (wood, stone, the food and tools of the hands it hires) is charged to its
+  purse at the going price, so the same output is never spent twice;
 - the **commons** gets `1 − keep` as tribute: the common stores (the goods themselves stay
   in `sim.stock`, as now) and a public purse for public works.
 
@@ -1303,9 +1306,23 @@ U_u(j) = p_j × s_u(j) × (keep + (1 − keep) × civic_u)   what the work earns
   `parent_id`), the parent's trade. Small next to the price, so it shapes ties, not famines.
 - **cost_u(j)**: the walk in time times labour's price, the risk from `weigh.appraise`, and
   fatigue for heavy work (`u.fatigue`).
-- **A soft choice**, not the maximum: `P(j) ∝ exp(U_u(j) / T)`, T tunable (`temper`). People
-  mostly take their best work, not always, so the village stays lively. The draw uses the
-  sim's seeded RNG, so a seed still plays the same game (`test_determinism`).
+- **A soft choice**, not the maximum: `P(j) ∝ exp((U_u(j) / U_u* − 1) / T)`, where U_u* is
+  the person's best U; T tunable (`temper`). People mostly take their best work, not
+  always, so the village stays lively. **U is normalised by the best** because prices scale
+  with N (`V × N × ΔB`): a fixed T on raw U would give a band random choices and a city
+  none (25× larger U at 500 than at 20). The draw uses the sim's seeded RNG, so a seed
+  still plays the same game (`test_determinism`).
+
+**What keep and civic do, and don't.** The factor `keep + (1 − keep) × civic` is the same
+for every priced job a person weighs, so **it never changes which priced job ranks first**:
+that is still price × own productivity, as in the first cut. What it changes is the earning
+term's weight *against everything that isn't paid by the commons' price*: taste, cost, and
+the unpriced choices: **leisure** (rest, crafts and rites taken up idly: `job.leisure`,
+weighed at a `leisure` value of its own) and **private work** (one's own project, kept
+whole). A low factor lets leisure, the easy job and one's own projects win: that is the
+shirking of §15.6, and the reason order (raising civic) or a higher keep wins work back. It
+ranks jobs differently only where keep differs by job: common fields against household
+plots (§15.11 H3), the commons' crews against private hire.
 
 **The first cut is the limit:** with `keep = 0`, `civic = 1`, no taste or cost and T → 0,
 U is today's `best_for`: price × productivity. So the households model can go in one knob
@@ -1375,7 +1392,8 @@ Without a rule of their own:
 | `civic_order` | how much order's coverage raises civic | 0.5 |
 | `traits` | each trait's lean on civic and on taste per need | small, ±0.1-0.3 |
 | `taste` | weight of calling, kin and friends | ~10% of a typical price |
-| `temper` (T) | how often people pick less than their best | fitted so ~70-80% take their best |
+| `temper` (T) | how often people pick less than their best, on U normalised by their best | fitted so ~70-80% take their best, at every size |
+| `leisure` | the worth of an idle hour against normalised pay | fitted: little shirking in a band, some in a town without order |
 | `steward_share` | the Steward's share of placing, as civic | = civic |
 | `envy` | contentment lost per unit of Gini | fitted |
 | `build_margin` | purse over cost before a household builds | 1.5 |
@@ -1409,8 +1427,14 @@ days with no band dying out, the 120-day city run (`tools/pacing.gd --save`, ope
 game), and the baseline rewritten.
 
 0. **Fix the tools price** (prerequisite): 60 of 139 making tools at day 120 means the
-   price over a tool's life is wrong at size.
-1. **The personal choice**: taste, cost and the soft choice, with keep 0 and civic 1.
+   price over a tool's life is wrong at size, and household pricing would amplify it. To
+   check first: whether tool coverage is tools in use against the tool-using hands
+   (toolmakers counted if they use tools), whether ΔB reaches 0 strictly at coverage 1,
+   and whether one maker's ΔC is the steady stock they keep up (make rate × wear days),
+   not their output added onto a full stock. Done when the 120-day seed has ~5-10% of
+   hands on tools.
+1. **The personal choice**: taste, cost and the soft choice (T on normalised U), with keep 0
+   and civic 1.
    Should leave the balance about where it is, while the village looks less uniform.
 2. **Purses and civic**: keep by level, civic falling with N and rising with order, the
    Steward's share fading, a tribute policy. Check that a self-interested town still farms
@@ -1421,20 +1445,30 @@ game), and the baseline rewritten.
    move with trade, a market where they meet.
 5. **The consequences**: envy and the Gini, leaving, disputes as dilemmas, patronage.
 
-### 15.11 Open questions
+### 15.11 Settled after a review (2026-11-28), and still open
 
-- **H1. A purse in value, or goods owned?** The first cut keeps the goods common and
-  the purse a number. Is a number enough until stage 4, or does a purse that buys nothing
-  real feel empty?
-- **H2. Does food still pay?** If crafts pay their holders more than food does, a
-  self-interested town may farm too little. The price falls only as a need is covered, so
-  food's price should climb as stores fall. The calculator should show the share of food
-  hands under keep and civic before stage 2. Fallback: tribute in kind (food) or common
-  fields.
-- **H3. Who owns the land?** Common fields (worked for the commons, the band's way) or
-  household plots (farming pays the farmer, a strong incentive, and a reason for land
-  disputes)? Maybe a policy.
-- **H4. Esteem as a currency**: is morale and bonds enough for a band, or does esteem
-  need its own number (standing, a voice at the Council)?
-- **H5. What the player sees**: a household's purse on the person's sheet, the Gini and
-  public purse on a Society panel, who built the tavern in the chronicle.
+A review of §15 answered the first questions:
+
+- **H1. A purse in value is enough until stage 4**, kept as a claim on the commons (§15.2),
+  provided it buys something visible at once: home upgrades, feasts and gifts, hired
+  builders. Owned goods wait until the utility rule is proven, which also saves an
+  inventory refactor.
+- **H2. Food still pays while keep is the same for every job**: keep and civic scale every
+  priced job alike (§15.3), so food wins whenever its price does, and its price rises as
+  stores fall. Still to check in the calculator before stage 2: at keep 0.6 and civic 0.2,
+  food's price outbids comfort before C_horizon drops below 1.1, with leisure in the choice.
+- **H3. Common fields by default**, through the village. **Household plots or common land
+  is a Council policy** from the town: plots raise keep on farming (more food) at the cost
+  of inequality, envy and land disputes; common land taxes the harvest with less spread.
+- **H4. No new number for esteem**: morale and bonds carry a band. If standing matters to
+  politics later, it is computed when asked (bonds, skill, lineage), not kept as state.
+- **H5. What the player sees**: the purse on the person's sheet; the public purse, the
+  Gini and civic on a Society panel; private builds (a tavern, a longhouse, a workshop) and
+  rich families' feasts in the chronicle, by name.
+
+Still open:
+
+- **H6. Leisure's worth**: what an idle hour is worth against normalised pay, fitted so a
+  band hardly shirks and an unwatched town does (§15.7 `leisure`).
+- **H7. Private work's keep**: is one's own project kept whole (keep 1), or taxed like any
+  income? Taxing it is the Council's lever on the rich.
