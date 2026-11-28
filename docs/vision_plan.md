@@ -21,8 +21,9 @@ order. Progress goes into [ROADMAP.md](ROADMAP.md)'s log.
 4. **Authored pacing over emergent hardship.** The director caps hardships by tension and
    sends mercy gifts. Dilemmas fire at fixed thresholds (overpopulation, eras).
 5. **Methods are hardcoded and the ladder stops at Bronze.** `D.TECHS` is a const of 9
-   techs in `data.gd`, and 34 `has_tech("x")` checks carry literal effects (+2 attack,
-   ×2 warmth reach, ×0.5 spoilage). That breaks the config rule and society.md's rule
+   techs in `data.gd`, and 21 `has_tech("x")` checks in the rules carry literal effects
+   (+2 attack, ×2 warmth reach, ×0.5 spoilage) or gates (who may quarry); 13 more in
+   `hud.gd` and `world_view.gd` only read what is known, and may stay as reads. That breaks the config rule and society.md's rule
    that methods only change parameters. Nothing lies past the Tribal Code and bronze.
 6. **Three kinds of progress that disagree.** Eras (by tech, 3), tiers (`rules.json`
    tiers: village 20, town 150, city 500) and society levels (`society.json` levels:
@@ -58,11 +59,28 @@ order. Progress goes into [ROADMAP.md](ROADMAP.md)'s log.
 | 0.4 | **One level.** The society level is derived each round from the methods in use and the size (society.md §7: the binding constraint); `tier_of()` reads it and keeps only names; eras become a reading of the methods held, for the chronicle | `rules.json` tiers and `society.json` levels agree by construction; `places_summary()` shows the level and its binding constraint |
 | 0.5 | **The storyteller switch.** A New Game option (and `settings`) that turns off the systems of the storyteller group, the director's pacing and mercy gifts included | a 60-day game plays with it off, `check_invariants()` clean, `test_smoke` runs both ways |
 
+Notes from the review of this plan (2026-11-28):
+
+- **0.2 is the largest step.** About a hundred tests start from `_new_sim()`, which turns
+  the model off; their numbers were pinned on the old need rule. Rewrite them by group
+  (gathering, careers, improvements, hazards, folk), each group's commit passing, the
+  branches deleted as their tests move. `tools/metrics.gd` and `pacing.gd` already run the
+  model, so the balance doesn't move; `replay.gd` will (it plays with every system on, the
+  model included, only where a test sim differs).
+- **0.3 "replay unchanged" is strict.** An effect folded by `inv.mul()` multiplies in its
+  own order, which may move the last bit of a float. Accept, as efbb217 did, a replay whose
+  full-state dumps (`--dump`) differ only in renamed fields; a changed value is a bug.
+- **Households stage 1 is built** (society.md §14.21, with step 0, the toolmakers' glut,
+  §14.20): each person's own choice, balance-neutral at keep 0 and civic 1, so phase 0
+  doesn't wait on it or undo it.
+
 ## 4. Phase 1: households (society.md §15, stages 2–5)
 
 The heart of the goal: the planner's economy becomes a society of families acting in
 their own interest. The order stays §15.10's:
 
+- *Step 0 (the tools price) and stage 1 (each person's own choice: taste and a soft draw)
+  are built, society.md §14.20-§14.21.*
 - **Stage 2, purses and civic:** keep by level, civic falling with size and rising with
   order, the Steward's share fading, a tribute policy.
 - **Stage 3, spending:** home upgrades, the tavern, workshops; public works by price and

@@ -1,5 +1,9 @@
 # Implementing the society model
 
+*The project's goal and order are now [VISION.md](VISION.md) and [vision_plan.md](vision_plan.md)
+(2026-11-28): this plan's steps are built in first cuts; what remains of the model's work
+(one economy without `soc.on`, methods as data, households) is ordered there.*
+
 Draft 2, 2026-11-26 (brought in line with society.md draft 5: food's two-window weight, the greatest-weight rule, six channels). How `docs/society.md` (the model) becomes code: where each part of
 the model lives, what it replaces, and in what order. The model doc says *what*; this doc
 says *where and how*. Section numbers like "model §4" point into society.md.

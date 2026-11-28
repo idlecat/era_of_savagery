@@ -70,6 +70,9 @@ levers change the rules' parameters, never the outcome directly.
   as methods arrive; order gets costly past face-to-face size (about 50 and 150 people);
   growth presses against the land until a method lifts the ceiling; richer places draw
   raiders; inequality grows with private keep and is checked by institutions.
+- **Playability guards, not targets.** make_it_fun.md's G1 bands (near-misses, famine) and
+  the balance canary stay: they guard that a game is neither trivially safe nor a death
+  march. They bound the experience; they don't say what shape the society must take.
 - **Naturalness.** People still act like people at a thousand (the naturalness report of
   `tools/metrics.gd`).
 - **Readable.** A player can see why the society is where it is: the binding constraint,

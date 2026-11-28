@@ -1456,6 +1456,10 @@ level if wanted (`work.by_challenge`).
 
 ### 15.10 Order of work
 
+*Since 2026-11-28 the order of the whole project is [vision_plan.md](vision_plan.md)'s:
+its phase 0 (one economy, methods as data, one level, the storyteller switch) comes before
+stage 2; stages 2-5 below are its phase 1.*
+
 Each stage is measured as now: the tests, G1's bands (`tools/metrics.gd`), 8 seeds × 60
 days with no band dying out, the 120-day city run (`tools/pacing.gd --save`, opened in the
 game), and the baseline rewritten.
