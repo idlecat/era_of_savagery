@@ -1,4 +1,4 @@
-## The society model's calculator (docs/society.md §12, society_plan.md step 0). For each
+## The society model's calculator (docs/society.md §12). For each
 ## level of config/society.json it solves a periodic year at a fixed size: the 8-day year
 ## day by day (each season's yields and hunger, the allocation of model §8 with food's two
 ## windows, the stores carried over and spoiling), repeated until the stores at the start

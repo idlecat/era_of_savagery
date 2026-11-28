@@ -1,4 +1,4 @@
-## The society model in the game (docs/society.md, society_plan.md step 4), owned by the
+## The society model in the game (docs/society.md), owned by the
 ## simulation as `sim.soc`. For now it is the Steward's allocation: where the next idle hand
 ## goes. Every choice is a need, weighed as the model weighs it (§8):
 ##   weight = V(need) x N x the actual rise in benefit one more hand gives

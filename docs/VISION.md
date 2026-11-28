@@ -1,9 +1,9 @@
 # Vision: a society that evolves from a band to a city
 
-Written 2026-11-28. This is the north star of the project. It replaces [PRD.md](PRD.md)
-(the original idea: an RTS with LLM Task Contracts and hero progression) as the statement
-of what the game is. [vision_plan.md](vision_plan.md) is how the code gets there;
-[ROADMAP.md](ROADMAP.md) records where the work stands.
+Written 2026-11-28. This is the north star of the project. It replaces PRD.md (the
+original idea: an RTS with LLM Task Contracts and hero progression; in git history) as
+the statement of what the game is. [vision_plan.md](vision_plan.md) is how the code gets
+there and what is still open; [society.md](society.md) is the model.
 
 ## 1. The goal
 

@@ -4,13 +4,15 @@ Written 2026-11-28, after a review of the docs and the code against [VISION.md](
 §1 lists the gaps found, §2 sorts every system, §3–§5 order the work, and §6 holds the
 decisions still to make, each with the default we proceed on until it is made.
 [society.md](society.md) stays the model; this plan says what it must become and in what
-order. Progress goes into [ROADMAP.md](ROADMAP.md)'s log.
+order. Progress is recorded in society.md §14 (the model's findings) and the commit log;
+§7 gathers the open work of the docs it retired.
 
 ## 1. The gaps
 
 1. **The docs described another game.** PRD.md, the opening of CLAUDE.md and the README
    called the project a Task Contract RTS. *Fixed with this plan* (VISION.md, the
-   repointed openings, PRD.md marked as origins).
+   repointed openings; PRD.md and the other superseded plans retired to git history on
+   2026-11-28, their open items in §7).
 2. **Two economies in the code.** 16 `if soc.on … else <old rule>` branches (`sim.gd`,
    `careers.gd`, `improve.gd`, `folk.gd`, `hazards.gd`). `tests/_new_sim()` sets
    `soc.on = false`, so most of the suite tests the old need rule, not the game.
@@ -53,7 +55,7 @@ order. Progress goes into [ROADMAP.md](ROADMAP.md)'s log.
 
 | # | Step | Done when |
 |---|------|-----------|
-| 0.1 | VISION.md and this plan; CLAUDE.md, README and ROADMAP repointed; PRD.md marked as origins | *done 2026-11-28* |
+| 0.1 | VISION.md and this plan; CLAUDE.md and README repointed; the superseded docs retired (§7) | *done 2026-11-28* |
 | 0.2 | **One economy.** Delete the 16 `soc.on` branches and the old need rule; `soc.on` is gone; `_new_sim()` runs the model. Tests that pinned old-rule numbers are rewritten against the model, not switched off | *done 2026-11-28 (society.md §14.22): the game was on the model already, so replay's dumps differ only in the removed field and the baseline doesn't move; a known issue found (art takes the left-over hands), fixed with risk as a cost in households stage 2* |
 | 0.3 | **Methods as data.** `D.TECHS` into `config/techs.json` (a culture pack may add some, like inventions). Each `has_tech("x")` effect becomes an effect in the shared format (`{stat, mul\|add, of}`, folded by `inv`) or a model parameter in `society.json` by method; the gates (who may quarry, what may be built) become `story.holds()` conditions | no `has_tech("<literal>")` left in the rules; `replay.gd` lines unchanged (a refactor) |
 | 0.4 | **One level.** The society level is derived each round from the methods in use and the size (society.md §7: the binding constraint); `tier_of()` reads it and keeps only names; eras become a reading of the methods held, for the chronicle | `rules.json` tiers and `society.json` levels agree by construction; `places_summary()` shows the level and its binding constraint |
@@ -145,3 +147,51 @@ it exists.
 | D2 | **Unit = household.** Do the rules work at the household level, with individual traits as flavour? | Yes (VISION.md §3); new rules decide at the household |
 | D3 | **Realism or a visible climb.** Do food shares move toward history's 60–80%, or keep society.md's faster curve? | Keep the faster curve; match history's shapes, not its numbers (VISION.md §4) |
 | D4 | **The PRD features.** Contracts, ranks, crisis command, victory paths: optional layer, trimmed, or retired? | Optional storyteller layer, kept working, not extended (§2) |
+
+## 7. Other open work
+
+Gathered on 2026-11-28 from the docs this plan retired (ROADMAP.md, city_proposal.md,
+simplify.md, society_plan.md, PRD.md, and the built sections of make_it_fun.md; all in git
+history). Each item names the phase it belongs to, or none.
+
+**Core**
+- **A first playtest** (never done): an hour at 2x on The Ford through the second age,
+  noting pauses that annoy, what looks wrong and what is unreadable. Cheap, and it answers
+  questions no metric can (the winter signs' words, whether a site reads without help).
+- **Hides come too slowly for cloth**: at day 120 the city had 0 hides and 0 cloth, so the
+  weavers had nothing to weave (households stage 3-4, or a price on hides).
+- **Art takes the left-over hands** (society.md §14.22): fixed with risk as a cost of a
+  choice (households stage 2).
+- **Workshops** (a potters' yard, a weavers' hall: crafts out of the homes): households
+  stage 3.
+- **Coverage per tribe or per settlement**: one tribe-wide coverage today, so outposts
+  share the village's healers and tools; per settlement belongs with phase 3's
+  aggregates.
+- **Inventions have no knowers**: the `known` factor reads techs only; methods as data
+  (0.3) is where inventions and techs become one kind of thing.
+- **The famine exception to `rest_below`** (`vice.steward.starving`): under the one rule,
+  food at a critical gap should simply outweigh rest, a price, not a flag.
+- **Growth and the city curve** (society.md §14.19): ~130 people at day 120 against the
+  old city plan's ~500; phase 2's methods are meant to lift it, D1 frames it.
+- **The steward's food near-misses** stay above G1's band (75-100%, band 60-90%), and the
+  food bands want 16-20 seeds, not 4-8, before they are tuned.
+- **LLM contexts stay small at scale**: every summary a persona reads is capped by counts
+  (as `careers.in_words()` and the treasures are); check each new one at 1,000 people.
+- **Looks keep pace**: stone wall blocks that follow the ring; a town that looks denser
+  than a camp; a baked model for each new building.
+- **The LLM game master over MCP**: waits until phases 0-4 have settled the operations it
+  would expose.
+- **More culture packs**: breadth after depth.
+
+**Storyteller layer** (designed, not built; kept so, unless the layer is revisited, §2)
+- Site factors for buildings (a river band, a ghost's site, `site_value()`) and timing (a
+  best season per building, a food reserve beside `wood_reserve`).
+- The frozen river (only if winters prove lacking); a reactive successor nemesis (only if
+  the late game drags; the director's `bored()` is built).
+- Partials: the forecast and the lookout tower; trait-pair crew friction; winters that
+  remember two years back; the nemesis on the peaceful setting; "flee to new land"; the
+  Council's LLM proposing challenges; trials through contracts; the temple in rank rites
+  and festivals.
+- Numbers left to the designer: the director's normal cap and decay (decay is the lever,
+  make_it_fun.md G3), the dilemmas' `min_gap`, the director's `hold_while` as tension.
+

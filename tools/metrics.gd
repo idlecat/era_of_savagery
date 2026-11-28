@@ -39,7 +39,7 @@ const SHORT_DAYS := 0.5
 ## Share of outposts (settle contracts that ended) interrupted at least once: most should
 ## be quiet enough that an interrupt is news, some must be hit (make_it_fun G1).
 const OUTPOST_BAND := [0.4, 0.7]
-## Naturalness (ROADMAP §3.0): do people act like people? Sampled once a game second over
+## Naturalness (VISION.md §4): do people act like people? Sampled once a game second over
 ## the grown-ups. Bands are [low, high]; a value outside is a finding to look at by watching.
 ##   walk       share of working time (a work job) spent walking
 ##   empty      share of working time spent walking with empty hands
@@ -520,7 +520,7 @@ func _natural(sim, nat: Dictionary) -> void:
 	for n in sim.nodes_of("food"):
 		if n.kind == "carcass" and (claimed.has(n.id) or not nat["kills"].has(n.id)): nat["kills"][n.id] = sim.time
 
-## One second of the society sample (docs/society_plan.md step 1): what each grown-up's
+## One second of the society sample (docs/society.md §14.1): what each grown-up's
 ## day goes to (asleep, at a meal, idle, walking at work, at work), which need their job
 ## serves (config/society.json jobs) and, for food, which source.
 func _society(sim, soc: Dictionary) -> void:
@@ -556,7 +556,7 @@ func _society(sim, soc: Dictionary) -> void:
 ## The society report: per policy, a grown-up's day, the share of hands per need and food
 ## per hand-day by source, against what the calculator (tools/society_calc.gd) predicts.
 func _society_report(rows: Array, pols: Array) -> void:
-	print("\nSociety (docs/society_plan.md step 1; compare tools/society_calc.gd):")
+	print("\nSociety (docs/society.md §14.1; compare tools/society_calc.gd):")
 	for pid in pols:
 		var rs: Array = rows.filter(func(r): return r["policy"] == pid and r.has("society"))
 		if rs.is_empty(): continue

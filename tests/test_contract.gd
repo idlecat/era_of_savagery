@@ -4490,7 +4490,7 @@ func test_carcass_rots() -> void:
 	sim.dispose()
 
 func test_worked_fields() -> void:
-	print("\n== Worked fields: labour becomes food (city_proposal step 1) ==")
+	print("\n== Worked fields: labour becomes food (the city plan, step 1) ==")
 	var sim = _new_sim()
 	for p in sim.predators: p.fled = true
 	sim.research("farming")
@@ -4652,7 +4652,7 @@ func test_shifts() -> void:
 	sim.dispose()
 
 func test_growth() -> void:
-	print("\n== Growth: births by family lines, newcomers (city_proposal step 2) ==")
+	print("\n== Growth: births by family lines, newcomers (the city plan, step 2) ==")
 	var sim = _new_sim()
 	for p in sim.predators: p.fled = true
 	var hut_spots := 0
@@ -4717,7 +4717,7 @@ func test_growth() -> void:
 	sim.dispose()
 
 func test_tiers() -> void:
-	print("\n== Settlements grow a tier and a name (city_proposal step 3) ==")
+	print("\n== Settlements grow a tier and a name (the city plan, step 3) ==")
 	var sim = _new_sim()
 	for p in sim.predators: p.fled = true
 	check("longhouse" in sim.SHELTERS and "granary" in sim.SHELTERS and not "bonfire" in sim.SHELTERS, "everything with beds shelters people, the longhouse too")
@@ -5133,7 +5133,7 @@ func test_society_model() -> void:
 		check(lv[k]["hands"].size() == 8 and S["targets"].has(k), "level %s has every need's hands and a target row" % k)
 
 func test_perf() -> void:
-	print("\n== A city stays fast (city_proposal step 4) ==")
+	print("\n== A city stays fast (the city plan, step 4) ==")
 	var sim = _new_sim()
 	sim.life.on = true
 	sim.careers.on = true
@@ -5167,7 +5167,7 @@ func test_perf() -> void:
 	sim.dispose()
 
 func test_city_path() -> void:
-	print("\n== The city's victory: a thousand held through a winter (city_proposal step 6) ==")
+	print("\n== The city's victory: a thousand held through a winter (the city plan, step 6) ==")
 	var sim = _new_sim()
 	var city: Array = sim.legacy.progress().filter(func(p): return p["path"] == "city")
 	check(city.size() == 1 and city[0]["conds"].size() == 4 and not city[0]["conds"].any(func(c): return c["done"] and not c["text"].contains("road")), "the city path is listed, nothing done yet")

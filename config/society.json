@@ -1,5 +1,5 @@
 {
- "_doc": "The society model's parameters (docs/society.md §12), read by the calculator tools/society_calc.gd (society_plan.md step 0) and later by sim.soc. No player-visible texts. Units: a day is 90 s (data.gd DAY_LEN); food in the game's food units; hands = workers. Each level is the set of methods in use at a reference size N.",
+ "_doc": "The society model's parameters (docs/society.md §12), read by the calculator tools/society_calc.gd and by sim.soc (society.gd). No player-visible texts. Units: a day is 90 s (data.gd DAY_LEN); food in the game's food units; hands = workers. Each level is the set of methods in use at a reference size N.",
 
  "day": {"_doc": "The working day's time budget (model §2), seconds of a 90 s day: awake time, then meals and everyday life; work is what is left after the walk.", "awake": 70, "meals_life": 15},
  "walk": {"_doc": "speed: paces a second (mirrors sim.unit_speed's base 58); indoor: the walk share of work done at home or in a workshop (everything but food); cap: the most of a working day the walk may take.", "speed": 58, "indoor": 0.1, "cap": 0.8},
@@ -71,7 +71,7 @@
   "min_price": 0.01,
   "one_counts": ["totem_shrine", "temple", "grand_altar", "smokehouse", "aurochs_pen", "weapon_rack", "council_ring", "lookout_tower", "trading_post", "smelter"]},
 
- "jobs": {"_doc": "Which need a job in the game serves (tools/metrics.gd's society report, society_plan.md step 1): keys are a job type, or type:resource for gathering; the columns are the share table's. A job not listed counts as other.",
+ "jobs": {"_doc": "Which need a job in the game serves (tools/metrics.gd's society report): keys are a job type, or type:resource for gathering; the columns are the share table's. A job not listed counts as other.",
   "gather:food": "food", "field": "food", "tend": "food",
   "gather:wood": "shelter_warmth", "gather:stone": "shelter_warmth", "build": "shelter_warmth",
   "gather:herbs": "health", "heal": "health", "keep_order": "order", "train": "safety", "cook": "food", "craft:pots": "food", "craft:tools": "food", "craft:cloth": "shelter_warmth", "aid": "health",

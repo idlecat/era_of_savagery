@@ -1,6 +1,6 @@
 # Era of Savagery: Clan Chronicles
 
-A Godot 4 simulation of a human society's evolution, from a band of foragers to an advanced city: simple rules that mirror the real world, from which the complexity emerges, steered by the player through policies, dilemmas and decisions ([docs/VISION.md](docs/VISION.md)). It began as the MVP of [docs/PRD.md](docs/PRD.md), a tribe RTS with LLM-negotiated Task Contracts, which lives on as an optional storyteller layer. It uses a 2.5D isometric view (an Age-of-Empires-style diamond map). People, animals, plants and buildings are 3D models built in code and pre-rendered to sprites, so there are no external art assets. The simulation runs in flat world coordinates, and only rendering and mouse picking are projected.
+A Godot 4 simulation of a human society's evolution, from a band of foragers to an advanced city: simple rules that mirror the real world, from which the complexity emerges, steered by the player through policies, dilemmas and decisions ([docs/VISION.md](docs/VISION.md)). It began as the MVP of a PRD (in git history), a tribe RTS with LLM-negotiated Task Contracts, which lives on as an optional storyteller layer. It uses a 2.5D isometric view (an Age-of-Empires-style diamond map). People, animals, plants and buildings are 3D models built in code and pre-rendered to sprites, so there are no external art assets. The simulation runs in flat world coordinates, and only rendering and mouse picking are projected.
 
 ## Download
 
@@ -43,7 +43,7 @@ Install Godot 4.7.2 and its export templates (Editor → Manage Export Templates
 
 ## Design docs
 
-[docs/VISION.md](docs/VISION.md) is the north star (the goal and its pillars) and [docs/vision_plan.md](docs/vision_plan.md) the plan toward it; [docs/ROADMAP.md](docs/ROADMAP.md) reviews where the game stands and sets what comes next; [docs/make_it_fun.md](docs/make_it_fun.md) is the fun plan and the record of what landed; [docs/city_proposal.md](docs/city_proposal.md) is the plan from a tribe to cities of a thousand (largely built); [docs/society.md](docs/society.md) models the tribe as a society (needs, capital, levels: what the freed hands do), and [docs/society_plan.md](docs/society_plan.md) is its implementation plan; [docs/CONFIG.md](docs/CONFIG.md) and [docs/CULTURES.md](docs/CULTURES.md) describe the data formats.
+[docs/VISION.md](docs/VISION.md) is the north star (the goal and its pillars) and [docs/vision_plan.md](docs/vision_plan.md) the plan toward it and the open work; [docs/society.md](docs/society.md) models the tribe as a society (needs, capital, levels, households) with the log of what building it found; [docs/make_it_fun.md](docs/make_it_fun.md) says what the fun is and how it is measured; [docs/weigh.md](docs/weigh.md) is how people weigh an errand; [docs/CONFIG.md](docs/CONFIG.md) and [docs/CULTURES.md](docs/CULTURES.md) describe the data formats.
 
 ## LLM setup (DeepSeek / GLM)
 
@@ -60,7 +60,7 @@ On Zhipu/Z.ai endpoints the game turns GLM thinking off, so a contract call take
 Live smoke test: `ZAI_API_KEY=... godot --headless --path . --script res://tests/test_llm_live.gd -- --provider=zai_coding` Any OpenAI-compatible `/chat/completions` endpoint works, including local Ollama.
 If a cloud call fails or returns invalid JSON, the game falls back to the offline persona and says so in the dialog.
 
-## What's implemented (PRD §4 MVP)
+## What's implemented (the original PRD's MVP)
 
 | PRD item | Where |
 |---|---|

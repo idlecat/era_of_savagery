@@ -63,7 +63,7 @@ Six ideas carry it:
   fire). **Walking adds hunger** (`survival.walk_hunger`, 0.004 a pace at ~58 paces a
   second): a working grown-up who walks ~60% of their working time eats ~25% more. So the
   working figure is **c ≈ 3 food a day** (to be measured, §12), ×1.25 in winter; a child
-  eats 0.6 of the hunger at rest. ~25 food a year (8 days). (city_proposal.md's "2.3 food
+  eats 0.6 of the hunger at rest. ~25 food a year (8 days). (The old city plan's "2.3 food
   per person per day" is the at-rest figure.)
 - **Dependants**: children, the sick and the badly hurt eat and don't work. **d** =
   adult-equivalent mouths per worker — (grown-ups + 0.6 × children) / workers — ~1.2-1.4
@@ -420,9 +420,9 @@ its floor), and the next level's methods relax it.
 | **Camp** | the winter (stored food) and food hands | an autumn rush, empty stores by late winter | pottery, granaries, smoking, the bone needle | 1.8-2.2 |
 | **Village** | the walk, as the worked land spreads; health where the beds lag | fields far out, the day spent walking; fevers once crowding sets in | healers and medicine, oxen and the plough, roads, the cookhouse | 2.8-3.5 |
 | **Town** | order (past ~150) and safety | waste, strife, raids on a rich town | the Council and the Code, walls, bronze, the warehouse, trade | 4-5 |
-| **City** (~1,000) | the land in reach (K) again, now for fields, and the winter at scale | fields far past the wall, a winter that burns ~6,000 food, fires and plague in the crowd | outposts as farmsteads, roads, warehouses, trade and tribute (food bought with surplus, `city_proposal.md` §3.1), irrigation | ~5 |
+| **City** (~1,000) | the land in reach (K) again, now for fields, and the winter at scale | fields far past the wall, a winter that burns ~6,000 food, fires and plague in the crowd | outposts as farmsteads, roads, warehouses, trade and tribute (food bought with surplus), irrigation | ~5 |
 
-The city is the game's goal (`city_proposal.md`, the City victory), so the model must
+The city is the game's goal (VISION.md; the City victory), so the model must
 reach it, but its row is provisional: the first cut is tuned to the town, and the city
 row is checked once the town's numbers hold. At the city the land limit returns: a
 thousand people need more fields than the village's reach holds, so food comes from
@@ -748,18 +748,16 @@ section named; `git log -p -- docs/society.md` has the argument):
 
 **Other docs**
 
-- `city_proposal.md` is the record of the city steps as built. Where it gives the food
-  economy's numbers (fields that keep a passive trickle, ~10 food a day per field worker,
-  farm workers 8-10% of a city), the Steward's picker, births governed by beds with a
-  crowding taper, and tiers by headcount and buildings, this model replaces them when it
-  lands; its walls, its target mix of food sources, the rivals' growth and the 8-day
-  year stand, and the City row of §7 is built on them.
+- The old city plan (`city_proposal.md`, retired to git history on 2026-11-28) built the
+  city steps: its food numbers, Steward's picker and births by beds were replaced by this
+  model; its walls, its mix of food sources and the 8-day year stand, and the City row of
+  §7 is built on them.
 - `CULTURES.md` describes the effects packs can use today; under this model their work-rate
   effects count against the productivity budget (§3) and inventions are marked technique
   or product (§9).
-- `simplify.md`'s need rule (§1) and targets per role (§2) are the first form of §8's
-  allocation and of the needs' capacities; `society_plan.md` says how this model becomes
-  code.
+- The old simplicity audit's need rule and targets per role (simplify.md, in git history)
+  were the first form of §8's allocation and of the needs' capacities; how the model became
+  code is logged in §14, and what is left is ordered by [vision_plan.md](vision_plan.md).
 
 **Still open:**
 
@@ -895,7 +893,7 @@ lose their own yield (food only when worked); a worked field 0.07 food a second 
 | Food share of hands | 43% | 46-59% |
 | The walk, of work time | 55% | 43-49% |
 | Food decisions (hoarder vs feaster gap) | "barely matter" | 0.50 |
-| 60 days (seeds 1, 2) | 141-176 people (ROADMAP §5) | 78-86 people, no deaths; 28-30 field hands on 11-12 fields by day 60 |
+| 60 days (seeds 1, 2) | 141-176 people (the old city plan's runs) | 78-86 people, no deaths; 28-30 field hands on 11-12 fields by day 60 |
 
 A food hand-day fell ~40%, not to a quarter: the walk to the bushes and back is the same,
 so the cut only lengthens the stint at the bush. R is still above the model's band
@@ -1156,7 +1154,7 @@ price while no field place is free, shrines and temples by spirit, walls, racks 
 safety, the Council Ring by order, roads by the walk. The list's order no longer decides.
 Where a building goes (zones, lots, `improve.spot()`) is untouched. 60 days, 8 seeds: 31-62
 people (21-57 before), 1-4 deaths; beds stay 3-8 ahead of the people. The list's conditions
-themselves (simplify.md §2's targets per role) are the next cut.
+themselves (the targets per role) are the next cut.
 
 ### 14.16 Step 11, first cut: wealth and output as readings and conditions (2026-11-27)
 
@@ -1232,7 +1230,7 @@ the early game for every policy.
 
 120 days with D (4 seeds): 32-34 people at day 30, 60-77 at 60, 94-102 at 90, 117-139 at 120,
 8-18 deaths, none died out: steady growth of about one a day. **The city curve is not met**:
-city_proposal's ~500 by day 120 was set when food was abundant (R ~6 per gatherer, §14.1).
+The old city plan's ~500 by day 120 was set when food was abundant (R ~6 per gatherer, §14.1).
 Under the model's band R, growth to a city needs the level's methods to raise R (fields,
 tools, the plough, irrigation: the productivity budget of §3) and the city's land limits; with
 `births.per_lines` and the food-security ramp it is the designer's next call (open #12), by

@@ -1,4 +1,4 @@
-## Sim cost by population (city_proposal step 4): seeds The Ford, adds people (newcomers),
+## Sim cost by population (the city plan, step 4): seeds The Ford, adds people (newcomers),
 ## lets them work a while with everything on, then times the tick.
 ## $GODOT --headless --path . --script res://tools/perf.gd -- [--pops=50,200,500,1000] [--secs=10]
 ## --profile: for tools/profile.gd, which runs this under the engine's script profiler (a debugger

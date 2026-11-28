@@ -1504,7 +1504,7 @@ func _rot(n: E.ResNode, dt: float, winter: bool) -> void:
 ## kind>", "field:<structure type>", "idle:<structure type>" (a building's own yield), "pens",
 ## "trade", "tribute", "plunder", "contracts"), and every food that went out ("eaten",
 ## "spoiled", "rotted", "oxen", "births", "raided", "paid", "flood"), summed over the game.
-## Read by tools/metrics.gd (docs/society_plan.md step 1) and a game master (food_summary()).
+## Read by tools/metrics.gd (its society report) and a game master (food_summary()).
 var food_ledger := {"in": {}, "out": {}}
 func note_food(way: String, src: String, amt: float) -> void:
 	if amt <= 0.0 or not way in ["in", "out"]: return
