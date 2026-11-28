@@ -427,7 +427,7 @@ func _leave_house(u: E.Unit) -> void:
 ## A meal from the common store: up to full, food in proportion to what is eaten.
 func eat(u: E.Unit) -> void:
 	var sv: Dictionary = sim.RULES["survival"]
-	var fill: float = float(sv["meal_fill_fire"] if sim.has_tech("fire") else sv["meal_fill"])
+	var fill: float = float(sv["meal_fill"]) + sim.inv.add("meal") # (a cooked meal fills more: fire-making, config/techs.json)
 	var want: float = minf(fill, 100.0 - u.hunger)
 	var cost: float = minf(sim.stock["food"], float(sv["meal"]) * want / fill)
 	if cost <= 0.0: return

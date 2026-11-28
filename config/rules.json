@@ -17,7 +17,6 @@
   "eat_below": 40,
   "meal": 3.0,
   "meal_fill": 30,
-  "meal_fill_fire": 38,
   "starving_damage": 0.5,
   "store_base": 80,
   "rot": 0.03

@@ -152,7 +152,7 @@ func food_demand(si: int) -> float:
 		_cache_demand = {}
 		_cache_demand_t = sim.time if sim.in_tick() else -1.0
 	var sv: Dictionary = sim.RULES["survival"]
-	var fill := float(sv["meal_fill_fire"] if sim.has_tech("fire") else sv["meal_fill"])
+	var fill: float = float(sv["meal_fill"]) + sim.inv.add("meal")
 	var mouths := 0.0
 	for u in sim.living(): mouths += float(sv["child_hunger"]) if u.role == "child" else 1.0
 	var hunger := float(sv["hunger_rate"]) * D.DAY_LEN * float(sim.hz.C["seasons"]["hunger"][si])

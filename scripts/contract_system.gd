@@ -206,7 +206,7 @@ func negotiation_ctx(u: E.Unit, directive: String, terms: Dictionary, terms_set:
 		"seek_group": seek_group,
 		"directive": directive, "terms": terms, "terms_set": terms_set,
 		"player_message": player_message, "previous": previous, "history": history,
-		"has_farming": sim.has_tech("farming"), "max_crew": mini(6 if kind == "war" else 5, available_helpers(u.id, u.pos).size() + 1),
+		"has_farming": sim.can("fields"), "max_crew": mini(6 if kind == "war" else 5, available_helpers(u.id, u.pos).size() + 1),
 		"top_memory": top,
 		"objection": _objection_words(sim.policy.objection(u, kind)),
 		"forecast": ctx_forecast(u, kind, terms, previous),
@@ -246,7 +246,7 @@ func research_env() -> Dictionary:
 		"target_area": tr("a workshop clearing beside the village bonfire"),
 		"tribe_stockpile": {"food": roundi(sim.stock["food"]), "wood": roundi(sim.stock["wood"]), "stone": roundi(sim.stock["stone"]), "lore": roundi(sim.stock["lore"])},
 		"population": sim.living().size(), "idle_helpers_available": available_helpers().size(),
-		"stone_quarrying_possible": sim.has_tech("tools"), "day": sim.day(),
+		"stone_quarrying_possible": sim.can("tools"), "day": sim.day(),
 		"season_and_weather": sim.hz.summary(),
 		"neighbors": sim.rivals.summary(),
 	}
@@ -531,7 +531,7 @@ func _sanitize_research(bp: Dictionary, terms: Dictionary, leader: E.Unit) -> Di
 			"gather_wood", "gather_food":
 				steps.append({"action": action, "target_amount": clampi(_int(s.get("target_amount"), 20), 5, 60)})
 			"gather_stone":
-				if sim.has_tech("tools"): steps.append({"action": action, "target_amount": clampi(_int(s.get("target_amount"), 15), 5, 40)})
+				if sim.can("tools"): steps.append({"action": action, "target_amount": clampi(_int(s.get("target_amount"), 15), 5, 40)})
 				else: notes.append("Dropped stone gathering (needs Polished Stone Tools).")
 			"experiment":
 				steps.append({"action": "experiment", "duration_sec": clampi(_int(s.get("duration_sec", s.get("duration")), 20), 8, 45)})

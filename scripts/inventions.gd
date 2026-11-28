@@ -133,10 +133,12 @@ func feat(kind: String, text: String, who: E.Unit = null, info := {}) -> void:
 ## The folds made so far (stat -> of -> {mul, add}), emptied when the sources change: a memo
 ## that rebuilds itself, so a _cache (not saved: the first question after loading makes it again).
 var _cache_fx := {}
-var _cache_fx_sig := -1
+var _cache_fx_sig: Array = []
 
 func _sources() -> Array:
 	var out: Array = []
+	for t in D.TECHS: # (the methods known: config/techs.json effects)
+		if sim.has_tech(t["id"]): out.append_array(t.get("effects", []))
 	for d in D.INVENTIONS:
 		if has(d["id"]): out.append_array(d.get("effects", []))
 	for f in sim.known_finds:
@@ -146,7 +148,7 @@ func _sources() -> Array:
 	return out
 
 func _fold(stat: String, of: String) -> Dictionary:
-	var sig: int = known.size() + sim.known_finds.size() * 1000 + sim.cult.boons.size() * 1000000 + (sim.policy.rev * 100000000 if sim.policy else 0)
+	var sig: Array = [known.size(), sim.known_finds.size(), sim.cult.boons.size(), sim.policy.rev if sim.policy else 0, sim.techs.size()] # (any source changing folds again)
 	if sig != _cache_fx_sig:
 		_cache_fx = {}
 		_cache_fx_sig = sig

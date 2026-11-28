@@ -1293,6 +1293,21 @@ without), the feaster's deaths 2.8 against 1.1 on one set, most of them killed. 
 hands safe at home; freed, they go out where the risk of the walk isn't priced. So the fix
 waits for risk as a cost of a choice (§15.3's `cost_u`, households stage 2) and lands with it.
 
+### 14.23 Methods as data (vision_plan.md 0.3, 2026-11-28)
+
+`D.TECHS` is `config/techs.json`. What a method does is data: `effects` in the shared
+format, folded by `inv` while the method is known (polished tools +2 attack; hide +2
+defence and `clothed`, dressed against the cold; fire-making ×2 the warmth's reach and
++8 to a meal's fill; the Code +1 office; new stats `warmth`, `meal`, `clothed`,
+`offices`), and `opens`, the capabilities the rules ask for by name (`sim.can("tools")`:
+stone-working, boulders and the ores that need it; `fire`: smoke for the bees, no sky-fire
+gift; `fields`; `bronze`: bronze-working at a smelter). No `has_tech("<literal>")` is left
+in the rules (the HUD and the renderer still read what is known, for display). Every game
+plays the same, bit for bit (`tools/replay.gd` fingerprints identical; a sum written as
+`hunger + 30 + 8` instead of `hunger + 38` had to be put back in one piece). Still to do
+with it: the society model's parameters by method (`society.json` by level today), and a
+culture pack adding methods as it adds inventions.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

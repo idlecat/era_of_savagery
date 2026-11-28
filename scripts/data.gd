@@ -575,32 +575,24 @@ const EFFECT_STATS := {
 	"steady": ["add", "1: the badly hurt are not slowed"],
 	"regrow": ["mul", "how fast trees and bushes grow back"], "herd": ["mul", "deer that come back for each one hunted"],
 	"wildfire": ["mul", "how easily wildfire spreads"], "insight": ["mul", "insight from practice (of: tech ids, a|b)"],
-	"relation": ["add", "what the clans' feelings settle toward"], "prefer": ["add", "how much gatherers favour a kind of node (of: deer, bush, a find...)"],
+	"relation": ["add", "what the clans' feelings settle toward"], "warmth": ["mul", "how far a fire's warmth reaches"],
+	"meal": ["add", "how much a meal fills"], "clothed": ["add", "1: dressed against the cold (no night chill, the lighter winter and weather cold)"],
+	"offices": ["add", "Vice-Chieftain slots"], "prefer": ["add", "how much gatherers favour a kind of node (of: deer, bush, a find...)"],
 }
 
 const INSIGHT_RATE := 0.06
 const PRACTICE_NAMES := {"chop": "felling trees", "hunt": "hunting & butchering", "berry": "foraging berries", "build": "building",
 	"ritual": "rituals", "quarry": "quarrying stone", "explore": "scouting", "hearth": "nights by the fire", "lead": "leading others"}
-const TECHS := [
-	{"id": "fire", "era": 1, "name": "Friction Fire", "cost": 15, "req": [], "practice": {"hearth": 1.0, "ritual": 0.5},
-		"desc": "Torches light the night and homes get hearths. Bonfire warmth x2; cooked food 25% more nourishing.", "words": ["fire-drills", "torches"]},
-	{"id": "tools", "era": 1, "name": "Polished Stone Tools", "cost": 20, "req": [], "practice": {"chop": 1.0, "hunt": 0.6},
-		"desc": "+30% hunting & woodcutting, +2 ATK. Lets the tribe quarry stone from boulders.", "words": ["polished axes", "quarrying"]},
-	{"id": "hide", "era": 1, "name": "Hide Tailoring", "cost": 20, "req": [], "practice": {"hunt": 1.0},
-		"desc": "Fur cloaks: immune to night cold, +2 DEF.", "words": ["sewn furs", "needles"]},
-	{"id": "pottery", "era": 2, "name": "Primitive Pottery", "cost": 35, "req": ["fire"], "practice": {"hearth": 0.6, "berry": 0.6},
-		"desc": "Unlocks the Granary (+100 food storage, +4 pop cap). Food spoilage -50%.", "words": ["pots", "pottery", "clay jars", "granaries"]},
-	{"id": "domestication", "era": 2, "name": "Beast Domestication", "cost": 40, "req": ["tools"], "practice": {"hunt": 0.8, "explore": 0.6},
-		"desc": "Unlocks the Aurochs Pen, home to up to 2 pack oxen. Each ox lets one gatherer carry 50% more, but oxen eat food and must be tended.", "words": ["tamed beasts", "oxen", "pens", "riding"]},
-	{"id": "farming", "era": 2, "name": "Slash-and-Burn Farming", "cost": 35, "req": ["fire"], "practice": {"berry": 1.0},
-		"desc": "Unlocks Farm Plots for steady food.", "words": ["farms", "fields", "planting", "crops"]},
-	{"id": "bronze", "era": 3, "name": "Bronze Metallurgy", "cost": 70, "req": ["tools", "domestication"], "finds": ["copper", "tin"], "practice": {"quarry": 1.0, "build": 0.3},
-		"desc": "Unlocks the Bronze Smelter; while one stands with copper and tin to work, the tribe is armed in bronze (+60% ATK, +3 DEF).", "words": ["bronze", "metal", "smelting"]},
-	{"id": "totems", "era": 3, "name": "Megalithic Totems", "cost": 70, "req": ["pottery"], "practice": {"ritual": 1.0}, "codifies": "carved into the great totems",
-		"desc": "Unlocks the Grand Altar (mythic guardian). Carved totems preserve all the tribe's knowledge.", "words": ["great totems", "altars", "megaliths"]},
-	{"id": "code", "era": 3, "name": "Tribal Code", "cost": 60, "req": ["farming"], "practice": {"lead": 1.0, "build": 0.3}, "codifies": "kept in the Tribal Code",
-		"desc": "+1 Vice-Chieftain slot and the Council Ring. Laws preserve all the tribe's knowledge.", "words": ["laws", "councils"]},
-]
+## The methods the tribe can learn: config/techs.json (its _doc says what each key means).
+## Whole numbers (era, cost) are read as ints, as the const they replaced.
+static var TECHS: Array = _load_techs()
+static func _load_techs() -> Array:
+	var out: Array = []
+	for t in Config.load_cfg("techs")["list"]:
+		var d: Dictionary = t.duplicate(true)
+		for k in ["era", "cost"]: d[k] = int(d[k])
+		out.append(d)
+	return out
 const ERA_NAMES := {1: "Stone & Fire Era", 2: "Tribe & Agrarian Era", 3: "Bronze & Mythic Era"}
 
 # ---- Culture: four values that drift with what the tribe actually does ----

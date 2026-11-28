@@ -216,7 +216,7 @@ func _hit_person(u: E.Unit) -> void:
 
 ## Before the tribe can make fire, a strike near people hands it to them.
 func _sky_fire(at: Vector2) -> void:
-	if sky_fire_given or sim.has_tech("fire"): return
+	if sky_fire_given or sim.can("fire"): return
 	var best: E.Unit = null
 	for u in sim.living():
 		if u.pos.distance_to(at) < 600 and (best == null or u.pos.distance_to(at) < best.pos.distance_to(at)): best = u

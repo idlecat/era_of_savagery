@@ -1,0 +1,217 @@
+{
+ "_doc": "The methods the tribe can learn (techs; D.TECHS is the loaded list, evolution.gd learns them by practice). Per method: id, era (the age it belongs to), name, desc and words (texts), cost (insight to learn it), req (methods first), finds (finds it needs known), practice (activity -> how much doing it teaches), codifies (it keeps the tribe's knowledge: the words for how). What a method does is data, as an invention's is (VISION.md: progress is a change of method, and methods only change parameters): `effects` in the shared format ({stat, mul|add, of}, D.EFFECT_STATS; folded by inv.mul()/inv.add() while the method is known), and `opens`: the capabilities it opens, which the rules ask for by name (sim.can(cap)): tools (stone-working: boulders and the ores that need it), fire (fire-making: smoke that calms bees, no gift of sky fire needed), fields (farming, for the contract talk), bronze (bronze-working at a smelter).",
+ "list": [
+  {
+   "id": "fire",
+   "era": 1,
+   "name": "Friction Fire",
+   "cost": 15,
+   "req": [],
+   "practice": {
+    "hearth": 1.0,
+    "ritual": 0.5
+   },
+   "desc": "Torches light the night and homes get hearths. Bonfire warmth x2; cooked food 25% more nourishing.",
+   "words": [
+    "fire-drills",
+    "torches"
+   ],
+   "effects": [
+    {
+     "stat": "warmth",
+     "mul": 2.0
+    },
+    {
+     "stat": "meal",
+     "add": 8
+    }
+   ],
+   "opens": [
+    "fire"
+   ]
+  },
+  {
+   "id": "tools",
+   "era": 1,
+   "name": "Polished Stone Tools",
+   "cost": 20,
+   "req": [],
+   "practice": {
+    "chop": 1.0,
+    "hunt": 0.6
+   },
+   "desc": "+30% hunting & woodcutting, +2 ATK. Lets the tribe quarry stone from boulders.",
+   "words": [
+    "polished axes",
+    "quarrying"
+   ],
+   "effects": [
+    {
+     "stat": "atk",
+     "add": 2
+    }
+   ],
+   "opens": [
+    "tools"
+   ]
+  },
+  {
+   "id": "hide",
+   "era": 1,
+   "name": "Hide Tailoring",
+   "cost": 20,
+   "req": [],
+   "practice": {
+    "hunt": 1.0
+   },
+   "desc": "Fur cloaks: immune to night cold, +2 DEF.",
+   "words": [
+    "sewn furs",
+    "needles"
+   ],
+   "effects": [
+    {
+     "stat": "def",
+     "add": 2
+    },
+    {
+     "stat": "clothed",
+     "add": 1
+    }
+   ]
+  },
+  {
+   "id": "pottery",
+   "era": 2,
+   "name": "Primitive Pottery",
+   "cost": 35,
+   "req": [
+    "fire"
+   ],
+   "practice": {
+    "hearth": 0.6,
+    "berry": 0.6
+   },
+   "desc": "Unlocks the Granary (+100 food storage, +4 pop cap). Food spoilage -50%.",
+   "words": [
+    "pots",
+    "pottery",
+    "clay jars",
+    "granaries"
+   ]
+  },
+  {
+   "id": "domestication",
+   "era": 2,
+   "name": "Beast Domestication",
+   "cost": 40,
+   "req": [
+    "tools"
+   ],
+   "practice": {
+    "hunt": 0.8,
+    "explore": 0.6
+   },
+   "desc": "Unlocks the Aurochs Pen, home to up to 2 pack oxen. Each ox lets one gatherer carry 50% more, but oxen eat food and must be tended.",
+   "words": [
+    "tamed beasts",
+    "oxen",
+    "pens",
+    "riding"
+   ]
+  },
+  {
+   "id": "farming",
+   "era": 2,
+   "name": "Slash-and-Burn Farming",
+   "cost": 35,
+   "req": [
+    "fire"
+   ],
+   "practice": {
+    "berry": 1.0
+   },
+   "desc": "Unlocks Farm Plots for steady food.",
+   "words": [
+    "farms",
+    "fields",
+    "planting",
+    "crops"
+   ],
+   "opens": [
+    "fields"
+   ]
+  },
+  {
+   "id": "bronze",
+   "era": 3,
+   "name": "Bronze Metallurgy",
+   "cost": 70,
+   "req": [
+    "tools",
+    "domestication"
+   ],
+   "finds": [
+    "copper",
+    "tin"
+   ],
+   "practice": {
+    "quarry": 1.0,
+    "build": 0.3
+   },
+   "desc": "Unlocks the Bronze Smelter; while one stands with copper and tin to work, the tribe is armed in bronze (+60% ATK, +3 DEF).",
+   "words": [
+    "bronze",
+    "metal",
+    "smelting"
+   ],
+   "opens": [
+    "bronze"
+   ]
+  },
+  {
+   "id": "totems",
+   "era": 3,
+   "name": "Megalithic Totems",
+   "cost": 70,
+   "req": [
+    "pottery"
+   ],
+   "practice": {
+    "ritual": 1.0
+   },
+   "codifies": "carved into the great totems",
+   "desc": "Unlocks the Grand Altar (mythic guardian). Carved totems preserve all the tribe's knowledge.",
+   "words": [
+    "great totems",
+    "altars",
+    "megaliths"
+   ]
+  },
+  {
+   "id": "code",
+   "era": 3,
+   "name": "Tribal Code",
+   "cost": 60,
+   "req": [
+    "farming"
+   ],
+   "practice": {
+    "lead": 1.0,
+    "build": 0.3
+   },
+   "codifies": "kept in the Tribal Code",
+   "desc": "+1 Vice-Chieftain slot and the Council Ring. Laws preserve all the tribe's knowledge.",
+   "words": [
+    "laws",
+    "councils"
+   ],
+   "effects": [
+    {
+     "stat": "offices",
+     "add": 1
+    }
+   ]
+  }
+ ]
+}

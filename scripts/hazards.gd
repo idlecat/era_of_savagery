@@ -115,7 +115,7 @@ func cold_rate(u: E.Unit, warm: bool) -> float:
 ## trips with it: an announced blizzard, a walk that runs into the night).
 func cold_rate_as(u: E.Unit, night: bool, w: String) -> float:
 	var cc: Dictionary = C["cold"]
-	var hide: bool = sim.has_tech("hide")
+	var hide: bool = sim.inv.add("clothed") > 0.0 # (dressed against the cold: hide tailoring, config/techs.json)
 	var r := 0.0
 	if night and not hide: r += float(cc["night"])
 	if winter():

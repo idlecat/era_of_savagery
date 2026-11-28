@@ -478,8 +478,14 @@ func is_day_part(name: String) -> bool:
 	var f := day_frac()
 	return (f >= float(w[0]) and f < float(w[1])) if float(w[0]) <= float(w[1]) else (f >= float(w[0]) or f < float(w[1]))
 func has_tech(t: String) -> bool: return techs.has(t)
+## Whether a method the tribe knows opens the capability `cap` (config/techs.json `opens`):
+## the rules ask for what they need (stone-working, fire-making...), not for a method by name.
+func can(cap: String) -> bool:
+	for t in D.TECHS:
+		if techs.has(t["id"]) and cap in t.get("opens", []): return true
+	return false
 ## Bronze arms the tribe only while a smelter stands and has copper and tin to work.
-func has_bronze() -> bool: return has_tech("bronze") and struct_exists("smelter") and stock["copper"] >= 1 and stock["tin"] >= 1 and ranks.tribe_can("fine_craft")
+func has_bronze() -> bool: return can("bronze") and struct_exists("smelter") and stock["copper"] >= 1 and stock["tin"] >= 1 and ranks.tribe_can("fine_craft")
 func knows_find(id: String) -> bool: return known_finds.has(id)
 func struct_exists(type: String) -> bool: return not built_of(type).is_empty() # (the per-tick index: asked per blow through has_bronze())
 ## The people alive, in the order of `units` (the dead stay in `units`). Within a tick the list
@@ -752,7 +758,7 @@ func nearest_serving(role: String, p: Vector2) -> E.Structure:
 	return best
 
 ## How near a fire someone must be to be warm by it.
-func warm_reach() -> float: return 110.0 * (2.0 if has_tech("fire") else 1.0)
+func warm_reach() -> float: return 110.0 * inv.mul("warmth") # (fire-making: twice as far, config/techs.json)
 
 ## What warms, by grid cell: each fire is listed in every cell its warmth reaches, so a person
 ## asks only their own cell (built with the building index; asked for every person every tick;
@@ -860,8 +866,7 @@ func add_devotion(x: float) -> void:
 
 func unit_atk(u: E.Unit) -> float:
 	var a := u.atk * (1.0 + 0.15 * u.lv("combat"))
-	if has_tech("tools"): a += 2
-	a += inv.atk_bonus()
+	a += inv.atk_bonus() # (the methods' and inventions' effects: polished tools +2)
 	if evo.has_trad("warrior_initiation"): a += 2
 	if has_bronze(): a *= 1.6
 	elif knows_find("obsidian"): a *= 1.15 # black-glass blades
@@ -875,8 +880,7 @@ func unit_atk(u: E.Unit) -> float:
 
 func unit_def(u: E.Unit) -> float:
 	var d := u.def * (1.0 + 0.15 * u.lv("combat"))
-	if has_tech("hide"): d += 2
-	d += inv.add("def")
+	d += inv.add("def") # (hide tailoring +2, and the rest)
 	if has_bronze(): d += 3
 	d += wall_def(u.pos)
 	d += crisis.def_bonus(u) # (rallied together)
@@ -1072,12 +1076,13 @@ func find_node(res: String, from: Vector2, bank: int, max_dist: float, kinds: Ar
 	var best_score := INF
 	var claims_of := node_claims() # node id -> people already working it
 	var prefer := {} # kind -> the ways' preference (looked up once per kind)
+	var quarry := can("tools") # (stone-working: once, not per node)
 	for n in nodes_of(res):
 		if n.amount < 1 or (not kinds.is_empty() and not n.kind in kinds): continue
 		var d2: float = n.pos.distance_squared_to(from) # (cheap checks first: thousands of trees in a forest)
 		if d2 > max_dist * max_dist: continue
 		var d := sqrt(d2)
-		if n.kind == "boulder" and not has_tech("tools"): continue
+		if n.kind == "boulder" and not quarry: continue
 		if D.FINDS.has(n.kind) and not _can_gather_find(n): continue
 		if bank >= 0 and D.region_at(n.pos) != bank: continue
 		var claims: int = claims_of.get(n.id, 0)
@@ -1407,7 +1412,7 @@ func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 		cl[n.id] = int(cl.get(n.id, 0)) + 1 # (the next to look this tick sees it taken)
 		j["weigh_t"] = time + float(weigh.C["recheck"])
 	if not j.has("slot"): j["slot"] = _free_slot(n.id) # (sent to a node, not picked by them)
-	if n.kind == "boulder" and not has_tech("tools"):
+	if n.kind == "boulder" and not can("tools"):
 		set_job(u, {})
 		popup(u.pos + Vector2(0, -30), tr("Needs Polished Stone Tools"), Color("#ff9b7a"))
 		return
@@ -1454,7 +1459,7 @@ func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 			u.carry_type = j["res"]
 			u.carry_kind = n.kind
 			u.carry_amt += 1
-			if n.kind == "honey" and not has_tech("fire") and randf() < 0.06: # no smoke: the bees fight back
+			if n.kind == "honey" and not can("fire") and randf() < 0.06: # no smoke: the bees fight back
 				hurt_unit(u, 2.0, null)
 				popup(u.pos + Vector2(0, -30), tr("Stung!"), Color("#ffd36b"))
 			if u.carry_amt >= cap:
@@ -1626,12 +1631,12 @@ func _find_spot(where: String, trees: Array, near_home: bool) -> Variant:
 func can_recognise(u: E.Unit, id: String) -> bool:
 	match D.FINDS[id].get("needs", ""):
 		"lore": return u.lv("lore") >= 1
-		"tools": return has_tech("tools") or u.lv("craft") >= 1
+		"tools": return can("tools") or u.lv("craft") >= 1
 	return true
 
 func _can_gather_find(n: E.ResNode) -> bool:
 	if not knows_find(n.kind): return false
-	if D.FINDS[n.kind].get("needs", "") == "tools" and not has_tech("tools"): return false
+	if D.FINDS[n.kind].get("needs", "") == "tools" and not can("tools"): return false
 	if n.kind == "fish" and hz.winter(): return false # iced over
 	return true
 
@@ -1653,7 +1658,7 @@ func _finds_tick(dt: float) -> void:
 			if randf() < 1.0 - exp(-find_chance(u, n.kind) * 0.5):
 				discover_find(n.kind, u, n.pos)
 				break
-	if has_tech("bronze") and struct_exists("smelter") and day() != smelter_day and not rest_time():
+	if can("bronze") and struct_exists("smelter") and day() != smelter_day and not rest_time():
 		smelter_day = day()
 		if stock["copper"] >= 1 and stock["tin"] >= 1:
 			stock["copper"] -= 1
@@ -2513,7 +2518,7 @@ func unit_needs(u: E.Unit, dt: float) -> void:
 		stock["food"] -= bite # a day's eating is a real cost: winter needs stores
 		note_food("out", "eaten", bite)
 		evo.drift("ranked", -0.15) # meals from the common store
-		u.hunger = minf(100, u.hunger + float(sv["meal_fill_fire"] if has_tech("fire") else sv["meal_fill"]))
+		u.hunger = minf(100, u.hunger + (float(sv["meal_fill"]) + inv.add("meal"))) # (the fill as one number: the same sum to the last bit)
 	if u.hunger <= 0:
 		u.hunger = 0
 		hurt_unit(u, float(sv["starving_damage"]) * dt, null)
@@ -2980,7 +2985,7 @@ func _update_births(dt: float) -> void:
 # ------------------------------------------------------------------ Tier 3: Vice-Chieftains
 ## Vice-Chieftain slots: one, and a second with Tribal Code or the Council of Elders (never
 ## more than there are offices).
-func vice_slots() -> int: return mini(vice.size(), 1 + (1 if has_tech("code") else 0) + (1 if evo.has_trad("council_of_elders") else 0))
+func vice_slots() -> int: return mini(vice.size(), 1 + roundi(inv.add("offices")) + (1 if evo.has_trad("council_of_elders") else 0)) # (the Tribal Code: one more, config/techs.json)
 
 ## Why u can't take this Vice-Chieftain role right now ("" = they can). Any free slot
 ## works for either role; a person moving between roles frees their old slot.
