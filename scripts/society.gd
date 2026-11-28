@@ -386,8 +386,12 @@ func weights(site: bool) -> Dictionary:
 ## The choice a person's trade works at ("" for a trade with no work of its own: herder,
 ## warrior, scout), from careers.json `work`.
 func trade_choice(u: E.Unit) -> String:
-	if u.career == "": return ""
-	var w: Dictionary = sim.careers.def(u.career).get("work", {})
+	return career_choice(u.career)
+
+## The choice a career works at, by its id ("" for none).
+func career_choice(id: String) -> String:
+	if id == "": return ""
+	var w: Dictionary = sim.careers.def(id).get("work", {})
 	if w.has("gather"): return str(w["gather"])
 	if w.has("work_at"): return "food"
 	if w.get("ritual", false): return "rites"
@@ -423,12 +427,85 @@ func best_for(u: E.Unit, w: Dictionary) -> Array:
 			best = c
 	return [best, bw]
 
+## What u likes doing, per choice, as a share of their best work's worth (households.md, model
+## §15.3): the trades they have a calling for, their traits' leanings, friends and kin at the
+## same work. Small next to the prices: it shapes ties and near-ties, not famines.
+func taste(u: E.Unit) -> Dictionary:
+	var t: Dictionary = S["households"]["taste"]
+	var out := {}
+	if not u.calling.is_empty(): # (the callings, against their strongest)
+		var top := 0.0
+		for id in u.calling: top = maxf(top, float(u.calling[id]))
+		if top > 0.0:
+			for id in u.calling:
+				var c := career_choice(id)
+				if c != "": out[c] = float(out.get(c, 0.0)) + float(t["calling"]) * float(u.calling[id]) / top
+	for tr_id in u.traits:
+		var lean: Dictionary = t["traits"].get(tr_id, {})
+		for c in lean: out[c] = float(out.get(c, 0.0)) + float(lean[c])
+	var friend_at := float(sim.life.C["bonds"]["friend_at"]) if sim.life.C.has("bonds") else 30.0
+	var company := {}
+	for id in u.bonds: # (friends and kin at a work draw one to it: work is company, up to company_max)
+		var o = sim.unit_by_id(int(id))
+		if o == null or o.dead: continue
+		var kin: bool = o.parent_id == u.id or u.parent_id == o.id
+		if not kin and float(u.bonds[id]) < friend_at: continue
+		var c := choice_of(o.job)
+		if c != "": company[c] = float(company.get(c, 0.0)) + float(t["kin"] if kin else t["friends"])
+	for c in company: out[c] = float(out.get(c, 0.0)) + minf(float(company[c]), float(t["company_max"]))
+	if u.fatigue > 0.0: # (the weary lean away from heavy work)
+		for c in t["heavy"]: out[c] = float(out.get(c, 0.0)) - float(t["fatigue"]) * u.fatigue / 100.0
+	return out
+
+## The choice u makes for themselves (households, model §15.3): each choice's worth to them,
+## the price times their productivity, normalised by their best (prices scale with the tribe,
+## so a fixed temper would make a band choose at random and a city never), plus their taste,
+## drawn softly: P ∝ exp((U / U* - 1) / temper). With temper 0 and no taste, best_for's pick.
+## `skip`: choices already found impossible this time; `soft` false: their best, no draw.
+## "" when nothing is worth a hand.
+func choose_for(u: E.Unit, w: Dictionary, skip := {}, soft := true) -> String:
+	var h: Dictionary = S["households"]
+	var v := {}
+	var top := 0.0
+	for c in w:
+		if skip.has(c): continue
+		if c == "art" and not sim.folk.can_art(u): continue
+		if c == "heal" and u.lv("lore") < int(sim.hz.C["sickness"]["recover"]["healer_lore"]): continue
+		var x := float(w[c]) * productivity(u, c)
+		if x <= float(S["work"]["min_weight"]): continue
+		v[c] = x
+		top = maxf(top, x)
+	if v.is_empty(): return ""
+	var temper := float(h["temper"])
+	var ts: Dictionary = taste(u) if float(h["taste_scale"]) > 0.0 else {}
+	var util := {}
+	var best := ""
+	var bu := -INF
+	for c in v:
+		util[c] = float(v[c]) / top + float(h["taste_scale"]) * float(ts.get(c, 0.0))
+		if util[c] > bu or (util[c] == bu and c < best):
+			bu = util[c]
+			best = c
+	if temper <= 0.0 or not soft: return best
+	var keys: Array = util.keys()
+	keys.sort() # (the same order every time: the same seed plays the same game)
+	var total := 0.0
+	var p := {}
+	for c in keys:
+		p[c] = exp((float(util[c]) - bu) / temper)
+		total += float(p[c])
+	var r := randf() * total
+	for c in keys:
+		r -= float(p[c])
+		if r <= 0.0: return c
+	return best
+
 ## The Steward's choice for u by the one rule ("" when nothing is worth a hand: rest),
 ## counted before the next hand is placed. `site`: an unfinished site waits for builders.
 func pick(u: E.Unit, site: bool) -> String:
 	var w := weights(site)
 	last = w
-	var best: String = best_for(u, w)[0]
+	var best: String = choose_for(u, w)
 	if best != "": placed[best] = int(placed.get(best, 0)) + 1
 	return best
 
@@ -439,8 +516,9 @@ func pick(u: E.Unit, site: bool) -> String:
 func place(u: E.Unit, unbuilt) -> bool:
 	var w := weights(unbuilt != null)
 	last = w
+	var skip := {}
 	while true:
-		var choice: String = best_for(u, w)[0]
+		var choice: String = choose_for(u, w, skip)
 		if choice == "": return false
 		var ok := false
 		if choice == trade_choice(u) and sim.careers.on: ok = sim.careers.go_work(u, true) # (their own trade, by its own verb)
@@ -448,7 +526,7 @@ func place(u: E.Unit, unbuilt) -> bool:
 		if ok:
 			placed[choice] = int(placed.get(choice, 0)) + 1
 			return true
-		w.erase(choice) # (can't be done now: the next best)
+		skip[choice] = true # (can't be done now: the next best)
 	return false
 
 ## Whether u, a person with a trade, should go to it by themselves now: only when the one rule
@@ -456,7 +534,7 @@ func place(u: E.Unit, unbuilt) -> bool:
 func trade_pays(u: E.Unit) -> bool:
 	var tc := trade_choice(u)
 	if tc == "": return false
-	return best_for(u, weights(sim.site_for(u) != null))[0] == tc
+	return choose_for(u, weights(sim.site_for(u) != null), {}, false) == tc # (their own best, taste and all: no draw)
 
 ## A new round of the Steward's placements (sim._update_vice): what was placed is now in the
 ## jobs, so the round's count starts again; the rates are measured on the way.

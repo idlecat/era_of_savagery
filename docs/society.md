@@ -1259,6 +1259,20 @@ stores (6 before); hoarder 13% famine (in band); skill sensitivity 0.52 (0.80). 
 `tools/inspect_save.gd` reads a save headless (who works at what, each price); `tools/pacing.gd
 --save=slot` saves the end of a run to open in the game.
 
+### 14.21 Households, stage 1: each person's own choice (2026-11-28)
+
+`society.gd choose_for` (§15.3, `config/society.json households`): a choice's worth to a
+person is its price times their productivity over their best, plus their taste (callings,
+traits, friends and kin at the work up to `company_max`, weariness off heavy work), drawn
+softly (`temper` 0.08: in a near tie about 70/30). The Steward's placing and the idle's own
+choice both use it; whether a trade pays its holder is their best with taste, no draw.
+`temper` 0 and `taste_scale` 0 give back the first cut's pick (`test_households_choice`).
+
+Balance-neutral, as planned: 60 days, 8 seeds: 77 people (76), 4.2 deaths (4.5), none died
+out; 12 days, 8 runs: the steward in both of G1's bands (near-miss 88%, famine 13%). The
+first 8 runs showed the hoarder's famine at 50%; on 8 other seeds, stage 1 off and on gave
+13% both, skill sensitivity 0.42 and 0.39: seed noise, 4 runs in 8.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's
@@ -1446,7 +1460,7 @@ Each stage is measured as now: the tests, G1's bands (`tools/metrics.gd`), 8 see
 days with no band dying out, the 120-day city run (`tools/pacing.gd --save`, opened in the
 game), and the baseline rewritten.
 
-0. **Fix the tools price** (prerequisite): 60 of 139 making tools at day 120 means the
+0. **Fix the tools price** (prerequisite, *done 2026-11-28, §14.20*): 60 of 139 making tools at day 120 means the
    price over a tool's life is wrong at size, and household pricing would amplify it. To
    check first: whether tool coverage is tools in use against the tool-using hands
    (toolmakers counted if they use tools), whether ΔB reaches 0 strictly at coverage 1,
@@ -1454,7 +1468,7 @@ game), and the baseline rewritten.
    not their output added onto a full stock. Done when the 120-day seed has ~5-10% of
    hands on tools.
 1. **The personal choice**: taste, cost and the soft choice (T on normalised U), with keep 0
-   and civic 1.
+   and civic 1. *Built 2026-11-28 (§14.21); the walk and the risk as costs wait for stage 2.*
    Should leave the balance about where it is, while the village looks less uniform.
 2. **Purses and civic**: keep by level, civic falling with N and rising with order, the
    Steward's share fading, a tribute policy. Check that a self-interested town still farms

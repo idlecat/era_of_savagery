@@ -67,7 +67,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests
 	var only: Array = []
 	for a in OS.get_cmdline_user_args():
@@ -5991,3 +5991,34 @@ func uniq(a: Array) -> Array:
 	for x in a:
 		if not out.has(x): out.append(x)
 	return out
+
+func test_households_choice() -> void:
+	print("\n== Households, stage 1: each person's own choice (society.md §15.3) ==")
+	var sim = _new_sim()
+	sim.soc.on = true
+	var u = sim.living().filter(func(o): return o.role == "")[0]
+	u.traits = ["gluttonous"]
+	u.calling = {}
+	u.bonds = {}
+	u.fatigue = 0.0
+	var w := {"food": 1.0, "wood": 1.0, "rites": 0.2}
+	check(sim.soc.choose_for(u, w, {}, false) == "food", "a near tie goes the way their nature leans (gluttonous: food)")
+	var got := {}
+	for i in 400:
+		var c: String = sim.soc.choose_for(u, w)
+		got[c] = int(got.get(c, 0)) + 1
+	check(int(got.get("food", 0)) > int(got.get("wood", 0)) and int(got.get("wood", 0)) > 0, "drawn softly: mostly their best, sometimes the other (%s)" % str(got))
+	check(int(got.get("rites", 0)) < 5, "and seldom work worth far less (%s)" % str(got))
+	var big := {"food": 1000.0, "wood": 1000.0, "rites": 200.0}
+	var got2 := {}
+	for i in 400:
+		var c: String = sim.soc.choose_for(u, big)
+		got2[c] = int(got2.get(c, 0)) + 1
+	check(absi(int(got2.get("wood", 0)) - int(got.get("wood", 0))) < 60, "a city's prices are drawn like a band's: each worth against their best (%s against %s)" % [str(got2), str(got)])
+	u.fatigue = 100.0
+	u.traits = []
+	check(sim.soc.choose_for(u, {"food": 1.0, "wood": 1.02}, {}, false) == "food", "the weary turn from heavy work at a near tie")
+	check(sim.soc.choose_for(u, {"food": 1.0, "wood": 3.0}, {}, false) == "wood", "but not from work worth far more")
+	check(sim.soc.choose_for(u, w, {"food": true, "wood": true}) == "rites", "what can't be done is skipped: the next best")
+	check(sim.soc.choose_for(u, {"food": 0.0}) == "", "nothing worth a hand: rest")
+
