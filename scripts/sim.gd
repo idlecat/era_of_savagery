@@ -900,7 +900,7 @@ func work_mul(u: E.Unit) -> float: return (0.9 if u.has_trait("lazy") else 1.0) 
 ## The share of the stores above the first 30 food that spoils a second (pottery, salt, the
 ## season, inventions and buildings lower it).
 func spoil_rate() -> float:
-	return 0.0025 * (soc.spoil_mult() if soc.on else (0.5 if has_tech("pottery") else 1.0)) * (0.5 if knows_find("salt") else 1.0) * hz.spoil_mult() * inv.spoil_mult() * struct_mul("spoil")
+	return 0.0025 * soc.spoil_mult() * (0.5 if knows_find("salt") else 1.0) * hz.spoil_mult() * inv.spoil_mult() * struct_mul("spoil")
 
 ## How much faster a person works at a skill's level (config/society.json work.skill_curve:
 ## one concave curve for every kind of work, docs/society.md §3).
@@ -1439,7 +1439,7 @@ func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 		u.doing = D.node_kind(n.kind, "doing")
 		u.face = n.pos # (they work with their eyes on what they are taking)
 		var base: float = fd["rate"] if not fd.is_empty() else D.node_kind(n.kind, "rate")
-		var rate := base * float(soc.work_val("gather").get(j["res"], 1.0)) * skill_mult(u.lv("forage")) * (soc.tool_mult(j["res"]) if soc.on else (1.3 if has_tech("tools") and n.kind != "bush" else 1.0)) * work_mul(u)
+		var rate := base * float(soc.work_val("gather").get(j["res"], 1.0)) * skill_mult(u.lv("forage")) * soc.tool_mult(j["res"]) * work_mul(u)
 		if evo.has_trad("peaceful_ways"): rate *= 1.2
 		var activity: String = fd["practice"] if not fd.is_empty() else D.node_kind(n.kind, "practice")
 		rate *= inv.gather_mult(n.kind, activity)
@@ -2118,7 +2118,7 @@ func _do_field(u: E.Unit, j: Dictionary, dt: float) -> void:
 		return
 	u.act = str(w["act"])
 	u.doing = str(w["doing"])
-	var rate := float(w["food"]) * skill_mult(u.lv("forage")) * (soc.tool_mult("food") if soc.on else 1.0) * soc.known_mult(u, "field") * work_mul(u)
+	var rate := float(w["food"]) * skill_mult(u.lv("forage")) * soc.tool_mult("food") * soc.known_mult(u, "field") * work_mul(u)
 	var got: float = rate * dt * (1.3 if evo.has_trad("harvest_festival") else 1.0) * hz.food_mult(s.type) * nat.food_mult(s) * inv.mul("yield", s.type)
 	stock["food"] += got
 	note_food("in", "field:" + s.type, got)
@@ -2473,7 +2473,7 @@ func dry_spot(p: Vector2) -> Vector2:
 
 func unit_idle(u: E.Unit, dt: float) -> void:
 	if careers.self_work(u): return # (someone with a trade goes to it by themselves)
-	if soc.on and soc.self_work(u): return # (no Steward to place them: they choose their own work by the one rule)
+	if soc.self_work(u): return # (no Steward to place them: they choose their own work by the one rule)
 	if life.on and u.role == "" and D.same_side(u.pos, u.home): # (the idle acts of config/life.json)
 		life.idle(u, dt)
 		return
@@ -3043,29 +3043,6 @@ func steward_needs_targets() -> Dictionary:
 	_cache_targets_t = time
 	return out
 
-## How much the tribe needs `res` now (steward_needs(), 0 if not at all): a trade is worked
-## while its resource is needed.
-func need_of(res: String) -> float: return float(steward_needs().get(res, 0.0))
-
-## The work an idle hand takes: a need at random, weighted by its square times how vital it
-## is (needs.<res>.weight: the greatest and most vital most often), a building site counting as steward.build; "" when nothing is needed above
-## leisure_below (crafts and rites then).
-func _pick_need(needs: Dictionary, site: bool) -> String:
-	var sw: Dictionary = RULES["vice"]["steward"]
-	var mult: Dictionary = sw.get("policy", {}).get(steward_policy, {}) # (the Council's way: what it holds more vital)
-	var w := {}
-	for res in needs:
-		if float(needs[res]) > float(sw["leisure_below"]): w[res] = pow(float(needs[res]), 2.0) * float(sw["needs"][res].get("weight", 1.0)) * float(mult.get(res, 1.0)) # (the greater and the more vital)
-	if site: w["build"] = pow(float(sw["build"]), 2.0)
-	var total := 0.0
-	for k in w: total += float(w[k])
-	if total <= 0.0: return ""
-	var r := randf() * total
-	for k in w:
-		r -= float(w[k])
-		if r <= 0.0: return k
-	return w.keys()[-1]
-
 ## Send u to the work `choice` (a resource to gather, "food" (a field with a free place first),
 ## "build" at `unbuilt`, "lore" for the rites, "art"): the Steward's verb, and anyone's who
 ## chooses their own work by the one rule (society.gd). Gathering is weighed (weigh.gd): with
@@ -3096,7 +3073,7 @@ func set_to_work(u: E.Unit, choice: String, unbuilt = null, fallback := true) ->
 		"art": folk.start_art(u)
 		_:
 			var opts := {"bank": D.region_at(u.home), "area": u.home, "area_r": float(sw["area_r"])}
-			if choice == "food" and soc.on: # (to the wild food that yields this season, as the society model credits it)
+			if choice == "food": # (to the wild food that yields this season, as the society model credits it)
 				var ks: Array = soc.yielding_kinds(hz.season_idx())
 				var n := find_node("food", u.home, D.region_at(u.home), float(sw["area_r"]), ks, u) if not ks.is_empty() else null
 				if n: opts["node_id"] = n.id
@@ -3210,21 +3187,10 @@ func _update_vice(dt: float) -> void:
 		var starving: bool = float(needs.get("food", 0.0)) >= float(sw["starving"]) # (rest cures no hunger)
 		var idle := living().filter(func(u): return is_idle(u) and u.role == "" and u.id != steward.id and u.pos.distance_to(u.home) < float(vc["steward_reach"]) \
 			and u.sick <= 0.0 and (u.hp >= u.max_hp * rest_below or starving)) # (the sick and the badly hurt are left to rest, unless the tribe is starving)
-		for u in idle:
-			var unbuilt = site_for(u)
-			var choice := ""
-			if soc.on: # (the one rule: each to the work their hand is worth most at, the next best if it can't be done; nothing worth a hand = rest)
-				if soc.place(u, unbuilt):
-					gain_xp(steward, "lore", float(sw["xp"]))
-					evo.practice(steward, "lead", float(sw["practice"]))
-				continue
-			elif careers.on and careers.go_work(u): continue # (the old rule: a trade is worked while its resource is needed)
-			else:
-				choice = _pick_need(needs, unbuilt != null)
-				if choice == "": choice = "art" if folk.can_art(u) else "lore" # (nothing wanted: crafts, else the rites)
-			if not set_to_work(u, choice, unbuilt): continue # (left to themselves: in the cold they go and sit by the fire)
-			gain_xp(steward, "lore", float(sw["xp"]))
-			evo.practice(steward, "lead", float(sw["practice"]))
+		for u in idle: # (the one rule: each to the work their hand is worth most at, the next best if it can't be done; nothing worth a hand = rest)
+			if soc.place(u, site_for(u)):
+				gain_xp(steward, "lore", float(sw["xp"]))
+				evo.practice(steward, "lead", float(sw["practice"]))
 		if not idle.is_empty():
 			add_log(tr("Steward %s put %d idle hands to work (%s).") % [tr(steward.name), idle.size(), tr(steward_policy)], "vice", [steward])
 	var chief := unit_by_id(vice["warchief"])

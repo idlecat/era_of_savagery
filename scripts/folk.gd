@@ -59,7 +59,7 @@ func decor_total() -> int:
 
 func mood_target() -> float:
 	var m: Dictionary = F["mood"]
-	var comfort: float = sim.soc.mood_term() if sim.soc.on else minf(float(m["decor_max"]), decor_total() * float(m["decor"])) # (the society model: the standard of living, comfort among it, in place of the painted homes)
+	var comfort: float = sim.soc.mood_term() # (the society model: the standard of living, comfort among it)
 	var t: float = float(m["base"]) + comfort + minf(float(m["treasure_max"]), treasures.size() * float(m["treasure"])) + sim.inv.mood_bonus()
 	if sim.time < glow_until: t += float(m["glow"])
 	var alive: Array = sim.living()

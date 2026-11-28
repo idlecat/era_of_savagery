@@ -49,8 +49,6 @@ func update(dt: float) -> void:
 	if open_sites() >= maxi(1, sim.story.count(C.get("max_sites", 1))): return # (a number, or {base, per_pop}: a bigger tribe raises more at once)
 	var opts := wanted()
 	if opts.is_empty(): return
-	if sim.soc.on: # (the society model: of what is wanted, the building whose need is least covered first; the list's order no longer decides)
-		opts.sort_custom(func(a, b): return sim.soc.build_price(a) > sim.soc.build_price(b))
 	if opts.size() == 1 or not bool(C.get("ask", true)) or sim.time < quiet_until or sim.advice_wanted.get_connections().is_empty():
 		_build(opts[0], "", "")
 		return
@@ -114,7 +112,7 @@ func wanted() -> Array:
 			if not _road_cells(r).is_empty() and sim.story.holds(r.get("when", {})): out.append(r)
 			continue
 		if r.has("upgrade"):
-			if _upgrade_target(r) != null and (sim.soc.plan_wants(r) if sim.soc.on else sim.story.holds(r.get("when", {}))): out.append(r)
+			if _upgrade_target(r) != null and sim.soc.plan_wants(r): out.append(r)
 			continue
 		var st: String = r.get("structure", "")
 		if not D.STRUCTURES.has(st) or not st in D.VILLAGE_BUILDS: continue
@@ -124,9 +122,10 @@ func wanted() -> Array:
 		if sim.stock["wood"] < sd["wood"] + reserve or sim.stock["stone"] < sd.get("stone", 0): continue
 		if sim.structures.any(func(s): return not s.built and s.type == st and sim.ours(s)): continue # one at a time
 		var at_village := str(r.get("at", "village")) == "village"
-		if not (sim.soc.plan_wants(r) if sim.soc.on and at_village else sim.story.holds(r.get("when", {}))): continue # (the society model: how many is the price's to say)
+		if not (sim.soc.plan_wants(r) if at_village else sim.story.holds(r.get("when", {}))): continue # (the society model: how many is the price's to say)
 		if site_for(r) == Vector2.INF: continue
 		out.append(r)
+	out.sort_custom(func(a, b): return sim.soc.build_price(a) > sim.soc.build_price(b)) # (the society model: the building whose need is least covered first; the list's order no longer decides)
 	return out
 
 ## For a road entry ({"road": level id, "cells": n}): the busiest trails near the village to

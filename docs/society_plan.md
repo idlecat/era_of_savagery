@@ -27,7 +27,7 @@ says *where and how*. Section numbers like "model §4" point into society.md.
   subsystem recomputes on a slow clock from counts and per-tick caches.
 - **Saves.** Config-derived vars UPPERCASE, caches `_cache…`, state lowercase (saved by
   reflection).
-- **Switchable.** `soc.on` like `careers.on`/`life.on`; `tests/_new_sim()` sets it off so
+- **Switchable** (until 2026-11-28, when vision_plan.md 0.2 removed the switch and the old rule). `soc.on` like `careers.on`/`life.on`; `tests/_new_sim()` sets it off so
   older tests stay deterministic; `test_smoke` plays with it on.
 - **Measured.** Every step runs the 12-day metric bands and, for the balance-moving steps,
   three 150-day games; the canary baseline is rewritten after a step meant to move it.

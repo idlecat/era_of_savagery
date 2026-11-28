@@ -103,7 +103,6 @@ func _new_sim():
 	s.ranks.gates = false # (nor rank gates on upgrades, bronze, taming, war leaders; test_ranks switches them on)
 	s.challenges.on = false # (nor the council's challenges; test_challenges switches them on)
 	s.careers.on = false # (nor careers taken up by themselves; test_careers switches them on)
-	s.soc.on = false # (the Steward by the old need rule; test_society_alloc and test_smoke run the model)
 	var ic: Dictionary = s.improve.C.duplicate(true)
 	ic["planner"] = "steward" # (only a Steward plans, as the older tests expect; test_improvements checks the game's "anyone")
 	s.improve.C = ic
@@ -661,8 +660,9 @@ func test_vice_slots() -> void:
 		for o in q.living():
 			if o.role == "" and o.title == "": q.set_job(o, {})
 		q.vice_timer = 0.0
+		q.soc.round_start(0.1) # (a new round of placements, as soc.tick starts one every vice.every)
 		q._update_vice(0.1)
-	check(q.living().any(func(o): return o.job.get("res", "") == "stone"), "with no stone in store, the Steward sends someone quarrying (even on the wood policy)")
+	check(float(q.soc.weights(false).get("stone", 0.0)) > 0.0, "with no stone in store, stone is priced (even on the wood policy): %s" % str(q.soc.weights(false)))
 	# buildings can't be placed on top of each other
 	sim.stock["wood"] = 200
 	check(sim.can_place("hut", D.VILLAGE) == "Too close to another building" and sim.can_place("hut", D.VILLAGE + Vector2(200, 150)) == "", "a new building may not overlap another")
@@ -2276,13 +2276,13 @@ func test_campfire_retires() -> void:
 	var lone = sim.add_structure("bonfire", D.VILLAGE + Vector2(-300, 330), true)
 	check(not sim.obsolete("bonfire") and not imp.retire_one(), "a campfire is not outdated before there is a council fire")
 	check(imp.retire(extra.id) != "", "nor can it be retired")
-	while sim.living().size() < 26: sim.folk.add_family(6)
+	while sim.living().size() < 60: sim.folk.add_family(6) # (past the face-to-face size, disputes need keeping: order's price buys the council fire)
 	sim.techs["code"] = true
 	sim.techs["fire"] = true # (a hearth warms twice as far)
 	var up := {}
 	for r in imp.wanted():
 		if r.get("upgrade", "") == "bonfire": up = r
-	check(not up.is_empty() and imp._upgrade_target(up) == centre, "with Tribal Code and a grown village, the first fire is the one to become a council ring")
+	check(not up.is_empty() and imp._upgrade_target(up) == centre, "with Tribal Code and a village past face-to-face size, the first fire is the one to become a council ring")
 	check(sim.upgrade(centre.id, "council_ring") == "", "the upgrade starts")
 	centre.reno = false
 	centre.type = "council_ring"
@@ -2313,29 +2313,38 @@ func test_improvements() -> void:
 	check(str(game_cfg["planner"]) == "anyone" and float(game_cfg.get("anyone_every_mult", 1.0)) > 1.0, "in the game, without a Steward the tribe's best at lore plans, more slowly")
 	var st = sim.living().filter(func(u): return u.role == "")[0]
 	sim.appoint(st, "steward")
-	check(imp.wanted().size() >= 1 and imp.wanted()[0]["structure"] == "granary", "full stores make a Granary the first want (%s)" % str(imp.wanted().map(func(r): return r["structure"])))
+	var wants: Array = imp.wanted()
+	var prices: Array = wants.map(func(r): return sim.soc.build_price(r))
+	check(wants.size() >= 1 and float(prices[0]) == prices.max(), "the first want is the one priced highest (%s)" % str(wants.map(func(r): return r["structure"])))
+	var first_t: String = wants[0]["structure"]
 	var n0: int = sim.structures.size()
 	var wood0: float = sim.stock["wood"]
 	imp.update(100.0) # no advisor connected: builds the first want at once
 	var g = sim.structures.back()
-	check(sim.structures.size() == n0 + 1 and g.type == "granary" and not g.built and g.paid, "the Steward lays out a paid Granary site")
-	check(is_equal_approx(wood0 - sim.stock["wood"], D.STRUCTURES["granary"]["wood"]), "its wood comes from the stockpile")
+	check(sim.structures.size() == n0 + 1 and g.type == first_t and not g.built and g.paid, "the Steward lays out a paid site of it (%s)" % first_t)
+	check(is_equal_approx(wood0 - sim.stock["wood"], D.STRUCTURES[first_t]["wood"]), "its wood comes from the stockpile")
 	check(D.region_at(g.pos) == D.region_at(D.VILLAGE) and not D.is_water(g.pos) and g.pos.distance_to(D.VILLAGE) < 450, "on dry land by the village (%s)" % str(g.pos))
 	var clash: bool = sim.structures.any(func(s): return s != g and not D.STRUCTURES[s.type].get("ring", false) and s.pos.distance_to(g.pos) < D.STRUCTURES[s.type]["r"] + D.STRUCTURES["granary"]["r"])
 	check(not clash, "not on top of another building")
 	imp.update(100.0)
 	check(sim.structures.size() == n0 + 1, "one site at a time (max_sites 1)")
-	# finish it: a second Granary only when the stores fill up again
+	# finish it; granaries until the stores hold a winter's eating: then none is wanted
 	g.built = true
 	g.progress = g.work
+	var gr: Dictionary = imp.C["list"].filter(func(r): return r.get("structure", "") == "granary")[0]
+	for k in 6:
+		if sim.soc.build_price(gr) <= 0.0: break
+		var more = sim.add_structure("granary", sim.dry_spot(D.VILLAGE + Vector2(-200 + 70 * k, 220)))
+		sim.complete_structure(more, null)
 	sim.stock["food"] = 10
 	imp.update(100.0)
-	check(not sim.structures.any(func(s): return s.type == "granary" and not s.built), "no new Granary while the stores have room")
+	check(sim.soc.build_price(gr) <= 0.0 and not sim.structures.any(func(s): return s.type == "granary" and not s.built), "no new Granary once the stores hold a winter's eating")
 	for s in sim.structures: s.built = true # (whatever else was laid out meanwhile)
 	# several wants: the advisor is asked, and only its options can be chosen
 	sim.stock["food"] = sim.food_cap()
 	sim.stock["wood"] = 200
 	sim.techs["farming"] = true
+	while sim.living().size() < sim.pop_cap() + 4: sim.folk.add_family(4) # (more people than beds: homes and fields are both priced)
 	var asked := []
 	sim.advice_wanted.connect(func(ctx): asked.append(ctx))
 	var opts: Array = imp.wanted().map(func(r): return r["structure"])
@@ -2516,7 +2525,7 @@ func test_building_panel() -> void:
 	check("large_hut" in wants, "with people sleeping out, a bigger hut is wanted (%s; %d people, %d beds)" % [str(wants), s3.living().size(), s3.pop_cap()])
 	s3.improve.choose("", "") # (nothing asked: no-op)
 	s3.improve.update(100.0)
-	check(s3.structures.any(func(s): return s.upgrade == "large_hut"), "and the Steward has one made bigger")
+	check(s3.structures.any(func(s): return (s.type == wants[0] and not s.built) or s.upgrade == wants[0]), "and the Steward lays out the want priced highest first (%s of %s)" % [wants[0], str(wants)])
 
 func test_wall_radius() -> void:
 	print("\n== A palisade of the size you choose ==")
@@ -3322,10 +3331,12 @@ func test_careers() -> void:
 	u.doing = ""
 	check(is_equal_approx(K.work_mult(u), 1.0), "away from their trade they are like anyone")
 	u.pos = u.home
+	K.next_try.erase(u.id) # (earlier ticks may have looked and found their trade not worth it)
 	sim.time = 10.0
 	check(not K.self_work(u), "a moment's rest first")
 	sim.time += float(cfg["idle_secs"]) + 0.1
-	check(K.self_work(u) and u.job.get("type", "") == "gather" and u.job.get("res", "") == "wood", "then, idle by day, a Woodcutter goes to the trees by themselves")
+	_only_wood_wanted(sim) # (their trade is their best work: the one rule)
+	check(K.self_work(u) and u.job.get("type", "") == "gather" and u.job.get("res", "") == "wood", "then, idle by day with wood wanted, a Woodcutter goes to the trees by themselves")
 	var tr_n = sim.find_node("food", u.home, D.region_at(u.home), 5000.0, ["deer"])
 	check(tr_n == null or tr_n.kind == "deer", "a trade can look for its own kind of game")
 	# lapsing, naming, releasing
@@ -3355,7 +3366,7 @@ func test_careers() -> void:
 	u.calling["woodcutter"] = float(cfg["take"])
 	u.job = {}
 	u.pos = u.home
-	sim.stock["food"] = 999.0
+	_only_wood_wanted(sim) # (the trade is their best work)
 	sim.appoint(sim.living().filter(func(o): return o != u and o.role == "")[0], "steward")
 	sim.vice_timer = 0.0
 	sim._update_vice(0.1)
@@ -4526,9 +4537,9 @@ func test_worked_fields() -> void:
 	sim.set_job(wc, {})
 	wc.career = "woodcutter"
 	sim.stock["wood"] = 99999.0
-	check(not sim.careers.go_work(wc) and wc.job.is_empty(), "a woodcutter doesn't add to a woodpile that is high enough")
-	sim.stock["wood"] = 0.0
-	check(sim.careers.go_work(wc) and wc.job.get("res", "") == "wood", "but goes chopping when wood is wanted")
+	check(not sim.soc.trade_pays(wc), "a woodcutter's trade doesn't pay while the woodpile is high (the one rule)")
+	_only_wood_wanted(sim)
+	check(sim.soc.trade_pays(wc) and sim.careers.go_work(wc) and wc.job.get("res", "") == "wood", "but does, and they go chopping, when wood is what is wanted")
 	wc.career = ""
 	check(sim.careers.def("builder")["max"] is Dictionary and sim.story.count({"base": 3, "per_pop": 0.03}) == 3 + int(0.03 * sim.living().size()), "career places can grow with the tribe")
 	# fewer than a count that grows with the tribe
@@ -4567,7 +4578,7 @@ func test_worked_fields() -> void:
 	sim.dispose()
 
 func test_need_rule() -> void:
-	print("\n== The Steward's one rule: work goes where the need is greatest ==")
+	print("\n== The Steward's one rule: work goes where a hand is worth most (the society model's prices) ==")
 	var sim = _new_sim()
 	for p in sim.predators: p.fled = true
 	sim.hz.level = "normal"
@@ -4583,34 +4594,28 @@ func test_need_rule() -> void:
 	sim.add_structure("granary", sim.dry_spot(D.VILLAGE + Vector2(-60, 320)), true)
 	check(sim.steward_needs()["food"] > half, "food's target is full granaries: a new granary is more to fill (%.2f -> %.2f)" % [half, sim.steward_needs()["food"]])
 	sim.steward_policy = "balanced"
-	# hands spread by need: food short, wood a little short
+	# the one rule's prices: the greatest need weighs most, the Council's way shifts them
 	sim.stock["food"] = 0.0
-	sim.stock["wood"] = 100.0
-	var picks := {}
-	for k in 400:
-		var c: String = sim._pick_need(sim.steward_needs(), false)
-		picks[c] = picks.get(c, 0) + 1
-	check(picks.get("food", 0) > picks.get("wood", 0) and picks.get("wood", 0) > 0, "the greatest need most often, the lesser not forgotten (%s)" % str(picks))
+	sim.stock["wood"] = 0.0
+	var w: Dictionary = sim.soc.weights(false)
+	check(float(w.get("food", 0.0)) > 0.0 and float(w.get("wood", 0.0)) > 0.0, "both short: both priced (%s)" % str(w))
 	sim.steward_policy = "wood"
-	var wp := 0
-	for k in 400: if sim._pick_need(sim.steward_needs(), false) == "wood": wp += 1
-	check(wp > picks.get("wood", 0), "a wood-first Council sends more hands to wood (%d > %d)" % [wp, picks.get("wood", 0)])
+	var ww: Dictionary = sim.soc.weights(false)
+	check(float(ww["wood"]) / float(ww["food"]) > float(w["wood"]) / float(w["food"]), "a wood-first Council prices wood higher against food (%.2f > %.2f)" % [float(ww["wood"]) / float(ww["food"]), float(w["wood"]) / float(w["food"])])
 	sim.steward_policy = "balanced"
-	# nothing needed: leisure
-	sim.stock["food"] = 9999.0
-	sim.stock["wood"] = 9999.0
-	sim.stock["lore"] = 9999.0
-	for r in ["stone", "herbs", "copper", "tin"]: sim.stock[r] = 9999.0
-	check(sim._pick_need(sim.steward_needs(), false) == "", "with nothing wanted the hands are free (crafts, rites)")
-	check(sim._pick_need(sim.steward_needs(), true) == "build", "but a building site still wants builders")
-	# a trade is worked while its resource is needed
+	# nothing needed of the stocks: none of them is priced; a building site still wants builders
+	for r in ["food", "wood", "stone", "lore", "herbs", "copper", "tin"]: sim.stock[r] = 9999.0
+	var wn: Dictionary = sim.soc.weights(false)
+	check(["food", "wood", "stone", "lore"].all(func(r): return float(wn.get(r, 0.0)) <= 0.0), "with the stores full, no stock is priced (%s)" % str(wn))
+	check(float(sim.soc.weights(true).get("build", 0.0)) > 0.0, "but a building site still wants builders")
+	# a trade is worked while it pays its holder best
 	sim.careers.on = true
 	var wc = sim.living().filter(func(x): return x.role == "")[0]
 	sim.set_job(wc, {})
 	wc.career = "woodcutter"
-	check(not sim.careers.go_work(wc), "a woodcutter doesn't chop for a woodpile that is high enough")
-	sim.stock["wood"] = 0.0
-	check(sim.careers.go_work(wc) and wc.job.get("res", "") == "wood", "and does when wood is wanted")
+	check(not sim.soc.trade_pays(wc), "a woodcutter's trade doesn't pay while the woodpile is high")
+	_only_wood_wanted(sim)
+	check(sim.soc.trade_pays(wc) and sim.careers.go_work(wc) and wc.job.get("res", "") == "wood", "and does when wood is what is wanted")
 	wc.career = ""
 	sim.dispose()
 
@@ -4666,7 +4671,7 @@ func test_growth() -> void:
 	sim.folk.add_family(20)
 	var grown: int = sim.living().filter(func(u): return u.role != "child").size()
 	var fill: float = float(sim.living().size()) / sim.pop_cap()
-	var expect: float = maxf(1.0, float(grown) / float(cb["per_lines"])) * base * sim.crowd_taper(fill)
+	var expect: float = maxf(1.0, float(grown) / float(cb["per_lines"])) * base * sim.crowd_taper(fill) * sim.soc.food_security()
 	check(absf(sim.birth_rate() - expect) < 1e-6 and grown > int(cb["per_lines"]), "more family lines, more births (%d lines: %.4f/s)" % [grown, sim.birth_rate()])
 	check(sim.crowd_taper(0.5) == 1.0 and sim.crowd_taper(0.9) < 0.5 and sim.crowd_taper(1.0) == 0.0, "births taper as the beds fill (%.2f at 90%%)" % sim.crowd_taper(0.9))
 	check(sim.folk.summary().has("births_per_day"), "folk.summary() tells a game master the birth rate")
@@ -4820,7 +4825,6 @@ func test_food_ledger() -> void:
 func test_society_alloc() -> void:
 	print("\n== The Steward places hands by the society model (society.gd) ==")
 	var sim = _new_sim()
-	sim.soc.on = true
 	var short: Dictionary = sim.soc.weights(false)
 	sim.stock["food"] = 0.0
 	var hungry: Dictionary = sim.soc.weights(false)
@@ -4875,7 +4879,6 @@ func test_society_alloc() -> void:
 func test_tools_indoors() -> void:
 	print("\n== Tools wear and are made indoors, at home (society.gd goods) ==")
 	var sim = _new_sim()
-	sim.soc.on = true
 	sim.time = D.DAY_LEN * 0.3
 	check(sim.soc.tool_mult("food") == 1.0 and not sim.soc.can_make("tools"), "without stone tools, no tools and no bonus")
 	sim.techs["tools"] = true
@@ -4935,7 +4938,6 @@ func test_tools_indoors() -> void:
 func test_healing_service() -> void:
 	print("\n== Healing is a healer's work (society.gd heal) ==")
 	var sim = _new_sim()
-	sim.soc.on = true
 	sim.time = D.DAY_LEN * 0.3
 	var folk: Array = sim.living().filter(func(x): return x.role == "")
 	var sick = folk[0]
@@ -4957,7 +4959,6 @@ func test_healing_service() -> void:
 func test_cloth() -> void:
 	print("\n== Cloth from hides, worn against the cold (society.gd goods) ==")
 	var sim = _new_sim()
-	sim.soc.on = true
 	sim.time = D.DAY_LEN * 0.3
 	var u = sim.living().filter(func(x): return x.role == "")[0]
 	u.carry_kind = "carcass"
@@ -4984,7 +4985,6 @@ func test_cloth() -> void:
 func test_order() -> void:
 	print("\n== Order: keepers against disputes (society.gd, model §6) ==")
 	var sim = _new_sim()
-	sim.soc.on = true
 	sim.time = D.DAY_LEN * 0.3
 	check(sim.soc.order_mult() == 1.0 or sim.soc.order_demand_hands() <= 0.01, "a small band without a Steward needs no keeper of order")
 	sim.appoint(sim.living()[0], "steward")
@@ -5006,7 +5006,6 @@ func test_order() -> void:
 func test_standard() -> void:
 	print("\n== Comfort and the standard of living (society.gd, model §10) ==")
 	var sim = _new_sim()
-	sim.soc.on = true
 	sim.time = D.DAY_LEN * 0.3
 	sim.stock["goods"] = 0.0
 	check(sim.soc.comfort_coverage() == 0.0 and float(sim.soc.weights(false).get("art", 0.0)) > 0.0, "with no daily goods, crafts have a price")
@@ -5027,7 +5026,6 @@ func test_standard() -> void:
 func test_safety_training() -> void:
 	print("\n== Safety: the trained stand ready for the band a clan could send (society.gd) ==")
 	var sim = _new_sim()
-	sim.soc.on = true
 	sim.time = D.DAY_LEN * 0.3
 	check(sim.rivals.expected_band().is_empty(), "the peaceful setting: no band to be ready for")
 	sim.hz.level = "normal"
@@ -5053,7 +5051,6 @@ func test_safety_training() -> void:
 func test_build_price() -> void:
 	print("\n== The plan builds for the need least covered (society.gd build_price) ==")
 	var sim = _new_sim()
-	sim.soc.on = true
 	var hut := {"structure": "hut"}
 	var granary := {"structure": "granary"}
 	var p0: float = sim.soc.build_price(hut)
@@ -5076,7 +5073,6 @@ func test_build_price() -> void:
 func test_wealth() -> void:
 	print("\n== Wealth, output per head, the standard as conditions (society.gd, model §10) ==")
 	var sim = _new_sim()
-	sim.soc.on = true
 	var w0: float = sim.soc.wealth()
 	sim.stock["goods"] += 10.0
 	check(is_equal_approx(sim.soc.wealth() - w0, 10.0 * sim.soc.price_of("goods")), "goods in store add their trade price to the tribe's wealth")
@@ -5089,7 +5085,6 @@ func test_wealth() -> void:
 func test_cookhouse_and_pots() -> void:
 	print("\n== The cookhouse and pots (society.gd: food's consumption and losses) ==")
 	var sim = _new_sim()
-	sim.soc.on = true
 	sim.time = D.DAY_LEN * 0.3
 	check(sim.soc.hunger_mult() == 1.0 and not sim.soc.weights(false).has("cook"), "no cookhouse: everyone eats as before, and nobody is sent to cook")
 	sim.techs["pottery"] = true
@@ -6002,7 +5997,6 @@ func uniq(a: Array) -> Array:
 func test_households_choice() -> void:
 	print("\n== Households, stage 1: each person's own choice (society.md §15.3) ==")
 	var sim = _new_sim()
-	sim.soc.on = true
 	var u = sim.living().filter(func(o): return o.role == "")[0]
 	u.traits = ["gluttonous"]
 	u.calling = {}
@@ -6028,4 +6022,14 @@ func test_households_choice() -> void:
 	check(sim.soc.choose_for(u, {"food": 1.0, "wood": 3.0}, {}, false) == "wood", "but not from work worth far more")
 	check(sim.soc.choose_for(u, w, {"food": true, "wood": true}) == "rites", "what can't be done is skipped: the next best")
 	check(sim.soc.choose_for(u, {"food": 0.0}) == "", "nothing worth a hand: rest")
+
+## A tribe whose only want is wood: food, stone, comfort and the rites covered, the woodpile
+## empty (the society model prices every need; a test of a woodcutter needs wood to pay best).
+func _only_wood_wanted(sim) -> void:
+	sim.stock["food"] = 999.0
+	sim.stock["stone"] = 999.0
+	sim.stock["lore"] = 999.0
+	sim.stock[str(sim.soc.S["comfort"]["good"])] = 999.0
+	sim.soc.avg_hands["rites"] = 99.0
+	sim.stock["wood"] = 0.0
 

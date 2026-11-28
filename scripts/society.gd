@@ -22,7 +22,6 @@ var S: Dictionary = preload("res://scripts/config.gd").load_cfg("society")
 var GOODS: Dictionary = S["goods"].duplicate() # good id -> its config (the _doc key left out)
 
 var sim
-var on := true # (tests switch it off: the old need rule; test_society_alloc and test_smoke run it)
 var rate := {} # resource -> food (or wood...) a full-time hand brings in a day, measured
 var income := {} # resource -> what actually comes in a day, measured (the persistence forecast: today's allocation held)
 var _yield := {} # resource -> amount brought in since the last measure
@@ -47,7 +46,6 @@ func work_val(key: String):
 ## How well u knows the method a kind of work needs (model §3: `known`): 1 if they know it
 ## (evo.knows), else work.known while they learn; 1 for work with no method listed.
 func known_mult(u: E.Unit, work: String) -> float:
-	if not on: return 1.0
 	var m: Dictionary = S["work"]["methods"]
 	if not m.has(work) or work == "_doc" or not sim.has_tech(str(m[work])): return 1.0
 	return 1.0 if sim.evo.knows(u, str(m[work])) else float(S["work"]["known"])
@@ -208,7 +206,6 @@ func food_factor_now(kind: String) -> float:
 var _cache_secure := 1.0
 var _cache_secure_t := -10.0
 func food_security() -> float:
-	if not on: return 1.0
 	if sim.time - _cache_secure_t < 1.0 and sim.time >= _cache_secure_t: return _cache_secure
 	_cache_secure_t = sim.time
 	var seasons := horizon()
@@ -370,7 +367,7 @@ func weights(site: bool) -> Dictionary:
 		var cw := comfort_want()
 		var cm: Dictionary = S["comfort"]
 		var dcm := float(S["work"]["job_secs"]) / float(cm["art_secs"]) * float(cm["per_piece"]) / maxf(1.0, cw)
-		out["art"] = value("comfort") * n * M.gain(comfort_coverage(), dcm, 1.0)
+		out["art"] = value("comfort") * n * M.gain(comfort_coverage(), dcm, 1.0) # (known issue, society.md §14.22: it doesn't fall as carvers are placed, so left-over hands go to art; counting them waits for risk as a cost)
 	# needs met by hands: rites (spirit), building (shelter)
 	var lv: Dictionary = S["levels"][level()]["hands"]
 	for c in S["work"]["hand_needs"]:
@@ -521,7 +518,7 @@ func place(u: E.Unit, unbuilt) -> bool:
 		var choice: String = choose_for(u, w, skip)
 		if choice == "": return false
 		var ok := false
-		if choice == trade_choice(u) and sim.careers.on: ok = sim.careers.go_work(u, true) # (their own trade, by its own verb)
+		if choice == trade_choice(u) and sim.careers.on: ok = sim.careers.go_work(u) # (their own trade, by its own verb)
 		if not ok: ok = sim.set_to_work(u, "lore" if choice == "rites" else choice, unbuilt, false)
 		if ok:
 			placed[choice] = int(placed.get(choice, 0)) + 1
@@ -622,7 +619,6 @@ func spoil_mult() -> float:
 
 ## How hard the cold bites, by the goods worn against it (cloth): 1 - (1 - cold) x B(coverage).
 func cold_mult() -> float:
-	if not on: return 1.0
 	var m := 1.0
 	for g in GOODS:
 		if GOODS[g].has("cold") and can_make(g): m *= 1.0 - (1.0 - float(GOODS[g]["cold"])) * M.benefit(coverage_of(g))
@@ -632,7 +628,6 @@ func cold_mult() -> float:
 var _wear_t := 0.0
 var _round_t := 0.0
 func tick(dt: float) -> void:
-	if not on: return
 	_round_t += dt # (the round of placements, with or without a Steward: what was placed is in the jobs now, and the rates are measured)
 	if _round_t >= float(sim.RULES["vice"]["every"]):
 		round_start(_round_t)
@@ -830,7 +825,6 @@ func order_coverage() -> float:
 ## How fast work goes for order's sake (the labour channel, model §5): disputes nobody settles
 ## waste `waste` of the work at worst, 1 - waste x (1 - B(coverage)).
 func order_mult() -> float:
-	if not on: return 1.0
 	return 1.0 - float(S["order"]["waste"]) * (1.0 - M.benefit(order_coverage()))
 
 ## Send u to keep the peace by the fire for a stint.
@@ -913,7 +907,6 @@ func cook_need_hands() -> float:
 var _cache_hunger := 1.0
 var _cache_hunger_t := -10.0
 func hunger_mult() -> float:
-	if not on: return 1.0
 	if sim.time - _cache_hunger_t < 1.0 and sim.time >= _cache_hunger_t: return _cache_hunger
 	_cache_hunger_t = sim.time
 	var d := cook_need_hands()
@@ -1040,7 +1033,7 @@ func output_per_head() -> float:
 
 ## For a game master: the last round's weights, the measured rates, the level.
 func summary() -> Dictionary:
-	return {"on": on, "level": level(), "weights": last.duplicate(), "rates": rate.duplicate(), "income": income.duplicate(), "horizon_days": horizon().size(),
+	return {"level": level(), "weights": last.duplicate(), "rates": rate.duplicate(), "income": income.duplicate(), "horizon_days": horizon().size(),
 		"standard": standard(), "wealth": wealth(), "output_per_head": output_per_head(),
 		"coverage": {"comfort": comfort_coverage(), "spirit": spirit_coverage(), "order": order_coverage(), "safety": safety_coverage(), "tools": coverage_of("tools"), "cloth": coverage_of("cloth")},
 		"food_security": food_security()}

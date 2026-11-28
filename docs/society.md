@@ -1273,6 +1273,28 @@ out; 12 days, 8 runs: the steward in both of G1's bands (near-miss 88%, famine 1
 first 8 runs showed the hoarder's famine at 50%; on 8 other seeds, stage 1 off and on gave
 13% both, skill sensitivity 0.42 and 0.39: seed noise, 4 runs in 8.
 
+### 14.22 One economy: the old need rule is gone (vision_plan.md 0.2, 2026-11-28)
+
+`soc.on` and its 16 branches are deleted, with the old need rule behind them (`_pick_need`,
+`need_of`, careers working while "their resource is needed", the healer's lore radius, the
+painted homes' mood, pottery's flat spoilage, tools' flat ×1.3) and the config keys only it
+read (`vice.steward` `weight`, `build`, `leisure_below`). Every sim runs the model, the
+tests' too; the planner's wants are sorted by price in `improve.wanted()` itself. Ten
+checks had pinned old-rule numbers and were rewritten to what the model says (a council fire
+when order falls short past face-to-face size, not at 26 people; a trade worked while it
+pays its holder best; the first want the one priced highest). The game was already on the
+model, so it plays the same: `tools/replay.gd`'s full-state dumps differ only in the
+removed `on` field, and the balance baseline doesn't move.
+
+**A known issue the tests found: art takes the left-over hands.** In a test village with no
+stone, 7 of 11 were carving: comfort's price (`out["art"]`) reads the goods in store, not the
+hands at art now, so it is the one price that doesn't fall as hands are placed (the tools'
+glut of §14.20 again). Counting the carvers, as every other need counts its hands, was
+measured twice on 8 runs × 2 seed sets: the steward's famine 25% and 38% (13% and 13%
+without), the feaster's deaths 2.8 against 1.1 on one set, most of them killed. Art keeps
+hands safe at home; freed, they go out where the risk of the walk isn't priced. So the fix
+waits for risk as a cost of a choice (§15.3's `cost_u`, households stage 2) and lands with it.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's
