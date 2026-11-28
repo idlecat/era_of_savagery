@@ -73,7 +73,7 @@ rush).
 - G3's numbers are the designer's call: decay is the lever on normal (0.8–1.0 softer,
   ~2.5 harder); harsh is set by its multipliers, not its cap. Any change needs a new
   canary baseline (`--write-baseline`).
-- **Growth against the band's hunger trap** (the society model, `society.md` §14.6): a
+- **Growth against the band's hunger trap** (the society model, `society.md` §14.6; the tuning pass of §14.19 set the ramp 1.0 → 1.2 and `births.per_lines` 8 for normal: 69 people at day 60, ~130 at day 120, no band dying out; the city curve's ~500 by day 120 is not met): a
   designer's knob, not decided. `config/society.json work`: `secure_from`/`secure_to` (births
   and newcomers by food security: a step at 1.2 today, halving growth; a ramp 1.0 → 1.2
   brings it back but let 2 of 5 60-day bands die out), `gather.food` (0.25), `reserve_days`

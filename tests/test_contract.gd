@@ -4651,7 +4651,9 @@ func test_growth() -> void:
 	var cb: Dictionary = sim.RULES["births"]
 	var base := 1.0 / float(cb["every"])
 	var r0: float = sim.birth_rate()
-	check(r0 > 0.0 and r0 <= base * 1.01, "a small band is born at the base pace (%.4f/s)" % r0)
+	var grown0: int = sim.living().filter(func(u): return u.role != "child").size()
+	var paced: float = maxf(1.0, float(grown0) / float(cb["per_lines"])) * base
+	check(r0 > 0.0 and r0 <= paced * 1.01, "a small band is born at its family lines' pace (%.4f/s, %d grown of %d a step)" % [r0, grown0, int(cb["per_lines"])])
 	var nn: Array = sim.folk.add_family(6)
 	check(nn.size() == 6 and nn.all(func(u): return u.role == "" and not u.dead and u.epithet == "Newcomer"), "folk.add_family brings grown families")
 	sim.folk.add_family(20)

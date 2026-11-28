@@ -1206,3 +1206,33 @@ and a field is wanted only while every place at the fields is taken, whatever th
 60 days, 8 seeds: 34-51 people, beds 2-6 ahead, 7-8 fields, 1-5 deaths. 12 days: the steward
 is now in G1's bands (near-miss 75%, famine 25%); skill sensitivity 1.65.
 
+### 14.19 The tuning pass: growth (2026-11-28)
+
+Eight seeds × 60 days per setting, then G1's 12-day bands for the candidates:
+
+| Setting | Day 60 (min-max) | Deaths | Died out | Skill sensitivity |
+|---|---|---|---|---|
+| A: food security a step at 1.2 (before) | 41 (34-51) | 2.8 | 0 | 1.65 |
+| B: a ramp 1.0 → 1.2 | 52 (45-66) | 5.2 | 0 | 1.66 |
+| C: a step at 1.0 | 56 (32-68) | 5.1 | 0 | |
+| **D: the ramp, births twice as fast** (`births.per_lines` 8) | **69 (60-77)** | 5.6 | 0 | 1.08 |
+| E: the ramp, food gathering 0.35 | 53 (39-75) | 4.2 | 0 | |
+| F: the ramp, births four times as fast | 83 (75-93) | 5.6 | 0 | 0.76 (every policy's near-miss 100%) |
+| G: births ×2.7, food 0.3 | 68 (16-87) | 9.6 | 0 | |
+| H: the step, births twice as fast | 54 (45-62) | 5.5 | 0 | 1.66 |
+
+The ramp no longer tips bands into the hunger trap (§14.6 found 2 of 5 dying out; the fixes of
+§14.9 made it safe). Births are the lever, not food: more food alone adds little once births are
+held back. On 4 seeds the steward's near-miss runs 75-100% under every setting (noise between
+them), so it doesn't separate them; skill sensitivity does. **D is set for the normal level**:
+the most growth while food decisions still matter (1.08) and no band dies out; F's growth costs
+the early game for every policy.
+
+120 days with D (4 seeds): 32-34 people at day 30, 60-77 at 60, 94-102 at 90, 117-139 at 120,
+8-18 deaths, none died out: steady growth of about one a day. **The city curve is not met**:
+city_proposal's ~500 by day 120 was set when food was abundant (R ~6 per gatherer, §14.1).
+Under the model's band R, growth to a city needs the level's methods to raise R (fields,
+tools, the plough, irrigation: the productivity budget of §3) and the city's land limits; with
+`births.per_lines` and the food-security ramp it is the designer's next call (open #12), by
+challenge level if wanted (`society.json work.by_challenge`).
+

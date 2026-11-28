@@ -69,7 +69,7 @@
  "births": {
   "_doc": "Births (sim._update_births, sim.birth_rate()): one child per `every` seconds for every `per_lines` grown family lines (never slower than one per `every`), while there are beds free and the stores hold `min_food` (a count: a number or {base, per_pop}); each costs `cost` food and lifts the mood by `mood`. Past beds.crowd_at of the beds the rate tapers to nothing at full (beds.crowd_k), in winter it is `winter` times, and with the tribe's mood under `low_mood` it is `low_mood_mult` times.",
   "every": 45,
-  "per_lines": 16,
+  "per_lines": 8,
   "min_food": {"base": 30, "per_pop": 0.5},
   "cost": 15,
   "mood": 5,
