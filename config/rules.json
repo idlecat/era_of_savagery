@@ -103,6 +103,10 @@
   "min_gap_hours": 4,
   "urgent": ["flood", "last_stand", "defeat", "merged", "first_day"]
  },
+ "storyteller": {
+  "_doc": "The optional storyteller layer (vision_plan.md §2, 0.5): sim.set_storyteller(on), the New Game setting `storyteller`. Off, the game is the society alone: no emergency mode, director, challenges, rank rites and gates, victory paths or scenario script; contract_kinds: the Task Contract kinds it owns, not offered while it is off (contracts.kind_allowed()).",
+  "contract_kinds": ["research", "war"]
+ },
  "lod": {
   "_doc": "Level of detail (sim.hot(), the tick): people out of danger are updated every `every`-th tick with that many times the step, so a city of a thousand stays fast; anyone fighting, fleeing, reacting, in an emergency or hurt in the last hot_secs seconds is updated every tick, and those at calm_jobs (a meal, a pastime, idle) only every calm_every-th.",
   "every": 2,

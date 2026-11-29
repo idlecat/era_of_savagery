@@ -1330,6 +1330,28 @@ days end at 71 people on average against 71.5 before (seeds 1-8: 71 against 77, 
 are still gated by `era` (structures.json), a reading of the methods held; they could ask
 for the methods themselves.
 
+### 14.25 The storyteller switch, and the society alone (vision_plan.md 0.5, 2026-11-28)
+
+`sim.set_storyteller(false)` (the New Game setting `storyteller`, `--storyteller=off` for the
+game, `metrics.gd` and `pacing.gd`) turns off the storyteller layer together: emergency
+mode, the director (pacing and mercy gifts), challenges, rank rites and gates, victory paths
+(defeat stays), the scenario's script, and the research and war contracts
+(`rules.json storyteller.contract_kinds`). With it on, every game plays as before (the
+replay's dumps differ only in the new saved flag).
+
+**The first finding of the society alone: it doesn't survive its neighbours.** 8 seeds × 60
+days with it off: no invariant broken, no script error, but 37 people on average at day 60
+against 71 with it on, 2 of 8 tribes gone, deaths 16.9 against 3.8. Nobody starves (the
+metrics: 12.5 deaths a game against 4.2, all of them killed). The killer is the nemesis
+clan: with the director off, `director.allow()` lets every hardship through at its own
+chance, and the Red Ochre raid every few days (seed 6: people slain on days 10, 15, 17, 18
+and 24, then the food carried off twice). The rivals' raids were tuned with the director
+holding them back, so the pacing of raids is the storyteller doing a rule's work. The fix
+is not to keep the director on for raids but the price (the invisible hand): a clan raids
+when the gain is worth the risk to it (our walls, our warriors, its losses, what is in our
+stores), which belongs to vision_plan.md phase 3, the rivals on the aggregate model. Until
+then the society-alone mode is a measuring instrument, not a playable game.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

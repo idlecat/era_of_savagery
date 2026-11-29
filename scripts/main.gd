@@ -74,6 +74,10 @@ func _ready() -> void:
 	sim = Sim.new()
 	if data.is_empty() and not Array(OS.get_cmdline_user_args()).any(func(a): return a.begins_with("--shot")): sim.heritage = SaveGame.read_heritage() # (a fresh chronicle remembers the last one)
 	sim.new_game()
+	var st: Variant = settings.get("storyteller", true)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--storyteller="): st = arg.trim_prefix("--storyteller=") != "off"
+	sim.set_storyteller(bool(st)) # (a loaded game's own flags come back with it below)
 	if not data.is_empty():
 		SaveGame.decode_into(sim, data["sim"])
 		sim.paused = true

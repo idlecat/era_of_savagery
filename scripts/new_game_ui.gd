@@ -23,6 +23,7 @@ var tribe_opt: OptionButton
 var seed_edit: LineEdit
 var culture_opt: OptionButton
 var land_opt: OptionButton
+var story_chk: CheckBox
 var land_ids: Array = [] # option index -> land id ("random" first)
 var picked_land := "random"
 var culture_ids: Array = [] # option index -> pack id ("" = none)
@@ -111,6 +112,11 @@ func _ready() -> void:
 		picked_culture = culture_ids[i] if culture_ids[i] != "" else "none"
 		_describe())
 	_row(grid, tr("Culture"), culture_opt)
+	story_chk = CheckBox.new()
+	story_chk.text = tr("On")
+	story_chk.button_pressed = true
+	story_chk.tooltip_text = tr("Emergencies, the pacing of hardships and its mercy gifts, the council's challenges, ranks, victory paths, the scenario's script, research and war contracts. Off, the game is the society alone: its rules, and you steering it by policy.")
+	_row(grid, tr("Storyteller"), story_chk)
 	desc = Label.new()
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size = Vector2(480, 0)
@@ -220,7 +226,7 @@ func _start() -> void:
 	var random := _mode() == "random"
 	var s := {"map": m, "tribes": tribe_opt.selected + 1 if random else 0,
 		"seed": int(seed_edit.text) if seed_edit.text.strip_edges().is_valid_int() else randi() % 1000000, "culture": _culture(),
-		"land": picked_land}
+		"land": picked_land, "storyteller": story_chk.button_pressed}
 	_save(s)
 	chosen.emit(s)
 
@@ -238,6 +244,7 @@ func _load() -> void:
 	picked_land = str(cf.get_value("new_game", "land", "random"))
 	if not picked_land in land_ids: picked_land = "random"
 	land_opt.select(land_ids.find(picked_land))
+	story_chk.button_pressed = bool(cf.get_value("new_game", "storyteller", true))
 
 func _save(s: Dictionary) -> void:
 	var cf := ConfigFile.new()
@@ -247,5 +254,6 @@ func _save(s: Dictionary) -> void:
 	cf.set_value("new_game", "seed", s["seed"])
 	cf.set_value("new_game", "culture", picked_culture)
 	cf.set_value("new_game", "land", picked_land)
+	cf.set_value("new_game", "storyteller", s.get("storyteller", true))
 	cf.set_value("new_game", "keep_seed", seed_edit.text.strip_edges() != "")
 	cf.save(CFG)

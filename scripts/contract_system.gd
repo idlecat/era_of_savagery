@@ -652,9 +652,16 @@ func settle_block() -> String:
 		if free >= room: return tr("%s still has %d beds free") % [sim.settlement_name(p), free]
 	return ""
 
+## Whether a contract of `kind` may be made now: the kinds the storyteller layer owns
+## (rules.json storyteller.contract_kinds) only while it is on.
+func kind_allowed(kind: String) -> bool:
+	return sim.storyteller or not kind in sim.RULES["storyteller"]["contract_kinds"]
+
 func seal(leader: E.Unit, kind := "settle", directive := "", terms := {}, reply: Variant = null) -> Dictionary:
 	if leader == null or leader.dead or leader.role != "" or not kind in ["settle", "research", "war", "seek"]:
 		return {"ok": false, "contract": null, "notes": [tr("No one free to lead it")]}
+	if not kind_allowed(kind):
+		return {"ok": false, "contract": null, "notes": [tr("The storyteller is off: no such contracts")]}
 	if kind == "settle" and settle_block() != "":
 		return {"ok": false, "contract": null, "notes": [settle_block()]}
 	if kind == "war" and not sim.ranks.may(leader, "lead_war"):

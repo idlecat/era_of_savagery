@@ -247,6 +247,7 @@ func _remember_heritage() -> void:
 	else: add_log(tr(H["intro"].get(end, H["intro"]["defeat"])) % hero, "story")
 
 # ------------------------------------------------------------ the opening (make_it_fun D1/D2)
+var storyteller := true # the optional storyteller layer is on (set_storyteller(); vision_plan 0.5)
 var opening := true # the opening's remembered find and first-day fever (tests switch it off)
 var heritage := {} # the chronicle before this one (main.gd, from user://): legacy.heritage()
 var hearth_t := 0.0 # (longhouse bonds, every 2 s)
@@ -2808,7 +2809,7 @@ func tick(dt: float) -> void:
 func _tick(dt: float) -> void:
 	time += dt
 	ticks_since_llm += 1
-	story.tick(dt)
+	if storyteller: story.tick(dt) # (a scenario's script is the storyteller's)
 	soc.tick(dt)
 	_hearths(dt)
 	cult.update(dt)
@@ -2921,7 +2922,7 @@ func _tick(dt: float) -> void:
 			if wear[k] > 0.0: wear[k] *= 0.996
 	_update_vice(dt)
 	improve.update(dt)
-	ranks.update(dt)
+	if storyteller: ranks.update(dt)
 	policy.update(dt)
 	crisis.update(dt)
 	director.update(dt)
@@ -2934,6 +2935,20 @@ func _tick(dt: float) -> void:
 	popups = popups.filter(func(p): return p["t"] < p["life"])
 	if flood_fx > 0: flood_fx = maxf(0, flood_fx - dt * 0.08)
 	check_events()
+
+## Turn the storyteller layer on or off (vision_plan.md §2, 0.5; rules.json storyteller): with
+## it off the game is the society alone, its rules and the player's policies: no emergency
+## mode, no director (pacing, mercy gifts), no challenges, no rank rites or gates, no
+## victory paths (defeat still ends a chronicle), no scenario script, and the contract
+## kinds it owns are not offered. A New Game setting (`storyteller`) and a game master's verb.
+func set_storyteller(on: bool) -> void:
+	storyteller = on
+	if not on and crisis.active(): crisis.end()
+	crisis.on = on
+	director.on = on
+	challenges.on = on
+	ranks.gates = on
+	if not on: challenges.offered = ""
 
 ## Every name already given in this game (the living and the dead).
 ## A name for someone new to the tribe (a newborn, a newcomer): the culture's names first,

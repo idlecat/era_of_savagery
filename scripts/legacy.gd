@@ -80,6 +80,7 @@ func update(dt: float) -> void:
 		achieved["defeat"] = sim.day()
 		pending = "defeat"
 		return
+	if not sim.storyteller: return # (victory paths are the storyteller's; defeat stays)
 	for p in progress():
 		if achieved.has(p["path"]): continue
 		if p["conds"].all(func(c): return c["done"]):

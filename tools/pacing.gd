@@ -34,6 +34,7 @@ func _initialize() -> void:
 	var sim = Sim.new()
 	sim.hz.level = a.get("level", "normal")
 	sim.new_game()
+	if a.get("storyteller", "on") == "off": sim.set_storyteller(false) # (the society alone, vision_plan 0.5)
 	var best = null
 	for u in sim.living():
 		if u.role == "" and (best == null or u.lv("lore") > best.lv("lore")): best = u
@@ -58,6 +59,7 @@ func _initialize() -> void:
 			cur["hands_sum"] = float(cur.get("hands_sum", 0.0)) + sim.living().filter(func(u): return u.job.get("type", "") == "field").size()
 			cur["hands_n"] = int(cur.get("hands_n", 0)) + 1
 		if sim.day() != last_day:
+			for b in sim.check_invariants(): print("BROKEN day %d: %s" % [sim.day(), b]) # (a long game's invariants, once a day)
 			_close_day(sim)
 			last_day = sim.day()
 			if sim.living().is_empty(): break

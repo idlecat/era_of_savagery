@@ -105,6 +105,7 @@ func _play(pol: Dictionary, sd: int) -> Dictionary:
 		if a.has("decay"): lv["decay"] = float(a["decay"])
 		sim.director.C = dc
 	sim.new_game()
+	if a.get("storyteller", "on") == "off": sim.set_storyteller(false) # (the society alone, vision_plan 0.5)
 	if pol.get("steward", true):
 		var best = null
 		for u in sim.living():

@@ -67,7 +67,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests
 	var only: Array = []
 	for a in OS.get_cmdline_user_args():
@@ -5797,6 +5797,38 @@ func test_smoke() -> void:
 	bad = _smoke(sim, 3.0)
 	check(bad.is_empty(), "3 days on a random map break no invariant %s" % str(bad))
 	Scenarios.apply("the_ford")
+	sim = _game_sim()
+	sim.set_storyteller(false)
+	bad = _smoke(sim, 4.0)
+	check(bad.is_empty(), "4 days with the storyteller off break no invariant %s" % str(bad))
+	check(sim.living().size() > 0, "and the tribe lives through them")
+
+## The storyteller switch (vision_plan.md 0.5): off, the society runs alone.
+func test_storyteller() -> void:
+	print("\n== The storyteller switch ==")
+	var sim = _game_sim()
+	check(sim.storyteller and sim.crisis.on and sim.director.on and sim.challenges.on, "a game starts with the storyteller on")
+	check(sim.contracts.kind_allowed("war") and sim.contracts.kind_allowed("research"), "and every contract kind offered")
+	sim.set_storyteller(false)
+	check(not sim.crisis.on and not sim.director.on and not sim.challenges.on and not sim.ranks.gates, "off: no emergency mode, director, challenges or rank gates")
+	check(not sim.contracts.kind_allowed("war") and not sim.contracts.kind_allowed("research") and sim.contracts.kind_allowed("settle") and sim.contracts.kind_allowed("seek"), "the storyteller's contract kinds are not offered, the society's are")
+	var lead = sim.living().filter(func(u): return u.role == "")[0]
+	var r: Dictionary = sim.contracts.seal(lead, "research")
+	check(not r["ok"] and r["contract"] == null, "a game master can't seal a research contract either (%s)" % str(r["notes"]))
+	check(not sim.crisis.start("attack", lead.pos, [lead]), "no crisis starts")
+	sim.story.triggers = [{"when": {"time": 0.0}, "do": [{"log": "scripted"}]}]
+	sim.story.fired = {}
+	for i in 40: sim.tick(0.05)
+	check(sim.story.fired.is_empty(), "the scenario's script doesn't run")
+	sim.legacy.check_t = 0.0
+	sim.legacy.update(0.05)
+	check(sim.legacy.pending == "", "no victory path is checked")
+	var data: Dictionary = SaveGame.encode(sim)
+	var sim2 = _game_sim()
+	SaveGame.decode_into(sim2, data)
+	check(not sim2.storyteller and not sim2.crisis.on and not sim2.director.on, "the switch is saved with the game")
+	sim.set_storyteller(true)
+	check(sim.storyteller and sim.crisis.on and sim.director.on and sim.challenges.on and sim.ranks.gates, "and turns back on")
 
 ## Rival villages grow with their clan (rivals.json growth): homes for its people, its era's
 ## buildings, walls round the homes, the era's style.

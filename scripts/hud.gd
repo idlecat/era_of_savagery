@@ -1096,6 +1096,8 @@ func _refresh_left_content() -> void:
 	var wisdom_why: String = lead_why if lead_why != "" or not sim.evo.candidates().is_empty() else tr("nothing new within reach")
 	_why_button(sheet_research_btn, tr("Seek new wisdom…"), wisdom_why)
 	_why_button(sheet_seek_btn, tr("Search for new finds…"), lead_why)
+	sheet_research_btn.visible = sim.contracts.kind_allowed("research") # (the storyteller's kinds are not offered while it is off)
+	sheet_war_btn.visible = sim.contracts.kind_allowed("war")
 	sheet_envoy_btn.disabled = u.role != ""
 	var war_why: String = lead_why
 	if war_why == "" and u.role != "": war_why = tr("busy elsewhere")
@@ -1554,6 +1556,7 @@ func _start_contract_for_selected() -> void:
 	if sel.size() == 1: open_negotiation(sel[0])
 
 func open_negotiation(leader, kind := "settle") -> void:
+	if not sim.contracts.kind_allowed(kind): return
 	var trs: Array = []
 	for t in leader.traits: trs.append(tr(D.TRAITS[t]["name"]))
 	var research: bool = kind == "research"
