@@ -742,6 +742,34 @@ func _spread() -> Array:
 	_cache_spread = [gini(), tot / maxf(1.0, float(n))]
 	return _cache_spread
 
+# ------------------------------------------------------------------ methods found by necessity (phase 2)
+## How short each need is now, 0 (covered) to 1 (not at all): 1 - B(coverage). Kept a second.
+var _cache_short := {}
+var _cache_short_t := -10.0
+func shortfalls() -> Dictionary:
+	if sim.time - _cache_short_t < 1.0 and sim.time >= _cache_short_t: return _cache_short
+	_cache_short_t = sim.time
+	var n: float = maxf(1.0, sim.living().size())
+	var sick := 0.0
+	for u in sim.living():
+		if u.sick > 0.0: sick += 1.0
+	var winter_ahead: bool = sim.hz.winter() or 3 in horizon()
+	var cloth := coverage_of("cloth") if can_make("cloth") else 0.0
+	var c := {"food": food_security(), "warmth": cloth if winter_ahead else 1.0,
+		"shelter": float(sim.pop_cap()) / (n * float(S["build"]["shelter_margin"])), "health": 1.0 - sick / n,
+		"safety": safety_coverage(), "order": order_coverage(), "spirit": spirit_coverage(), "comfort": comfort_coverage(),
+		"labour": coverage_of("tools") if can_make("tools") else 0.0}
+	_cache_short = {}
+	for k in c: _cache_short[k] = 1.0 - M.benefit(clampf(float(c[k]), 0.0, 1.0))
+	return _cache_short
+
+## How much more practice toward method t teaches while the need it relaxes is short:
+## 1 + methods.necessity x its shortfall (a hungry winter teaches storage, a crowded town law).
+func necessity(t: Dictionary) -> float:
+	var need := str(t.get("relaxes", ""))
+	if need == "": return 1.0
+	return 1.0 + float(S["methods"]["necessity"]) * float(shortfalls().get(need, 0.0))
+
 # ------------------------------------------------------------------ households, stage 5: the consequences (§15.6)
 ## How far envy lowers u's spirits (consequences.envy.morale at the bottom): in proportion to
 ## how far their purse is below the mean. Nothing while households keep nothing (a band).
@@ -1345,7 +1373,7 @@ func _steward_keeps() -> float:
 func order_demand_hands() -> float:
 	var o: Dictionary = S["order"]
 	var n: float = sim.living().size()
-	return M.order_demand(n, float(o["a_c"]), float(o["a_d"]), float(o["n0"]), float(o["k"]), _steward_keeps() > 0.0) / M.order_span(n, float(o["n1"]), has_institutions(), float(o["code_mult"])) * (1.0 + float(S["consequences"]["order"]) * spread_gini()) # (the more the purses differ, the more watching work needs: households stage 5)
+	return M.order_demand(n, float(o["a_c"]), float(o["a_d"]), float(o["n0"]), float(o["k"]), _steward_keeps() > 0.0) / (M.order_span(n, float(o["n1"]), has_institutions(), float(o["code_mult"])) * sim.inv.mul("order_span")) * (1.0 + float(S["consequences"]["order"]) * spread_gini()) # (the more the purses differ, the more watching work needs: households stage 5)
 
 ## Order's coverage: the keepers (the Steward, those at keep_order) against its demand.
 var _cache_order := 1.0
@@ -1627,7 +1655,7 @@ func _purses_total() -> float:
 func summary() -> Dictionary:
 	return {"level": level(), "weights": last.duplicate(), "rates": rate.duplicate(), "income": income.duplicate(), "horizon_days": horizon().size(),
 		"standard": standard(), "wealth": wealth(), "output_per_head": output_per_head(),
-		"prices": market.duplicate(),
+		"prices": market.duplicate(), "shortfalls": shortfalls().duplicate(),
 		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini(), "wage": wage(),
 			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size(), "goods": _goods_summary(), "apprentices": patrons.size()},
 		"coverage": {"comfort": comfort_coverage(), "spirit": spirit_coverage(), "order": order_coverage(), "safety": safety_coverage(), "tools": coverage_of("tools"), "cloth": coverage_of("cloth")},

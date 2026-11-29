@@ -91,7 +91,7 @@ func practice(u: E.Unit, activity: String, amount: float) -> void:
 		var id: String = t["id"]
 		var w: float = t["practice"].get(activity, 0.0)
 		if w <= 0.0 or sim.has_tech(id) or not prereqs_met(t): continue
-		var pts: float = amount * w * D.INSIGHT_RATE * sim.inv.mul("insight", id)
+		var pts: float = amount * w * D.INSIGHT_RATE * sim.inv.mul("insight", id) * sim.soc.necessity(t) # (necessity: more while the need it relaxes is short, phase 2)
 		insight[id] += pts
 		contrib[id][u.id] = contrib[id].get(u.id, 0.0) + pts
 		if insight[id] >= t["cost"]: breakthrough(id, _top_contributor(id, u))

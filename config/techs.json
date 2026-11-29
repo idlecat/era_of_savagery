@@ -1,8 +1,9 @@
 {
- "_doc": "The methods the tribe can learn (techs; D.TECHS is the loaded list, evolution.gd learns them by practice). Per method: id, era (the age it belongs to), name, desc and words (texts), cost (insight to learn it), req (methods first), finds (finds it needs known), practice (activity -> how much doing it teaches), codifies (it keeps the tribe's knowledge: the words for how). What a method does is data, as an invention's is (VISION.md: progress is a change of method, and methods only change parameters): `effects` in the shared format ({stat, mul|add, of}, D.EFFECT_STATS; folded by inv.mul()/inv.add() while the method is known), and `opens`: the capabilities it opens, which the rules ask for by name (sim.can(cap)): tools (stone-working: boulders and the ores that need it), fire (fire-making: smoke that calms bees, no gift of sky fire needed), fields (farming, for the contract talk), bronze (bronze-working at a smelter).",
+ "_doc": "The methods the tribe can learn (techs; D.TECHS is the loaded list, evolution.gd learns them by practice). Per method: id, era (the age it belongs to), name, desc and words (texts), cost (insight to learn it), req (methods first), finds (finds it needs known), practice (activity -> how much doing it teaches), codifies (it keeps the tribe's knowledge: the words for how), relaxes (the need it relaxes: food, warmth, shelter, health, safety, order, spirit, comfort or labour; practice toward it teaches more while that need is short, society.json methods.necessity). What a method does is data, as an invention's is (VISION.md: progress is a change of method, and methods only change parameters): `effects` in the shared format ({stat, mul|add, of}, D.EFFECT_STATS; folded by inv.mul()/inv.add() while the method is known), and `opens`: the capabilities it opens, which the rules ask for by name (sim.can(cap)): tools (stone-working: boulders and the ores that need it), fire (fire-making: smoke that calms bees, no gift of sky fire needed), fields (farming, for the contract talk), bronze (bronze-working at a smelter).",
  "list": [
   {
    "id": "fire",
+   "relaxes": "warmth",
    "era": 1,
    "name": "Friction Fire",
    "cost": 15,
@@ -32,6 +33,7 @@
   },
   {
    "id": "tools",
+   "relaxes": "labour",
    "era": 1,
    "name": "Polished Stone Tools",
    "cost": 20,
@@ -57,6 +59,7 @@
   },
   {
    "id": "hide",
+   "relaxes": "warmth",
    "era": 1,
    "name": "Hide Tailoring",
    "cost": 20,
@@ -82,6 +85,7 @@
   },
   {
    "id": "pottery",
+   "relaxes": "food",
    "era": 2,
    "name": "Primitive Pottery",
    "cost": 35,
@@ -102,6 +106,7 @@
   },
   {
    "id": "domestication",
+   "relaxes": "food",
    "era": 2,
    "name": "Beast Domestication",
    "cost": 40,
@@ -122,6 +127,7 @@
   },
   {
    "id": "farming",
+   "relaxes": "food",
    "era": 2,
    "name": "Slash-and-Burn Farming",
    "cost": 35,
@@ -144,6 +150,7 @@
   },
   {
    "id": "bronze",
+   "relaxes": "safety",
    "era": 3,
    "name": "Bronze Metallurgy",
    "cost": 70,
@@ -171,6 +178,7 @@
   },
   {
    "id": "totems",
+   "relaxes": "spirit",
    "era": 3,
    "name": "Megalithic Totems",
    "cost": 70,
@@ -190,6 +198,7 @@
   },
   {
    "id": "code",
+   "relaxes": "order",
    "era": 3,
    "name": "Tribal Code",
    "cost": 60,
@@ -212,6 +221,9 @@
      "add": 1
     }
    ]
-  }
+  },
+  {"id": "tallies", "relaxes": "order", "era": 3, "name": "Tallies", "cost": 70, "req": ["code", "pottery"], "practice": {"lead": 0.6, "hearth": 0.5}, "desc": "Notches on sticks and marks on pots keep count of the stores and of who owes what: stored food is watched (spoils at 85%) and order reaches further (x1.2).", "words": ["tallies", "counting", "records"], "effects": [{"stat": "spoil", "mul": 0.85}, {"stat": "order_span", "mul": 1.2}]},
+  {"id": "plough", "relaxes": "food", "era": 3, "name": "The Plough", "cost": 80, "req": ["farming", "domestication"], "practice": {"berry": 0.6, "build": 0.4}, "desc": "Oxen draw a wooden blade through the soil: fields yield a third more.", "words": ["ploughs", "furrows", "ox teams"], "effects": [{"stat": "yield", "of": "farm_plot", "mul": 1.33}]},
+  {"id": "law", "relaxes": "order", "era": 3, "name": "Law", "cost": 90, "req": ["tallies"], "practice": {"lead": 1.0, "ritual": 0.3}, "desc": "Customs spoken aloud and remembered: disputes are settled by the same words for everyone, and order reaches further (x1.3).", "words": ["laws", "judges", "oaths"], "effects": [{"stat": "order_span", "mul": 1.3}]}
  ]
 }

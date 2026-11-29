@@ -1570,6 +1570,28 @@ goods had cost. The 120-day seed 2: 171 people (192), 17 deaths, 5 disputes, a G
 No family asked to leave, here or before: envy alone (12 at most) doesn't bring a family to
 despair (15) while the tribe's mood is high (86-100); it would take hardship as well.
 
+### 14.33 Methods found by necessity, and the ladder past bronze (vision_plan.md phase 2, 2026-11-29)
+
+**Necessity.** Each method names the need it relaxes (`config/techs.json relaxes`: fire and
+hide warmth, tools labour, pottery, domestication, farming and the plough food, bronze
+safety, totems spirit, the Code, tallies and law order). Practice toward a method teaches
+1 + `necessity` (2) × that need's shortfall now (`society.gd shortfalls()`: 1 − B(coverage),
+food's coverage its security, warmth's the cloth worn while a winter is ahead), one weight in
+`evo.practice()`, not a rule per method: a hungry tribe learns farming three times as fast as
+a fed one.
+
+**Past bronze, as data** (`effects`, no new rule): **Tallies** (the Code and pottery: stores
+spoil at 85%, order reaches ×1.2), **the Plough** (farming and domestication: fields ×1.33),
+**Law** (tallies: order reaches ×1.3; a new effect stat `order_span` divides order's demand).
+
+Measured: 16 seeds × 60 days 82 people (78.5), deaths 4.7, none died out; G1 the steward's
+famine 13% and 13% (25% and 25%: back in its band). The 120-day seed 2 found eleven methods
+(eight before), the plough, tallies and law among them, and ended at 166 people with 6
+deaths (171, 17). It did not find bronze. `soc.summary().shortfalls` says what is short.
+Still to come on the ladder: writing, money, irrigation, iron, markets, the state; and
+the done test (a long game past the town on methods it found, a tribe that doesn't find
+them held at its level's ceiling).
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

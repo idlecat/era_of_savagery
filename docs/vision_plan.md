@@ -118,6 +118,8 @@ it exists.
   is data: what practice and needs open it, and which model parameters it moves.
 - Done when a long game climbs past the town on methods the tribe found, and a tribe
   that doesn't find them hits its level's ceiling instead.
+- *Necessity and a first rung built 2026-11-29 (society.md §14.33): practice weighed by the
+  shortfall of the need a method relaxes; tallies, the plough and law as data.*
 
 **Phase 3: every actor on one rule, at two resolutions.**
 - Move the year's solve from `tools/society_calc.gd` into `society_model.gd`, stepped by
