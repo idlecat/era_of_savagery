@@ -98,7 +98,9 @@ their own interest. The order stays §15.10's:
   with least, paid by the share kept; their effects each owner's, priced by the gain to the
   next who lack them.*
 - **Stage 5, the consequences:** envy and the Gini, leaving, disputes as dilemmas,
-  patronage.
+  patronage. *Built 2026-11-28 (society.md §14.32): envy on spirits and mood,
+  order's demand by the Gini, the households' dispute as a dilemma, masters and apprentices;
+  leaving through the existing despair.*
 
 Each stage is measured as §15.10 says, plus the divergence report (§5, phase 5) as soon as
 it exists.

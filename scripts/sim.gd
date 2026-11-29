@@ -3513,6 +3513,10 @@ func check_events() -> void:
 		var he: String = hz.pending
 		hz.pending = ""
 		_fire_event(he)
+	elif soc.pending != "": # the households grumble at the spread of the purses
+		var se: String = soc.pending
+		soc.pending = ""
+		_fire_event(se)
 	elif life.pending != "": # a family in despair wants to leave
 		var le: String = life.pending
 		life.pending = ""
@@ -3637,6 +3641,7 @@ var DILEMMAS: Dictionary = preload("res://scripts/config.gd").load_cfg("dilemmas
 func _dilemma_vars(id: String) -> Dictionary:
 	var v := {}
 	if id == "autumn": v.merge(hz.autumn_vars())
+	if id == "dispute": v.merge(soc.dispute_vars())
 	if id == "last_stand":
 		var refuge: String = legacy.refuge()
 		v["clan"] = refuge

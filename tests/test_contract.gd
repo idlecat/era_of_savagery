@@ -67,7 +67,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_consequences]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests
 	var only: Array = []
 	for a in OS.get_cmdline_user_args():
@@ -6364,6 +6364,65 @@ func test_owned_goods() -> void:
 	var sim2 = _new_sim()
 	SaveGame.decode_into(sim2, data)
 	check(absf(float(sim2.unit_by_id(a.id).goods.get("tools", 0.0)) - 0.75) < 1e-6, "owned goods are saved")
+
+## Households stage 5 (society.md §14.32): what inequality does: envy, order, disputes,
+## patronage.
+func test_consequences() -> void:
+	print("\n== Households, stage 5: the consequences ==")
+	var sim = _new_sim()
+	var grown: Array = sim.living().filter(func(u): return u.role == "")
+	check(sim.soc.spread_gini() == 0.0 and sim.soc.envy(grown[0]) == 0.0, "a band keeps nothing: no envy")
+	var S: Dictionary = sim.soc.S.duplicate(true)
+	S["households"]["keep"]["band"] = 0.5
+	S["consequences"]["dispute"]["min_pop"] = 1
+	sim.soc.S = S
+	var m0: float = sim.soc.mood_term()
+	var o0: float = sim.soc.order_demand_hands()
+	for u in grown: u.purse = 1.0
+	var rich = grown[0]
+	var poor = grown[1]
+	rich.purse = 500.0
+	poor.purse = 0.0
+	sim.soc._cache_spread_t = -10.0
+	sim.soc._cache_order_t = -10.0
+	check(sim.soc.spread_gini() > 0.5, "one rich family among poor ones: a wide spread (%.2f)" % sim.soc.spread_gini())
+	check(sim.soc.envy(poor) > sim.soc.envy(grown[2]) and sim.soc.envy(rich) == 0.0, "the poorest envy most, the rich not at all")
+	check(sim.life.morale_target(poor) < sim.life.morale_target(rich) or sim.life.morale_target(poor) == 0.0, "envy weighs on the poor family's spirits")
+	check(sim.soc.mood_term() < m0, "the spread weighs on the tribe's mood")
+	var og: float = 1.0 + float(S["consequences"]["order"]) * sim.soc.spread_gini()
+	check(absf(sim.soc.order_demand_hands() - o0 * og) < 1e-6 and og > 1.5, "and watching work needs more hands, by the spread (x%.2f)" % og)
+	# the dispute
+	sim.soc._dispute_t = 99.0
+	sim.soc._disputes(0.0)
+	check(sim.soc.pending == "dispute", "the households grumble to the Council")
+	var view: Dictionary = sim.event_def("dispute")
+	check(str(view.get("text", "")).contains(sim.tr(rich.name)) and str(view.get("text", "")).contains(sim.tr(poor.name)), "naming the richest and the poorest family")
+	sim.soc.public_purse = 1000.0
+	var p0: float = poor.purse
+	sim.soc.pending = ""
+	sim.resolve_event("dispute", 0)
+	check(sim.soc.public_purse < 1000.0 and poor.purse > p0, "sharing out the commons' purse gives the poorer families a share (%.0f)" % poor.purse)
+	check(sim.soc.dispute_day == sim.day(), "and the grumbling waits some days before it comes again")
+	# patronage
+	for u in grown: u.purse = 0.0
+	rich.purse = 500.0
+	rich.skills["craft"]["lv"] = 8
+	var app = grown[3]
+	app.skills["craft"]["lv"] = 1
+	for u in grown:
+		if u != rich and u != app: u.purse = 5.0
+	S["consequences"]["patronage"]["per_people"] = 1
+	sim.soc.patrons = {}
+	sim.soc._patron_t = 999.0
+	sim.soc._patronage(0.0)
+	check(int(sim.soc.patrons.get(app.id, -1)) == rich.id or sim.soc.patrons.values().has(rich.id), "a rich master takes the poorest without a master as apprentice (%s)" % str(sim.soc.patrons))
+	var pupil = sim.unit_by_id(int(sim.soc.patrons.keys()[0])) if not sim.soc.patrons.is_empty() else null
+	if pupil:
+		var pp: float = pupil.purse
+		var xp0: float = float(pupil.skills[sim.soc._best_skill(rich)]["xp"]) + 100.0 * pupil.lv(sim.soc._best_skill(rich))
+		sim.soc._patronage(D.DAY_LEN)
+		check(pupil.purse > pp and rich.purse < 500.0, "the master pays the apprentice's keep")
+		check(float(pupil.skills[sim.soc._best_skill(rich)]["xp"]) + 100.0 * pupil.lv(sim.soc._best_skill(rich)) > xp0, "and teaches them")
 
 func homeless_id_for(sim, dwellers: Array):
 	return sim.living().filter(func(o): return o.role != "child" and not o in dwellers)[0]

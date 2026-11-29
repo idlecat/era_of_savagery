@@ -1543,6 +1543,33 @@ purses buy goods before homes: the town's median purse fell from 189 to 39. The 
 sheet shows what they own, the top bar the goods held and in store, and
 `soc.summary().households.goods` who owns and who lacks each.
 
+### 14.32 Stage 5: what inequality does (2026-11-28)
+
+Once households keep a share, the spread of their purses has consequences
+(`society.json consequences`, `society.gd`):
+
+- **Envy**: a grown-up's spirits fall by up to 12 at the bottom, in proportion to how far
+  their purse is below the mean (`envy()`, in `life.morale_target`); the tribe's mood falls by
+  10 × the Gini (`mood_term`). Nothing in a band.
+- **Order**: watching work needs more hands where some have much: order's demand × (1 + Gini).
+- **Leaving** needs no rule of its own: a family in despair already asks to leave (the
+  `discontent` dilemma), and envy makes the poor that family.
+- **Disputes**: with 35 people or more and the Gini at 0.45 or more, the households grumble to
+  the Council (dilemma `dispute`, at most every 6 days), naming the richest and the poorest
+  family: share out the commons' purse to the poorer half (story action `share_out`), raise
+  the tribute (story action `policy`), or hold to custom (the mood falls).
+- **Patronage**: every 30 s a rich master (a purse of 10 days' pay, a skill 3 levels above)
+  takes the poorest grown-up without a master as apprentice, one pair per 20 people: the master
+  pays 3 a day from their purse and teaches their best skill, and the two grow close; the
+  chronicle names them.
+
+Measured: 16 seeds × 60 days 78.5 people (71.5 before), deaths 3.9, none died out; the
+households grumbled 25 times in 32 games, answered (the autopilot) by sharing out the
+commons' purse, which lets the poorer families buy their goods: growth recovered what owned
+goods had cost. The 120-day seed 2: 171 people (192), 17 deaths, 5 disputes, a Gini of 0.33.
+No family asked to leave, here or before: envy alone (12 at most) doesn't bring a family to
+despair (15) while the tribe's mood is high (86-100); it would take hardship as well.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's
@@ -1754,7 +1781,8 @@ game), and the baseline rewritten.
 4. **Owned goods and traded prices**: tools, cloth and pots owned by households, prices that
    move with trade, a market where they meet. *Traded prices built for purses 2026-11-28 (§14.30); choice by
    them needs supply and demand as flows first. Owned goods built 2026-11-28 (§14.31).*
-5. **The consequences**: envy and the Gini, leaving, disputes as dilemmas, patronage.
+5. **The consequences**: envy and the Gini, leaving, disputes as dilemmas, patronage. *Built
+   2026-11-28 (§14.32).*
 
 ### 15.11 Settled after a review (2026-11-28), and still open
 

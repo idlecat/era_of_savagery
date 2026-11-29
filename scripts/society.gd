@@ -727,6 +727,109 @@ func household_builds(dt: float) -> E.Unit:
 			return u
 	return null
 
+## The Gini of the purses and their mean, kept for a second (life asks for every person).
+var _cache_spread := [0.0, 0.0]
+var _cache_spread_t := -10.0
+func _spread() -> Array:
+	if sim.time - _cache_spread_t < 1.0 and sim.time >= _cache_spread_t: return _cache_spread
+	_cache_spread_t = sim.time
+	var tot := 0.0
+	var n := 0
+	for u in sim.living():
+		if u.role != "child":
+			tot += maxf(0.0, u.purse)
+			n += 1
+	_cache_spread = [gini(), tot / maxf(1.0, float(n))]
+	return _cache_spread
+
+# ------------------------------------------------------------------ households, stage 5: the consequences (§15.6)
+## How far envy lowers u's spirits (consequences.envy.morale at the bottom): in proportion to
+## how far their purse is below the mean. Nothing while households keep nothing (a band).
+func envy(u: E.Unit) -> float:
+	if u.role == "child" or keep_now() <= 0.0: return 0.0
+	var mean := float(_spread()[1])
+	if mean <= 0.0: return 0.0
+	return float(S["consequences"]["envy"]["morale"]) * clampf(1.0 - u.purse / mean, 0.0, 1.0)
+
+## The Gini's weight on what the tribe feels and needs: 0 while households keep nothing.
+func spread_gini() -> float:
+	return float(_spread()[0]) if keep_now() > 0.0 else 0.0
+
+## Give `frac` of the commons' purse to the poorer half of the families, in equal shares (the
+## story action share_out: the dispute's answer, a game master's verb).
+func share_out(frac: float) -> void:
+	var grown: Array = sim.living().filter(func(u): return u.role != "child")
+	if grown.is_empty() or public_purse <= 0.0: return
+	grown.sort_custom(func(a, b): return a.purse < b.purse or (a.purse == b.purse and a.id < b.id))
+	var poor: Array = grown.slice(0, maxi(1, grown.size() / 2))
+	var amt := public_purse * frac
+	public_purse -= amt
+	for u in poor: u.purse += amt / float(poor.size())
+	_cache_spread_t = -10.0
+
+var pending := "" # "dispute": the households grumble to the Council (sim._check_events)
+var dispute_day := -100
+var _dispute_t := 0.0
+## The households grumble when the purses have grown far apart (consequences.dispute).
+func _disputes(dt: float) -> void:
+	_dispute_t += dt
+	if _dispute_t < 5.0: return
+	_dispute_t = 0.0
+	var dc: Dictionary = S["consequences"]["dispute"]
+	if pending != "" or sim.day() - dispute_day < int(dc["every_days"]) or sim.living().size() < int(dc["min_pop"]): return
+	if spread_gini() < float(dc["gini"]): return
+	dispute_day = sim.day()
+	pending = "dispute"
+
+## The dispute's vars: the Gini, the richest and the poorest families.
+func dispute_vars() -> Dictionary:
+	var grown: Array = sim.living().filter(func(u): return u.role != "child")
+	grown.sort_custom(func(a, b): return a.purse > b.purse or (a.purse == b.purse and a.id < b.id))
+	return {"gini": roundi(float(_spread()[0]) * 100.0), "rich": sim.tr(grown[0].name) if not grown.is_empty() else "", "poor": sim.tr(grown[-1].name) if not grown.is_empty() else ""}
+
+var patrons := {} # apprentice id -> master id (patronage, consequences.patronage)
+var _patron_t := 0.0
+## Patronage (§15.6): a rich master takes the poorest grown-up without one as apprentice, pays
+## them from their purse and teaches them their best skill; the two grow close. Pairs end when
+## either is gone or the master can't pay.
+func _patronage(dt: float) -> void:
+	var pc: Dictionary = S["consequences"]["patronage"]
+	for pid in patrons.keys(): # (each day's pay and teaching, spread over the step)
+		var p = sim.unit_by_id(int(pid))
+		var m = sim.unit_by_id(int(patrons[pid]))
+		var pay := float(pc["pay"]) * dt / D.DAY_LEN
+		if p == null or m == null or p.dead or m.dead or m.purse < pay:
+			patrons.erase(pid)
+			continue
+		m.purse -= pay
+		p.purse += pay
+		sim.gain_xp(p, _best_skill(m), float(pc["xp"]) * dt / D.DAY_LEN)
+	_patron_t += dt
+	if _patron_t < float(pc["every"]): return
+	_patron_t = 0.0
+	if keep_now() <= 0.0 or patrons.size() >= int(float(sim.living().size()) / float(pc["per_people"])): return
+	var grown: Array = sim.living().filter(func(u): return u.role == "")
+	var masters := {}
+	for pid in patrons: masters[int(patrons[pid])] = true
+	var rich: Array = grown.filter(func(u): return not masters.has(u.id) and not patrons.has(u.id) and u.purse >= float(pc["pay"]) * float(pc["rich_days"]))
+	if rich.is_empty(): return
+	rich.sort_custom(func(a, b): return a.purse > b.purse or (a.purse == b.purse and a.id < b.id))
+	var m = rich[0]
+	var sk := _best_skill(m)
+	var poor: Array = grown.filter(func(u): return u != m and not masters.has(u.id) and not patrons.has(u.id) and u.lv(sk) + int(pc["gap"]) <= m.lv(sk))
+	if poor.is_empty(): return
+	poor.sort_custom(func(a, b): return a.purse < b.purse or (a.purse == b.purse and a.id < b.id))
+	var p = poor[0]
+	patrons[p.id] = m.id
+	if sim.life.on: sim.life.add_bond(m, p, float(pc["bond"]))
+	sim.add_log(sim.tr("%s takes %s as an apprentice in %s, and pays the family's keep.") % [sim.tr(m.name), sim.tr(p.name), sim.tr(D.SKILL_NAMES[sk])], "folk", [m, p])
+
+func _best_skill(u: E.Unit) -> String:
+	var best := "craft"
+	for k in D.SKILLS:
+		if u.lv(k) > u.lv(best): best = k
+	return best
+
 ## The spread of the purses, 0 (all alike) to 1 (one holds all): the Gini of the grown-ups'.
 func gini() -> float:
 	var xs: Array = []
@@ -1005,6 +1108,8 @@ func tick(dt: float) -> void:
 	household_builds(dt)
 	_brew(dt)
 	_ventures(dt)
+	_disputes(dt)
+	_patronage(dt)
 	_wear_t += dt
 	if _wear_t < 1.0: return
 	var step := _wear_t
@@ -1240,7 +1345,7 @@ func _steward_keeps() -> float:
 func order_demand_hands() -> float:
 	var o: Dictionary = S["order"]
 	var n: float = sim.living().size()
-	return M.order_demand(n, float(o["a_c"]), float(o["a_d"]), float(o["n0"]), float(o["k"]), _steward_keeps() > 0.0) / M.order_span(n, float(o["n1"]), has_institutions(), float(o["code_mult"]))
+	return M.order_demand(n, float(o["a_c"]), float(o["a_d"]), float(o["n0"]), float(o["k"]), _steward_keeps() > 0.0) / M.order_span(n, float(o["n1"]), has_institutions(), float(o["code_mult"])) * (1.0 + float(S["consequences"]["order"]) * spread_gini()) # (the more the purses differ, the more watching work needs: households stage 5)
 
 ## Order's coverage: the keepers (the Steward, those at keep_order) against its demand.
 var _cache_order := 1.0
@@ -1320,7 +1425,7 @@ func standard() -> float:
 ## The standard's sway on the tribe's mood (folk.mood_target), with the society model on.
 func mood_term() -> float:
 	var cm: Dictionary = S["comfort"]
-	return float(cm["mood"]) * (standard() - float(cm["ref"])) * 2.0
+	return float(cm["mood"]) * (standard() - float(cm["ref"])) * 2.0 - float(S["consequences"]["envy"]["mood"]) * spread_gini() # (and the spread of the purses: households stage 5)
 
 # ------------------------------------------------------------------ the cookhouse (model §4.2)
 ## Hands the cookhouses could take (structures.json cooks.hands each) and the cooks it takes to
@@ -1524,6 +1629,6 @@ func summary() -> Dictionary:
 		"standard": standard(), "wealth": wealth(), "output_per_head": output_per_head(),
 		"prices": market.duplicate(),
 		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini(), "wage": wage(),
-			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size(), "goods": _goods_summary()},
+			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size(), "goods": _goods_summary(), "apprentices": patrons.size()},
 		"coverage": {"comfort": comfort_coverage(), "spirit": spirit_coverage(), "order": order_coverage(), "safety": safety_coverage(), "tools": coverage_of("tools"), "cloth": coverage_of("cloth")},
 		"food_security": food_security()}

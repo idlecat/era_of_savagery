@@ -13,7 +13,7 @@
 ##   do:   {"event": id} a dilemma (sim.event_def), {"log": text, "kind", "arg": "plan"},
 ##         {"alert": text, "at", "level"}, {"spawn": "tiger"|"wolf", "at", "offsets"},
 ##         {"give": {res: n}} (negative takes), {"reveal": at, "r"}, {"flag": name},
-##         {"mood": n}, {"devotion": n}, {"insight": {tech: fraction}}, {"culture": {axis: n}},
+##         {"mood": n}, {"share_out": fraction of the commons' purse to the poorest}, {"policy": id, "choice": id}, {"devotion": n}, {"insight": {tech: fraction}}, {"culture": {axis: n}},
 ##         {"invent": invention id}, {"boon": [effects]} (lasting, see D.EFFECT_STATS),
 ##         {"remember": text, "who": "all"|"best:<skill>"} ("%d" in it is the day), {"feat": text},
 ##         {"xp": {skill: n}, "who"}, {"panic": seconds} (the people hide: reactions "panic"),
@@ -141,7 +141,7 @@ const ACTIONS := ["event", "log", "arg", "kind", "alert", "at", "level", "spawn"
 	"mood", "devotion", "insight", "culture", "invent", "boon", "remember", "who", "impact", "xp", "panic", "weather",
 	"react", "feat", "tale", "join", "great_flood", "open", "hurt", "chosen", "festival", "births", "newcomers", "from", "guests",
 	"relation", "reason", "clan", "raid", "raid_delay_days", "vassal", "relation_min", "relation_max", "clear_treaties",
-	"grudge", "peace_days", "clan_pop", "clan_era", "absorb", "sound", "morale", "bond", "with", "say", "depart", "prepare", "slaughter", "ledger", "wield", "arms_xp", "merge", "career", "lay_out", "move_out"]
+	"grudge", "peace_days", "clan_pop", "clan_era", "absorb", "sound", "morale", "bond", "with", "say", "depart", "prepare", "slaughter", "ledger", "wield", "arms_xp", "merge", "career", "lay_out", "move_out", "share_out", "policy", "choice"]
 
 ## What each action key and condition key takes. Input from outside (a scenario, a config,
 ## a game master) is checked against these before it runs: an action with a value of the wrong
@@ -154,7 +154,7 @@ const ACTION_TYPES := {"event": "str", "log": "text", "arg": "str", "kind": "str
 	"hurt": "num", "chosen": "num", "festival": "dict", "births": "num", "guests": "num", "relation": "num", "reason": "text",
 	"clan": "str", "raid": "any", "raid_delay_days": "num", "vassal": "num", "relation_min": "num", "relation_max": "num",
 	"clear_treaties": "any", "grudge": "text", "peace_days": "num", "clan_pop": "num", "clan_era": "num", "absorb": "any", "sound": "str", "morale": "num", "bond": "num",
-	"with": "str", "say": "text", "depart": "any", "prepare": "nums", "slaughter": "num", "ledger": "str", "wield": "str", "arms_xp": "nums", "merge": "any", "career": "str", "newcomers": "any", "from": "str", "lay_out": "str", "move_out": "num"}
+	"with": "str", "say": "text", "depart": "any", "prepare": "nums", "slaughter": "num", "ledger": "str", "wield": "str", "arms_xp": "nums", "merge": "any", "career": "str", "newcomers": "any", "from": "str", "lay_out": "str", "move_out": "num", "share_out": "num", "policy": "str", "choice": "str"}
 const COND_TYPES := {"contract": "any", "time": "num", "day": "num", "pop": "num", "flag": "str", "found": "str", "met_any": "bool",
 	"met": "str", "tech": "str", "invention": "str", "find": "str", "era": "num", "season": "str", "built": "str", "devotion": "num",
 	"mood": "num", "food_frac": "num", "homeless": "num", "village_full": "num", "beds_free_below": "any", "wood": "num", "fewer": "counts", "deaths": "num", "culture": "nums",
@@ -283,6 +283,8 @@ func run(actions: Array, c, vars: Dictionary = {}) -> void:
 		if a.has("flag"):
 			sim.flags[a["flag"]] = true
 		if a.has("mood"): sim.folk.lift(float(a["mood"]))
+		if a.has("share_out"): sim.soc.share_out(clampf(float(a["share_out"]), 0.0, 1.0)) # (a share of the commons' purse to the poorest families)
+		if a.has("policy") and a.has("choice"): sim.policy.set_choice(str(a["policy"]), str(a["choice"])) # (a Council policy, as set_choice() allows)
 		if a.has("devotion"): sim.devotion = clampf(sim.devotion + float(a["devotion"]), 0.0, 100.0)
 		for t in a.get("insight", {}): sim.evo.seed(t, float(a["insight"][t]), sim.best_unit("lore", false))
 		for ax in a.get("culture", {}): sim.evo.drift(ax, float(a["culture"][ax]))

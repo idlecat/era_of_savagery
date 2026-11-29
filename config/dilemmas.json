@@ -904,5 +904,15 @@
    {"label": "Hear them at the council", "desc": "Gifts for the families who speak, and a promise.", "cost": {"goods": 4}, "do": [{"mood": 8}, {"morale": 15, "who": "all"}], "result": "Family after family speaks at the council fire. They are heard, and they go home."},
    {"label": "Stand firm", "desc": "The chieftain's word is law.", "do": [{"mood": -8}, {"culture": {"ranked": 6}}], "result": "The crowds disperse under the warriors' eyes. The tribe obeys, but it does not forget."}
   ]
+ },
+ "dispute": {
+  "_doc": "The households grumble at the spread of the purses (society.gd consequences.dispute; households stage 5). Vars: gini (the Gini as a share, 0-100), rich (the richest family's name), poor (the poorest's).",
+  "title": "The Households Grumble",
+  "text": ["The poorer families gather at the council fire: %s's family keeps more than ten of theirs, they say, while %s's children go without. The purses of the tribe have grown far apart (%d in a hundred).", "rich", "poor", "gini"],
+  "options": [
+   {"label": "Share out the commons' purse", "desc": "Give the poorest families a share of what the commons holds.", "do": [{"share_out": 0.3}, {"mood": 3}], "result": "The commons' purse is opened at the fire. The poorest families go home with something in their hands."},
+   {"label": "Raise the tribute", "desc": "Households keep less of what they make; the commons holds more.", "do": [{"policy": "tribute", "choice": "heavy"}], "result": "The Council raises the tribute. The rich grumble now; the poor wait to see."},
+   {"label": "Hold to custom", "desc": "What a family earns is its own.", "do": [{"mood": -3}], "result": "The Council holds to custom. The poorer families walk away from the fire in silence."}
+  ]
  }
 }

@@ -217,6 +217,7 @@ func morale_target(u: E.Unit) -> float:
 	t += minf(float(m["friend_max"]), nf * float(m["friend"])) if nf > 0 else float(m["lonely"])
 	if u.company < 0: t += float(m["rival_near"])
 	t += u.cheer - u.grief
+	t -= sim.soc.envy(u) # (a family poorer than most: households stage 5)
 	return clampf(t, 0.0, 100.0)
 
 func _morale(u: E.Unit, step: float) -> void:
