@@ -566,7 +566,8 @@ func _pay(dt: float) -> void:
 ## The worth of a cost in materials, at the trade prices.
 func cost_value(cost: Dictionary) -> float:
 	var v := 0.0
-	for r in cost: v += float(cost[r]) * price_of(r)
+	for r in cost:
+		if r in D.RESOURCES: v += float(cost[r]) * price_of(r) # (materials only: a cost's "work" is the builders')
 	return v
 
 ## Whether a building of this type is a home, owned by a household (households.private.types).
@@ -969,7 +970,7 @@ func safety_coverage() -> float:
 		_cache_safety = 1.0
 		return 1.0
 	var able: Array = sim.living().filter(func(u): return sim.threat.able(u) or u.job.get("type", "") == "train")
-	var want: float = sim.threat.need(band)
+	var want: float = sim.threat.need(band, sim.wall_def(D.VILLAGE)) # (a wall round the village: the raiders' blows land softer on those inside)
 	_cache_safety = 1.0 if want <= 0.0 else clampf(sim.threat.force(able, band) / want, 0.0, 1.0)
 	return _cache_safety
 

@@ -2816,6 +2816,8 @@ const STRINGS := {
 	"a %s needs %s": "成为%s还需：%s",
 	"%s still has %d beds free": "%s 还有 %d 个空床位",
 	"Band": "游群",
+	"raiders could fall on the homes: a palisade round them would hold them off.": "袭掠者可能扑向家园：在四周立一道木栅就能挡住他们。",
+	"the palisade is old wood: a stone wall would hold.": "木栅已经朽了：石墙才挡得住。",
 	"%s's family enlarges their home into a %s.": "%s一家把自家的屋子扩建成了%s。",
 	"%s's family pays its share of the new %s, and it will be theirs.": "%s一家出了新%s的份子，它将归这家所有。",
 	"[color=#b8a888]Purse:[/color] %d   [color=#8a7a60]keeps %d%% of the worth of their work, cares %d%% for the commons[/color]\n": "[color=#b8a888]家财：[/color]%d   [color=#8a7a60]留下劳作所得的 %d%%，对公众的在意 %d%%[/color]\n",

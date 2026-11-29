@@ -67,7 +67,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests
 	var only: Array = []
 	for a in OS.get_cmdline_user_args():
@@ -6178,6 +6178,43 @@ func test_households_purses() -> void:
 	if shrine:
 		var pp: float = sim.soc.public_purse
 		check(sim.soc.fund_build(shrine, {"wood": 10}) == null and sim.soc.public_purse < pp, "a public work is the public purse's")
+
+## Walls by price (households stage 3, society.md §14.28): a wall makes the raiders' blows land
+## softer on those inside, so it covers safety; the planner raises one round the homes when
+## safety is short, from the public purse.
+func test_walls_by_price() -> void:
+	print("\n== Walls by price ==")
+	var sim = _new_sim()
+	sim.hz.level = "normal"
+	for i in 30: sim.folk.add_family(1)
+	var cid: String = sim.rivals.clans.keys()[0]
+	sim.rivals.clans[cid]["relation"] = -100.0
+	sim.rivals.clans[cid]["strength"] = 25.0 # (a band strong enough that our hands fall short)
+	sim.soc._cache_safety_t = -100.0
+	var band: Array = sim.rivals.expected_band()
+	check(not band.is_empty(), "a hostile clan is expected to raid")
+	check(sim.threat.need(band, 6.0) < sim.threat.need(band), "a wall's DEF makes the band's need smaller")
+	var c0: float = sim.soc.safety_coverage()
+	var r := {"structure": "palisade"}
+	var p0: float = sim.soc.build_price(r)
+	check(c0 < 1.0 and p0 > 0.0, "a palisade is priced by safety while it is short (%.3f at coverage %.2f)" % [p0, c0])
+	sim.stock["wood"] = 2000.0
+	var size: float = sim.improve.wall_size()
+	check(size > 60.0, "a wall is sized to enclose the homes (%d)" % size)
+	sim.soc.public_purse = 0.0
+	check(not sim.improve.wanted().any(func(w): return w.get("structure", "") == "palisade"), "a public work waits for the public purse")
+	sim.soc.public_purse = 1e6
+	sim.soc._cache_safety_t = -100.0
+	if true:
+		check(sim.improve.wanted().any(func(w): return w.get("structure", "") == "palisade"), "with a purse to pay it, the planner wants the wall")
+		var n0: int = sim.structures.size()
+		sim.improve._build({"structure": "palisade", "reason": "test"}, "", "")
+		var w = sim.structures.back()
+		check(sim.structures.size() == n0 + 1 and w.type == "palisade" and w.pos == D.VILLAGE and absf(sim.struct_r(w) - sim.ring_radius("palisade", size)) < 1.0, "laid round the village's fire, enclosing its homes (r %d)" % sim.struct_r(w))
+		sim.complete_structure(w, null)
+		sim.soc._cache_safety_t = -100.0
+		check(sim.soc.safety_coverage() > c0, "and once it stands, safety is better covered (%.2f -> %.2f)" % [c0, sim.soc.safety_coverage()])
+		check(sim.soc.build_price(r) == 0.0, "a second wall adds nothing")
 
 func homeless_id_for(sim, dwellers: Array):
 	return sim.living().filter(func(o): return o.role != "child" and not o in dwellers)[0]

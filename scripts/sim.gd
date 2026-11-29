@@ -212,6 +212,7 @@ func new_game() -> void:
 	cult.setup() # (a random tribe may be led by the culture's founders)
 	life.setup() # (the first friendships and feuds)
 	_start_jobs()
+	soc.public_purse = soc.cost_value(stock) # (the commons' claim at the start: the stores the tribe holds in common)
 	story.setup(D.SCRIPT)
 	for line in D.MAP.get("intro", []): add_log(tr(line), "story")
 	add_log(tr("Beyond the firelight the land is unknown. Send a scout (X) to explore it."), "story")

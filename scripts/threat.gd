@@ -70,14 +70,14 @@ func group_of(p: E.Predator) -> Array:
 ## What it takes to bring the group down times what it deals out: the health of all of
 ## them times the blows they deal a second between them (how long a fight lasts vs how
 ## much of us it wears down).
-func power(ps: Array) -> float:
+func power(ps: Array, extra_def := 0.0) -> float: # (extra_def: our people's DEF on top of value.def, a wall's)
 	var v: Dictionary = C["value"]
 	var hp := 0.0
 	var dps := 0.0
 	for p in ps:
 		if not threatening(p): continue
 		hp += maxf(0.0, p.hp)
-		dps += p.atk * sim.armor_mult(float(v["def"])) / float(v["blow_cd"]) * float(v["weight"].get(p.kind, 1.0))
+		dps += p.atk * sim.armor_mult(float(v["def"]) + extra_def) / float(v["blow_cd"]) * float(v["weight"].get(p.kind, 1.0))
 	return hp * dps
 
 ## One of ours in the same reckoning: their health times the damage they deal a second
@@ -96,9 +96,10 @@ func force(people: Array, ps: Array) -> float:
 		dps += d[1]
 	return hp * dps
 
-## The force the tribe wants against the group: `margin` times its power.
-func need(ps: Array) -> float:
-	return power(ps) * float(C["margin"])
+## The force the tribe wants against the group: `margin` times its power (`extra_def`: the
+## DEF our people have on top, a wall's for those inside it).
+func need(ps: Array, extra_def := 0.0) -> float:
+	return power(ps, extra_def) * float(C["margin"])
 
 ## How good a choice `u` is to meet this group: what they can do, how healthy they are,
 ## their temperament and trade, and how far they would have to walk.

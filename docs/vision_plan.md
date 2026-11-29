@@ -59,7 +59,7 @@ order. Progress is recorded in society.md §14 (the model's findings) and the co
 | 0.2 | **One economy.** Delete the 16 `soc.on` branches and the old need rule; `soc.on` is gone; `_new_sim()` runs the model. Tests that pinned old-rule numbers are rewritten against the model, not switched off | *done 2026-11-28 (society.md §14.22): the game was on the model already, so replay's dumps differ only in the removed field and the baseline doesn't move; a known issue found (art takes the left-over hands), fixed with risk as a cost in households stage 2* |
 | 0.3 | **Methods as data.** `D.TECHS` into `config/techs.json` (a culture pack may add some, like inventions). Each `has_tech("x")` effect becomes an effect in the shared format (`{stat, mul\|add, of}`, folded by `inv`) or a model parameter in `society.json` by method; the gates (who may quarry, what may be built) become `story.holds()` conditions | no `has_tech("<literal>")` left in the rules; `replay.gd` lines unchanged (a refactor) — *done 2026-11-28 (society.md §14.23): effects and `opens` in `config/techs.json`, fingerprints identical; parameters by method and packs adding methods still to come* |
 | 0.4 | **One level.** The society level is derived each round from the methods in use and the size (society.md §7: the binding constraint); `tier_of()` reads it and keeps only names; eras become a reading of the methods held, for the chronicle | `rules.json` tiers and `society.json` levels agree by construction; `places_summary()` shows the level and its binding constraint — *done 2026-11-28 (society.md §14.24): one ladder in `society.json levels` (`reach`, `name`, `binds`); tiers are its names; buildings' `era` gates still to become method gates* |
-| 0.5 | **The storyteller switch.** A New Game option (and `settings`) that turns off the systems of the storyteller group, the director's pacing and mercy gifts included | a 60-day game plays with it off, `check_invariants()` clean, `test_smoke` runs both ways — *done 2026-11-28 (society.md §14.25): `sim.set_storyteller()`, the New Game setting; off, 8 × 60 days break no invariant, but the tribe doesn't survive the rivals' unpaced raids (2 of 8 die out): the rivals' raids need a price, phase 3* |
+| 0.5 | **The storyteller switch.** A New Game option (and `settings`) that turns off the systems of the storyteller group, the director's pacing and mercy gifts included | a 60-day game plays with it off, `check_invariants()` clean, `test_smoke` runs both ways — *done 2026-11-28 (society.md §14.25): `sim.set_storyteller()`, the New Game setting; off, 8 × 60 days break no invariant, but the tribe doesn't survive the rivals' unpaced raids (2 of 8 die out): the rivals' raids need a price, phase 3. After households stages 2-3 it does: 65 people at day 60, none die out (society.md §14.28)* |
 
 Notes from the review of this plan (2026-11-28):
 
@@ -88,7 +88,8 @@ their own interest. The order stays §15.10's:
   cost of a choice; balance-neutral.*
 - **Stage 3, spending:** home upgrades, the tavern, workshops; public works by price and
   payback from the public purse. *Homes bought and owned built 2026-11-28 (society.md
-  §14.27): families enlarge full homes from their purses, and growth follows them.*
+  §14.27): families enlarge full homes from their purses, and growth follows them.; walls by
+  safety's price from the public purse, *built* (§14.28). The tavern and workshops still to come.*
 - **Stage 4, owned goods and traded prices:** a market where they meet.
 - **Stage 5, the consequences:** envy and the Gini, leaving, disputes as dilemmas,
   patronage.

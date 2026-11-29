@@ -116,14 +116,16 @@ func wanted() -> Array:
 			continue
 		var st: String = r.get("structure", "")
 		if not D.STRUCTURES.has(st) or not st in D.VILLAGE_BUILDS: continue
-		var sd: Dictionary = D.STRUCTURES[st]
+		var ring: bool = D.STRUCTURES[st].get("ring", false) # (a wall: round the village's fire, sized to its homes)
+		var pc: Dictionary = sim.place_cost(st, wall_size() if ring else 0.0)
+		if not sim.soc.is_private(st) and sim.soc.cost_value(pc) > sim.soc.public_purse: continue # (a public work waits until the public purse can pay for it: households stage 3)
 		if sim.struct_block(st) != "": continue
 		if str(r.get("at", "village")) == "village" and sim.obsolete(st): continue # (outdated: outposts still get theirs)
-		if sim.stock["wood"] < sd["wood"] + reserve or sim.stock["stone"] < sd.get("stone", 0): continue
+		if sim.stock["wood"] < pc["wood"] + reserve or sim.stock["stone"] < pc["stone"]: continue
 		if sim.structures.any(func(s): return not s.built and s.type == st and sim.ours(s)): continue # one at a time
 		var at_village := str(r.get("at", "village")) == "village"
 		if not (sim.soc.plan_wants(r) if at_village else sim.story.holds(r.get("when", {}))): continue # (the society model: how many is the price's to say)
-		if site_for(r) == Vector2.INF: continue
+		if not ring and site_for(r) == Vector2.INF: continue
 		out.append(r)
 	out.sort_custom(func(a, b): return sim.soc.build_price(a) > sim.soc.build_price(b)) # (the society model: the building whose need is least covered first; the list's order no longer decides)
 	return out
@@ -254,13 +256,28 @@ func _build(r: Dictionary, speech: String, by: String) -> void:
 		sites.append(t.id)
 		_note(st, str(r.get("reason", "")), speech, by, r["upgrade"])
 		return
+	if D.STRUCTURES[st].get("ring", false): # (a wall round the village's fire, sized to enclose its homes)
+		var size := wall_size()
+		if sim.can_place(st, D.VILLAGE, size) != "": return
+		_place(st, D.VILLAGE, str(r.get("reason", "")), speech, by, size)
+		return
 	var p := site_for(r)
 	if p == Vector2.INF or sim.can_place(st, p) != "": return
 	_place(st, p, str(r.get("reason", "")), speech, by)
 
-func _place(st: String, p: Vector2, reason: String, speech: String, by: String) -> void:
-	var cost: Dictionary = sim.place_cost(st, 0.0)
-	var s: E.Structure = sim.place_structure(st, p)
+## The radius a wall round the village needs: beyond its farthest home or other building
+## (fields and walls aside), within rules.json buildings.ring's limits.
+func wall_size() -> float:
+	var far := 0.0
+	for s in sim.buildings_of(D.VILLAGE):
+		var sd: Dictionary = D.STRUCTURES[s.type]
+		if sd.get("ring", false) or sd.has("worked") or s.type == "roadworks": continue
+		far = maxf(far, s.pos.distance_to(D.VILLAGE) + sim.struct_r(s))
+	return far + 20.0
+
+func _place(st: String, p: Vector2, reason: String, speech: String, by: String, size := 0.0) -> void:
+	var cost: Dictionary = sim.place_cost(st, size)
+	var s: E.Structure = sim.place_structure(st, p, size)
 	if s == null: return
 	var buyer = sim.soc.fund_build(s, {"wood": cost["wood"], "stone": cost["stone"]}) # (who pays: a home's household its share, the public purse the rest)
 	if buyer: sim.add_log(sim.tr("%s's family pays its share of the new %s, and it will be theirs.") % [sim.tr(buyer.name), sim.tr(D.STRUCTURES[st]["name"])], "build", [buyer])

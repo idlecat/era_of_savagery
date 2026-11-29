@@ -413,6 +413,8 @@
     },
     "reason": "a field gives steady food."
    },
+   {"structure": "palisade", "when": {"pop": 15}, "reason": "raiders could fall on the homes: a palisade round them would hold them off."},
+   {"upgrade": "palisade", "structure": "stone_wall", "when": {"era": 3}, "reason": "the palisade is old wood: a stone wall would hold."},
    {
     "structure": "totem_shrine",
     "when": {

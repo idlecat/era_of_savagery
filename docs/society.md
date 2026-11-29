@@ -1423,6 +1423,33 @@ grows as before (119 against 120). G1's 12-day games are a band (keep 0), so the
 works paid from the public purse by their payback (it holds more than all the purses and buys
 nothing yet).
 
+### 14.28 Walls by price, from the public purse (2026-11-28)
+
+**A wall covers safety now.** Safety's coverage was the force of the able against the band
+expected to raid, and a wall didn't enter it, so a wall could never lower its own price. The
+raiders' blows now land softer by the wall's DEF on those inside (`threat.need(band,
+sim.wall_def(D.VILLAGE))`), so a wall raises coverage and the price falls. The planner raises
+a **palisade** (and makes it a **stone wall** in the third age) by safety's price, round the
+village's fire, sized to enclose its homes (`improve.wall_size()`, within the ring's limits);
+a second adds nothing (`one_counts`). A **public work waits until the public purse can pay
+for it** (`improve.wanted()`); the purse starts with the worth of the tribe's stores (the
+commons' claim at the start). Payback against cost in one unit waits for traded prices
+(stage 4): the planner's prices are in value units, a purse in goods.
+
+What it changes: little yet. A wall is wanted only while safety is short, and a sprawling
+village needs the widest ring (300, ~60 wood), so few are raised in 60 days (storyteller off,
+seeds 6 and 1: one laid out at day 40). 16 seeds × 60 days: 79.5 people (80), deaths 3.6, none
+died out; G1 as before.
+
+**The society alone survives now.** Measured again with the storyteller off (§14.25): 8 seeds ×
+60 days end at 65 people (37 at 0.5), none died out (2 of 8), deaths 8.2 (16.9). Not the
+walls (they come too late); the households' changes since 0.5, most likely risk as a cost
+(people stop sending hands where the raids hurt them). Still 20% below the storyteller's
+games, whose director holds raids back.
+
+**The boom after households build** (§14.27) doesn't end in famine: the 200-day seed 2 levels
+off at 246-265 people from day 140 (beds 263-284), 9 deaths in all.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

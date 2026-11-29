@@ -69,7 +69,7 @@
   "_doc2": "With the society model on, the improvement list's conditions that say how many to raise (`price_replaces`) are left out: the price says it, and a building is wanted while its price is above `min_price`; the conditions that say a building is possible (an era, a tech, a least size) still hold. The `one_counts` types help once (a second shrine or smokehouse adds nothing): their price is 0 while one stands or is laid out. Outposts' entries and roads keep their own rules.",
   "price_replaces": ["fewer", "beds_free_below", "store_below", "food_frac", "village_full", "homeless", "season"],
   "min_price": 0.01,
-  "one_counts": ["totem_shrine", "temple", "grand_altar", "smokehouse", "aurochs_pen", "weapon_rack", "council_ring", "lookout_tower", "trading_post", "smelter"]},
+  "one_counts": ["palisade", "stone_wall", "totem_shrine", "temple", "grand_altar", "smokehouse", "aurochs_pen", "weapon_rack", "council_ring", "lookout_tower", "trading_post", "smelter"]},
 
  "jobs": {"_doc": "Which need a job in the game serves (tools/metrics.gd's society report): keys are a job type, or type:resource for gathering; the columns are the share table's. A job not listed counts as other.",
   "gather:food": "food", "field": "food", "tend": "food",
