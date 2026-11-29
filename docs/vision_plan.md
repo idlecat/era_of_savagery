@@ -89,7 +89,9 @@ their own interest. The order stays §15.10's:
 - **Stage 3, spending:** home upgrades, the tavern, workshops; public works by price and
   payback from the public purse. *Homes bought and owned built 2026-11-28 (society.md
   §14.27): families enlarge full homes from their purses, and growth follows them.; walls by
-  safety's price from the public purse, *built* (§14.28). The tavern and workshops still to come.*
+  safety's price from the public purse, *built* (§14.28). The tavern and workshops
+  (ventures raised by households because they pay), *built* (§14.29), drawn as other
+  buildings until they have models of their own.*
 - **Stage 4, owned goods and traded prices:** a market where they meet.
 - **Stage 5, the consequences:** envy and the Gini, leaving, disputes as dilemmas,
   patronage.

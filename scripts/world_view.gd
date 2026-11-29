@@ -1923,14 +1923,19 @@ const SITE_SHAPES := {
 	"weapon_rack": ["round", 14], "aurochs_pen": ["round", 26], "bonfire": ["round", 14], "lookout_tower": ["round", 14], "smokehouse": ["round", 18], "longhouse": ["rect", 30], "temple": ["round", 18], "trading_post": ["round", 20],
 }
 func _draw_site_stage(s, b: Vector2) -> bool:
-	if not SITE_SHAPES.has(s.type): return false
-	var shape: String = SITE_SHAPES[s.type][0]
-	var size: int = SITE_SHAPES[s.type][1]
-	if s.type in ["hut", "large_hut"] and sim.evo.era >= 3: shape = "rect"
+	if not SITE_SHAPES.has(_look(s)): return false
+	var shape: String = SITE_SHAPES[_look(s)][0]
+	var size: int = SITE_SHAPES[_look(s)][1]
+	if _look(s) in ["hut", "large_hut"] and sim.evo.era >= 3: shape = "rect"
 	var frac: float = s.progress / s.work
 	var stage := 0
 	if s.paid: stage = 1 if frac < 0.2 else (2 if frac < 0.5 else 3)
 	return _sprite("site_%s_%d_%d" % [shape, size, stage], b, 1.0, Color(1, 1, 1, 0.75) if not s.paid else Color.WHITE)
+
+## What a building is drawn as: its own model, or another's (structures.json `look`: a new
+## kind of building that has no model of its own yet).
+func _look(s) -> String:
+	return str(D.STRUCTURES[s.type].get("look", s.type))
 
 func _draw_structure(s) -> void:
 	var b := iso(s.pos)
@@ -1943,32 +1948,32 @@ func _draw_structure(s) -> void:
 		if art == null or not art.has(key): return false
 		_ell(b + Vector2(r * 0.3, r * 0.15), r * 1.15, r * 0.5, SHADOW)
 		return true
-	if s.built and s.type == "farm_plot":
+	if s.built and _look(s) == "farm_plot":
 		var season: String = ["spring", "summer", "autumn", "winter"][sim.hz.season_idx()] if sim.hz.on() else "summer"
 		if _sprite("farm_" + season, b): return
-	var west_dock: bool = s.type == "fishing_dock" and D.river_info(s.pos)["n"].x < 0.0 # on the river's west side
-	if s.built and s.type == "fishing_dock":
+	var west_dock: bool = _look(s) == "fishing_dock" and D.river_info(s.pos)["n"].x < 0.0 # on the river's west side
+	if s.built and _look(s) == "fishing_dock":
 		var dk := ("dock_w" if west_dock else "dock") + _snowy()
 		if art != null and art.has(dk): _ell(b, 46, 14, SHADOW * 0.6)
 		if _sprite(dk, b):
 			var rod := iso(s.pos + Vector2(60 if west_dock else -60, -4 if west_dock else 4))
 			ci.draw_line(rod + Vector2(0, -20), rod + Vector2(-4, 6 + sin(t * 2) * 2), Color(1, 1, 1, 0.45), 1)
 			return
-	if s.built and s.type in ["granary", "smelter", "council_ring", "totem_shrine", "grand_altar", "weapon_rack", "aurochs_pen", "lookout_tower", "smokehouse", "cookhouse", "longhouse", "temple", "trading_post", "warehouse"]:
-		if spr_shadow.call(s.type + _snowy(), float(sim.struct_r(s))):
-			if _sprite(s.type + _snowy(), b):
+	if s.built and _look(s) in ["granary", "smelter", "council_ring", "totem_shrine", "grand_altar", "weapon_rack", "aurochs_pen", "lookout_tower", "smokehouse", "cookhouse", "longhouse", "temple", "trading_post", "warehouse"]:
+		if spr_shadow.call(_look(s) + _snowy(), float(sim.struct_r(s))):
+			if _sprite(_look(s) + _snowy(), b):
 				if s.decor > 0: _decor(s, b, 18.0)
-				match s.type:
+				match _look(s):
 					"smelter": _smoke(b - Vector2(-4, 36), s.id)
 					"council_ring": _flame(b - Vector2(0, 2), 4, 11 * (1.0 + 0.15 * sin(t * 10 + s.id)), Color("#f8a531"))
 					"smokehouse": _smoke(iso(s.pos + Vector2(-7, -2)) - Vector2(0, 24), s.id)
 					"cookhouse": _smoke(iso(s.pos + Vector2(-6, -2)) - Vector2(0, 26), s.id)
 			_era_dressing(s, b) # the tribe's growing pride shows at the great places
 			return
-	match s.type:
+	match _look(s):
 		"burial_ground": _burial_ground(s, b)
 		"hut", "large_hut":
-			var big: bool = s.type == "large_hut"
+			var big: bool = _look(s) == "large_hut"
 			var r := 27.0 if big else 20.0
 			var home_key := "%shome%d%s" % ["large_" if big else "", clampi(s.style, 1, 3), _snowy()]
 			if s.built and spr_shadow.call(home_key, r) and _sprite(home_key, b):
@@ -3341,6 +3346,8 @@ func _struct_info(s) -> Array:
 	if s.type == "burial_ground" and not s.graves.is_empty():
 		body += "\n" + tr("Here lie: %s") % ", ".join(s.graves.map(func(g): return tr(g["name"])))
 	if s.type == "aurochs_pen": body += "\n" + tr("Oxen %d/%d") % [sim.oxen, sim.ox_cap()]
+	var fam = sim.unit_by_id(s.household) if s.household >= 0 else null
+	if fam != null: body += "\n" + tr("Belongs to %s's family.") % tr(fam.name) # (a household's: households stage 3)
 	return [title, body]
 
 # ------------------------------------------------------------ cached, y-sorted canvas items

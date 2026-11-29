@@ -67,7 +67,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests
 	var only: Array = []
 	for a in OS.get_cmdline_user_args():
@@ -6215,6 +6215,55 @@ func test_walls_by_price() -> void:
 		sim.soc._cache_safety_t = -100.0
 		check(sim.soc.safety_coverage() > c0, "and once it stands, safety is better covered (%.2f -> %.2f)" % [c0, sim.soc.safety_coverage()])
 		check(sim.soc.build_price(r) == 0.0, "a second wall adds nothing")
+
+## Households' ventures (stage 3, society.md §14.29): a workshop and a tavern raised by a
+## household because they pay it.
+func test_ventures() -> void:
+	print("\n== Ventures: workshops and the tavern ==")
+	var sim = _new_sim()
+	sim.techs["pottery"] = true
+	var S: Dictionary = sim.soc.S.duplicate(true)
+	S["households"]["keep"]["band"] = 0.5 # (households keep a share)
+	sim.soc.S = S
+	sim.stock["wood"] = 500.0
+	sim.stock["stone"] = 500.0
+	sim.stock["food"] = 5000.0
+	var grown: Array = sim.living().filter(func(u): return u.role == "")
+	for i in 4: grown[i].job = {"type": "craft", "good": "pots", "struct_id": -1, "t": 0.0}
+	check(sim.soc.venture_room("potters_yard") == 1 and sim.soc.venture_income("potters_yard") > 0.0, "four potters at work make room for a potters' yard that would pay (%.1f a day)" % sim.soc.venture_income("potters_yard"))
+	var rich = grown[5]
+	var v: float = sim.soc.cost_value(sim.place_cost("potters_yard"))
+	rich.purse = v * 2.0
+	sim.soc._venture_t = 999.0
+	var who = sim.soc._ventures(0.0)
+	var yard = sim.structures.filter(func(x): return x.type == "potters_yard").back() if sim.structures.any(func(x): return x.type == "potters_yard") else null
+	check(who == rich and yard != null and yard.household == rich.id, "the richest household raises it, and owns it")
+	check(absf(rich.purse - v) < 1e-4, "paying its cost from its purse")
+	sim.complete_structure(yard, null)
+	var potter = grown[0]
+	potter.job = {}
+	potter.purse = 50.0
+	check(sim.soc.assign_craft(potter, "pots") and int(potter.job["struct_id"]) == yard.id, "a potter now works at the yard")
+	potter.inside = yard.id
+	var p0: float = rich.purse
+	for i in 400: sim.soc.do_craft(potter, potter.job, 0.1)
+	check(rich.purse > p0 and potter.purse < 50.0, "and pays the yard's family its fee for each pot (%.1f)" % (rich.purse - p0))
+	# the tavern: brewing while food is plentiful
+	var tav = sim.add_structure("tavern", sim.dry_spot(D.VILLAGE + Vector2(260, 200)))
+	sim.complete_structure(tav, null)
+	tav.household = grown[6].id
+	grown[6].purse = 0.0
+	var g0: float = float(sim.stock.get("goods", 0.0))
+	var f0: float = sim.stock["food"]
+	sim.soc._cache_secure_t = -100.0
+	check(sim.soc.food_security() >= float(D.STRUCTURES["tavern"]["brew"]["secure"]), "with the stores full, food is secure (%.2f)" % sim.soc.food_security())
+	sim.soc._brew(D.DAY_LEN)
+	check(float(sim.stock["goods"]) > g0 and sim.stock["food"] < f0 and grown[6].purse > 0.0, "a tavern brews surplus food into comforts, and its family profits (%.1f)" % grown[6].purse)
+	sim.stock["food"] = 0.0
+	sim.soc._cache_secure_t = -100.0
+	var g1: float = float(sim.stock["goods"])
+	sim.soc._brew(D.DAY_LEN)
+	check(float(sim.stock["goods"]) == g1, "no brewing while food is short")
 
 func homeless_id_for(sim, dwellers: Array):
 	return sim.living().filter(func(o): return o.role != "child" and not o in dwellers)[0]

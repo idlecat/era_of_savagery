@@ -1450,6 +1450,33 @@ games, whose director holds raids back.
 **The boom after households build** (§14.27) doesn't end in famine: the 200-day seed 2 levels
 off at 246-265 people from day 140 (beds 263-284), 9 deaths in all.
 
+### 14.29 Ventures: workshops and the tavern (2026-11-28)
+
+Buildings a household raises because they pay it (`households.private.ventures`;
+structures.json `workshop`, `brew`):
+
+- **Workshops**: a **potters' yard** (pots) and a **weavers' hall** (cloth). Makers of the
+  good work there ×1.5, at most 4 at once (`society.gd workshop_for`, `do_craft`), and pay
+  the household that owns it a fee of 20% of each piece's worth from their purse.
+- **The tavern** brews: while food is fully secure (`food_security()` 1) it turns 8 food a
+  day into 2 goods (comfort); its household buys the food from the commons (the public
+  purse) and sells the goods.
+- **Who raises one** (`_ventures`, every 20 s, one at a time): the first venture with room (a
+  workshop per 4 makers at its good, a tavern per 60 people) whose income a day
+  (`venture_income`: the fee on the makers at it now, the brewing's margin) pays back its
+  cost within 10 days, by the richest household whose purse holds 1.5× the cost. The
+  chronicle names the family; the building's hover says whose it is.
+- **No new models yet**: a building may be drawn as another (`look`): the tavern as the
+  cookhouse, the potters' yard as the granary, the weavers' hall as a longhouse.
+
+Measured: 16 seeds × 60 days end at 75 people (79.5 with walls alone), deaths 3.6, none died
+out: purses spent on ventures don't enlarge homes, and taverns brew food away. The 120-day
+seed 2: 181 people (213 with homes alone, 150 before households built), a town with 2
+taverns, a potters' yard and 9 weavers' halls (weaving is the winter's rush: 36 weavers
+make room for 9), 32 homes owned, Gini 0.32. Crafting at a person's kept home (`home_id`)
+instead of tonight's bed cost 9 people at day 60 on seeds 1-8 for no reason found; it was
+taken out (crafts still go to tonight's bed or the nearest home).
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

@@ -563,6 +563,89 @@ func _pay(dt: float) -> void:
 		public_purse += earned * (1.0 - k)
 
 # ------------------------------------------------------------------ households, stage 3: what purses buy (§15.4)
+## Brewing (§15.4): each tavern, while the food security is at its `secure`, turns `food` a day
+## into `goods` a day; its household buys the food from the commons (the public purse) and
+## sells the goods, keeping their worth.
+func _brew(dt: float) -> void:
+	for t in S["households"]["private"]["ventures"]["types"]:
+		var bw: Dictionary = D.STRUCTURES.get(t, {}).get("brew", {})
+		if bw.is_empty(): continue
+		for s in sim.built_of(t):
+			if not sim.ours(s) or food_security() < float(bw["secure"]): continue
+			var f := float(bw["food"]) * dt / D.DAY_LEN
+			if float(sim.stock["food"]) < f: continue
+			sim.stock["food"] -= f
+			sim.note_food("out", "brewed", f)
+			var g := str(S["comfort"]["good"])
+			var made := float(bw["goods"]) * dt / D.DAY_LEN
+			sim.stock[g] = float(sim.stock.get(g, 0.0)) + made
+			note_yield(g, made)
+			var owner = sim.unit_by_id(s.household)
+			if owner != null and not owner.dead:
+				owner.purse += made * price_of(g) - f * price_of("food")
+				public_purse += f * price_of("food")
+
+## What a venture of type t would bring its household a day now (§15.4): a tavern its
+## brewing's margin while food is plentiful; a workshop its fee on the makers at its good
+## (those at the work now, up to its hands), less what its own household would make anyway.
+func venture_income(t: String) -> float:
+	var sd: Dictionary = D.STRUCTURES[t]
+	if sd.has("brew"):
+		var bw: Dictionary = sd["brew"]
+		if food_security() < float(bw["secure"]): return 0.0
+		return float(bw["goods"]) * price_of(str(S["comfort"]["good"])) - float(bw["food"]) * price_of("food")
+	if sd.has("workshop"):
+		var ws: Dictionary = sd["workshop"]
+		var g := str(ws["good"])
+		if not GOODS.has(g): return 0.0
+		var makers := minf(float(hands_now().get(g, 0)), float(ws["hands"]))
+		var pieces := float(S["work"]["job_secs"]) / float(GOODS[g]["work"]) * float(ws["mult"])
+		return makers * pieces * float(ws["fee"]) * price_of(g)
+	return 0.0
+
+## How many of venture t the tribe has room for: a tavern one per per_people people, a
+## workshop one per its `hands` makers at its good.
+func venture_room(t: String) -> int:
+	var sd: Dictionary = D.STRUCTURES[t]
+	var vc: Dictionary = S["households"]["private"]["ventures"]
+	if sd.has("workshop"): return int(float(hands_now().get(str(sd["workshop"]["good"]), 0)) / float(sd["workshop"]["hands"]))
+	var per := float(vc["per_people"].get(t, 0.0))
+	return int(float(sim.living().size()) / per) if per > 0.0 else 0
+
+## A household raises a building that pays it (§15.4, households.private.ventures): the first
+## venture that has room, can be built, and pays back its cost within payback_days, by the
+## richest household whose purse holds margin times the cost. One at a time. Returns who did.
+var _venture_t := 0.0
+func _ventures(dt: float) -> E.Unit:
+	_venture_t += dt
+	var pc: Dictionary = S["households"]["private"]
+	if _venture_t < float(pc["every"]): return null
+	_venture_t = 0.0
+	if keep_now() <= 0.0 or sim.rest_time(): return null
+	var vc: Dictionary = pc["ventures"]
+	for t in vc["types"]:
+		if not D.STRUCTURES.has(t) or sim.struct_block(t) != "": continue
+		var have: int = sim.structures.filter(func(x): return x.type == t and sim.ours(x)).size()
+		if have >= venture_room(t): continue
+		var cost: Dictionary = sim.place_cost(t)
+		var v := cost_value(cost)
+		var inc := venture_income(t)
+		if inc <= 0.0 or v / inc > float(vc["payback_days"]) or not sim.can_afford({"wood": cost["wood"], "stone": cost["stone"]}): continue
+		var buyer: E.Unit = null
+		for u in sim.living():
+			if u.role == "child" or u.purse < v * float(pc["margin"]): continue
+			if buyer == null or u.purse > buyer.purse or (u.purse == buyer.purse and u.id < buyer.id): buyer = u
+		if buyer == null: continue
+		var p: Vector2 = sim.improve.spot(t, "village")
+		if p == Vector2.INF: continue
+		var site = sim.place_structure(t, p)
+		if site == null: continue
+		site.household = buyer.id
+		buyer.purse -= v
+		sim.add_log(sim.tr("%s's family raises a %s: it will pay them.") % [sim.tr(buyer.name), sim.tr(D.STRUCTURES[t]["name"])], "build", [buyer])
+		return buyer
+	return null
+
 ## The worth of a cost in materials, at the trade prices.
 func cost_value(cost: Dictionary) -> float:
 	var v := 0.0
@@ -846,6 +929,8 @@ func tick(dt: float) -> void:
 		round_start(_round_t)
 		_round_t = 0.0
 	household_builds(dt)
+	_brew(dt)
+	_ventures(dt)
 	_wear_t += dt
 	if _wear_t < 1.0: return
 	var step := _wear_t
@@ -886,7 +971,8 @@ func good_weight(good: String, w: Dictionary, hands: Dictionary) -> float:
 ## it can't be made now (unknown, or the stores can't pay its cost).
 func assign_craft(u: E.Unit, good: String) -> bool:
 	if not can_make(good) or not sim.can_afford(GOODS[good]["cost"]): return false
-	var hut = sim.own_hut(u)
+	var hut = workshop_for(u, good)
+	if hut == null: hut = sim.own_hut(u)
 	if hut == null: return false
 	sim.set_job(u, {"type": "craft", "good": good, "struct_id": hut.id, "t": 0.0})
 	sim.give_shift(u)
@@ -908,7 +994,9 @@ func do_craft(u: E.Unit, j: Dictionary, dt: float) -> void:
 	u.pos = hut.pos
 	u.act = str(gd["act"])
 	u.doing = str(gd["doing"])
-	j["t"] = float(j.get("t", 0.0)) + dt * sim.work_mul(u) * sim.skill_mult(u.lv(str(gd["skill"]))) * known_mult(u, str(j.get("good", "")))
+	var ws: Dictionary = D.STRUCTURES[hut.type].get("workshop", {})
+	var at_shop: bool = str(ws.get("good", "")) == str(j.get("good", ""))
+	j["t"] = float(j.get("t", 0.0)) + dt * sim.work_mul(u) * sim.skill_mult(u.lv(str(gd["skill"]))) * known_mult(u, str(j.get("good", ""))) * (float(ws["mult"]) if at_shop else 1.0)
 	if float(j["t"]) < float(gd["work"]): return
 	j["t"] = 0.0
 	if not sim.spend(gd["cost"]):
@@ -918,10 +1006,30 @@ func do_craft(u: E.Unit, j: Dictionary, dt: float) -> void:
 	var g: String = str(j["good"])
 	sim.stock[g] = float(sim.stock.get(g, 0.0)) + 1.0
 	note_yield(g, 1.0)
+	if at_shop and hut.household >= 0 and hut.household != u.id: # (the maker pays the workshop's household its fee)
+		var owner = sim.unit_by_id(hut.household)
+		if owner != null and not owner.dead:
+			var fee := minf(maxf(0.0, u.purse), float(ws["fee"]) * price_of(g))
+			u.purse -= fee
+			owner.purse += fee
 	sim.gain_xp(u, str(gd["skill"]), 1.0)
 	if float(j.get("shift_end", INF)) <= sim.time:
 		u.inside = -1
 		sim.set_job(u, {}) # (the stint is over: a new look at what is needed)
+
+## A built workshop for `good` in u's settlement with room for one more maker, or null.
+func workshop_for(u: E.Unit, good: String) -> E.Structure:
+	var at: Vector2 = sim.settlement_of(u.home)
+	var best: E.Structure = null
+	for s in sim.buildings_of(at):
+		var ws: Dictionary = D.STRUCTURES[s.type].get("workshop", {})
+		if str(ws.get("good", "")) != good: continue
+		var n := 0
+		for o in sim.living():
+			if o.job.get("type", "") == "craft" and int(o.job.get("struct_id", -1)) == s.id: n += 1
+		if n >= int(ws["hands"]): continue
+		if best == null or s.pos.distance_to(u.home) < best.pos.distance_to(u.home): best = s
+	return best
 
 # ------------------------------------------------------------------ health, a service (model §4)
 ## Send u to tend the sick: to the sick person nearest home that no healer tends yet. False
