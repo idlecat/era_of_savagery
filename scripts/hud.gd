@@ -2644,6 +2644,7 @@ func open_settlements() -> void:
 		var r := _rich(0, true)
 		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var s := tr("[color=#ffd36b][b]%s[/b][/color] — %s · %d people, %d beds") % [p["name"], p["tier"], p["people"], p["beds"]]
+		if p["binds"] != "": s += "\n" + tr("[color=#c8b890]What holds it back: %s[/color]") % p["binds"]
 		if p["next"] != "": s += "\n" + tr("[color=#a89878]To become a %s: %s[/color]") % [p["next"], ", ".join(p["lacks"])]
 		else: s += "\n" + tr("[color=#b6f28a]It has grown as great as a settlement can.[/color]")
 		r.text = s

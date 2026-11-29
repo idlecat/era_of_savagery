@@ -1308,6 +1308,28 @@ plays the same, bit for bit (`tools/replay.gd` fingerprints identical; a sum wri
 with it: the society model's parameters by method (`society.json` by level today), and a
 culture pack adding methods as it adds inventions.
 
+### 14.24 One level (vision_plan.md 0.4, 2026-11-28)
+
+There were three readings of how far the tribe had come: the society model's level (a
+band below 35 people, else the village's tier, mapped), the settlements' tiers
+(`rules.json`, the last row a settlement met, so a town could be reached without having
+been a village), and the eras (from the techs known, which the tiers also asked for). Now
+there is **one ladder**, `society.json levels` in order: band, camp, village, town, city.
+Each level carries its model parameters and a `reach` (people, beds, the buildings that are
+the methods in use, food storage), a `name` and what `binds` there (§7). A settlement is at
+the last level that it and every level below meet (`sim.tier_of(at)`); the model's level is
+the village's (`soc.level()`), so they agree by construction. The era is no longer a tier
+requirement: the buildings a town or city asks for already need the age's methods.
+`places_summary()` gives each settlement's `level` and `binds`, and the Settlements panel
+shows what holds it back. A settlement rising past a band is named and celebrated (before,
+at the village). Replay: three of the five games differ only in the renamed id (`camp` →
+`band`); the town game reaches town a little later, after being a village (it had skipped
+it); the winter game names its settlement at the camp. The balance doesn't move: 16 seeds × 60
+days end at 71 people on average against 71.5 before (seeds 1-8: 71 against 77, seeds 9-16:
+71 against 66, the spread between seeds being the larger), none died out. Still with the eras: some buildings
+are still gated by `era` (structures.json), a reading of the methods held; they could ask
+for the methods themselves.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

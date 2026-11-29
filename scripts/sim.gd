@@ -1837,41 +1837,51 @@ func buildings_of(at: Vector2) -> Array:
 		_cache_built_at_key = [_cache_serial, _cache_ours_key, st]
 	return _cache_built_at.get(at, [])
 
-## What settlement `at` still lacks for tier row `t` (rules.json tiers), in words; [] = it is one.
+## The one ladder of levels (config/society.json levels, in order; vision_plan 0.4): the
+## society model's level and the settlements' tiers are the same rows.
+func levels() -> Array:
+	var out: Array = []
+	var lv: Dictionary = soc.S["levels"]
+	for id in lv:
+		if lv[id] is Dictionary: out.append(id)
+	return out
+
+## What settlement `at` still lacks for level row `t` (society.json levels, its `reach`), in
+## words; [] = it meets it. The buildings it asks for are the methods in use.
 func tier_lacks(at: Vector2, t: Dictionary) -> Array:
 	var out: Array = []
+	var r: Dictionary = t.get("reach", {})
 	var ppl := people_of(at).size()
-	if ppl < int(t.get("pop", 0)): out.append(tr("%d people (has %d)") % [int(t["pop"]), ppl])
+	if ppl < int(r.get("pop", 0)): out.append(tr("%d people (has %d)") % [int(r["pop"]), ppl])
 	var bs := buildings_of(at)
 	var beds := 0
 	for s in bs: beds += int(D.STRUCTURES[s.type].get("cap", 0))
-	if beds < int(t.get("beds", 0)): out.append(tr("%d beds (has %d)") % [int(t["beds"]), beds])
-	for need in t.get("built", []):
+	if beds < int(r.get("beds", 0)): out.append(tr("%d beds (has %d)") % [int(r["beds"]), beds])
+	for need in r.get("built", []):
 		var any: Array = need if need is Array else [need]
 		if not bs.any(func(s): return s.type in any): out.append(" / ".join(any.map(func(k): return tr(D.STRUCTURES[k]["name"]) if D.STRUCTURES.has(k) else str(k))))
-	if food_cap() < int(t.get("store", 0)): out.append(tr("food stores for %d") % int(t["store"]))
-	if evo.era < int(t.get("era", 1)): out.append(tr(D.ERA_NAMES.get(int(t["era"]), "")))
+	if food_cap() < int(r.get("store", 0)): out.append(tr("food stores for %d") % int(r["store"]))
 	return out
 
-## The tier settlement `at` has reached (rules.json tiers: the last row it meets) — the
-## game master's query.
+## The level settlement `at` has reached: the last of the ladder that it and every level
+## below meet (society.json levels) — the game master's query, and the society model's level
+## for the village (society.level()).
 func tier_of(at: Vector2) -> String:
-	var best := "camp"
-	for t in RULES["tiers"]["list"]:
-		if tier_lacks(at, t).is_empty(): best = str(t["id"])
+	var l := levels()
+	var best: String = l[0]
+	for id in l.slice(1):
+		if not tier_lacks(at, tier_row(id)).is_empty(): break
+		best = id
 	return best
 
-## The rules.json tiers row of tier `id` ({} if none).
+## The society.json levels row of level `id` ({} if none).
 func tier_row(id: String) -> Dictionary:
-	for t in RULES["tiers"]["list"]:
-		if str(t["id"]) == id: return t
-	return {}
+	var lv = soc.S["levels"].get(id)
+	return lv if lv is Dictionary else {}
 
-func _tier_index(id: String) -> int:
-	var l: Array = RULES["tiers"]["list"]
-	for i in l.size():
-		if str(l[i]["id"]) == id: return i
-	return 0
+## The place of level `id` on the ladder (0 for an unknown id, as an old save's).
+func tier_index(id: String) -> int:
+	return maxi(levels().find(id), 0)
 
 ## Every few seconds: a settlement that has grown into a new tier is named and celebrated.
 ## (A tier is never lost: the name and the feat were earned.)
@@ -1882,10 +1892,10 @@ func _tiers(dt: float) -> void:
 	tier_t = float(tc["every"])
 	for at in settlements():
 		var key := _place_key(at)
-		if not places.has(key): places[key] = {"name": "", "tier": "camp", "day": day()}
+		if not places.has(key): places[key] = {"name": "", "tier": levels()[0], "day": day()}
 		var pl: Dictionary = places[key]
 		var now := tier_of(at)
-		if _tier_index(now) <= _tier_index(str(pl["tier"])): continue
+		if tier_index(now) <= tier_index(str(pl["tier"])): continue
 		pl["tier"] = now
 		pl["day"] = day()
 		var tname: String = tr(tier_row(now)["name"])
@@ -1897,20 +1907,22 @@ func _tiers(dt: float) -> void:
 		add_log(tr(tc["log"]) % [tr(pl["name"]), tname], "story")
 		inv.feat("settlement", tr(tc["feat"]) % [tr(pl["name"]), tname], null, {"at": at})
 
-## Our settlements for a game master and the personas: name, tier, people, beds, and what
-## the next tier still needs.
+## Our settlements for a game master and the personas: name, tier (its level's name) and
+## level, people, beds, the constraint that binds at its level (society.md §7) and what the
+## next level still needs.
 func places_summary() -> Array:
+	var l := levels()
 	var out: Array = []
-	var l: Array = RULES["tiers"]["list"]
 	var homes := settlements()
 	for i in homes.size():
 		var at: Vector2 = homes[i]
 		var tier := tier_of(at)
-		var nxt: Dictionary = l[mini(_tier_index(tier) + 1, l.size() - 1)]
+		var row := tier_row(tier)
+		var nxt: String = l[mini(tier_index(tier) + 1, l.size() - 1)]
 		var beds := 0
 		for s in buildings_of(at): beds += int(D.STRUCTURES[s.type].get("cap", 0))
-		out.append({"index": i, "name": settlement_name(at), "tier": tr(tier_row(tier)["name"]), "people": people_of(at).size(), "beds": beds, "at": [roundi(at.x), roundi(at.y)],
-			"next": tr(nxt["name"]) if str(nxt["id"]) != tier else "", "lacks": tier_lacks(at, nxt) if str(nxt["id"]) != tier else []})
+		out.append({"index": i, "name": settlement_name(at), "tier": tr(row["name"]), "level": tier, "binds": tr(row.get("binds", "")), "people": people_of(at).size(), "beds": beds, "at": [roundi(at.x), roundi(at.y)],
+			"next": tr(tier_row(nxt)["name"]) if nxt != tier else "", "lacks": tier_lacks(at, tier_row(nxt)) if nxt != tier else []})
 	return out
 
 ## The building site the Steward would send `u` to, or null: first one of their own

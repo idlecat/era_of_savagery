@@ -2278,14 +2278,10 @@ func _era_dressing(s, b: Vector2) -> void:
 		"totem_shrine", "grand_altar", "temple":
 			if era >= 3: _pennant(b + Vector2(-26, 6), 46, s.id)
 
-## How far the settlement round `p` has grown: 0 camp, 1 village, 2 town, 3 city (the
-## index of its tier in rules.json "tiers").
+## How far the settlement round `p` has grown: 0 band or camp, 1 village, 2 town, 3 city
+## (its place on the ladder of society.json levels, the camp drawn as the band).
 func _tier_k(p: Vector2) -> int:
-	var tier := str(sim.place_of(sim.settlement_of(p)).get("tier", "camp"))
-	var l: Array = sim.RULES["tiers"]["list"]
-	for i in l.size():
-		if str(l[i]["id"]) == tier: return i
-	return 0
+	return maxi(sim.tier_index(str(sim.place_of(sim.settlement_of(p)).get("tier", ""))) - 1, 0)
 
 ## A lived-in yard: as the settlement grows from camp to city, each home gathers up to three
 ## things before it (ArtBaker.YARD_PROPS: woodpile, pots, hide rack, baskets, chopping block),

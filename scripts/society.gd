@@ -65,18 +65,14 @@ func rate_of(res: String) -> float:
 func note_yield(res: String, amt: float) -> void:
 	if amt > 0.0: _yield[res] = float(_yield.get(res, 0.0)) + amt
 
-## The model's level for the tribe now (society.json levels): the band below band_below people,
-## else the village's tier. The Steward's round asks for it for every hand placed, so it is
-## kept for the tick (a town's tier_of() walks the village's buildings).
+## The model's level for the tribe now: the village's level on the one ladder (society.json
+## levels, sim.tier_of(); vision_plan 0.4). The Steward's round asks for it for every hand
+## placed, so it is kept for the tick (a town's tier_of() walks the village's buildings).
 var _cache_level := ""
 var _cache_level_t := -1.0
 func level() -> String:
 	if sim.in_tick() and _cache_level_t == sim.time: return _cache_level
-	var n: int = sim.living().size()
-	var lv := "band"
-	if n >= int(S["work"]["band_below"]):
-		var t: String = sim.tier_of(D.VILLAGE)
-		lv = t if S["levels"].has(t) else "camp"
+	var lv: String = sim.tier_of(D.VILLAGE)
 	_cache_level = lv
 	_cache_level_t = sim.time if sim.in_tick() else -1.0
 	return lv
