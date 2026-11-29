@@ -577,12 +577,12 @@ const EFFECT_STATS := {
 	"wildfire": ["mul", "how easily wildfire spreads"], "insight": ["mul", "insight from practice (of: tech ids, a|b)"],
 	"relation": ["add", "what the clans' feelings settle toward"], "warmth": ["mul", "how far a fire's warmth reaches"],
 	"meal": ["add", "how much a meal fills"], "clothed": ["add", "1: dressed against the cold (no night chill, the lighter winter and weather cold)"],
-	"offices": ["add", "Vice-Chieftain slots"], "keep": ["mul", "the share of their work's worth a household keeps (the tribute policy)"], "order_span": ["mul", "how far order reaches (tallies, law)"], "prefer": ["add", "how much gatherers favour a kind of node (of: deer, bush, a find...)"],
+	"offices": ["add", "Vice-Chieftain slots"], "keep": ["mul", "the share of their work's worth a household keeps (the tribute policy)"], "order_span": ["mul", "how far order reaches (tallies, law)"], "trade": ["mul", "what trade with the clans fetches (money, markets)"], "venture": ["mul", "what a household's venture earns (money, markets)"], "prefer": ["add", "how much gatherers favour a kind of node (of: deer, bush, a find...)"],
 }
 
 const INSIGHT_RATE := 0.06
 const PRACTICE_NAMES := {"chop": "felling trees", "hunt": "hunting & butchering", "berry": "foraging berries", "build": "building",
-	"ritual": "rituals", "quarry": "quarrying stone", "explore": "scouting", "hearth": "nights by the fire", "lead": "leading others"}
+	"ritual": "rituals", "quarry": "quarrying stone", "explore": "scouting", "hearth": "nights by the fire", "lead": "leading others", "trade": "trading"}
 ## The methods the tribe can learn: config/techs.json (its _doc says what each key means).
 ## Whole numbers (era, cost) are read as ints, as the const they replaced.
 static var TECHS: Array = _load_techs()

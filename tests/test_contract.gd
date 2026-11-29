@@ -6465,6 +6465,38 @@ func test_necessity() -> void:
 	sim.techs["law"] = true
 	sim.inv._cache_fx_sig = []
 	check(o0 <= 0.0 or sim.soc.order_demand_hands() < o0 * 0.7, "tallies and law make order reach further (%.2f -> %.2f)" % [o0, sim.soc.order_demand_hands()])
+	for id in ["writing", "money", "irrigation", "iron", "markets", "state"]: check(not sim.evo.tech_def(id).is_empty(), "%s is a method" % id)
+	# money is found by the trade households already do
+	var m0: float = float(sim.evo.insight["money"])
+	sim.soc.note_trade(u, 10.0)
+	check(float(sim.evo.insight["money"]) > m0, "worth changing hands teaches money")
+	sim.evo.forbid = ["money"]
+	m0 = float(sim.evo.insight["money"])
+	sim.soc.note_trade(u, 10.0)
+	sim.evo.breakthrough("money", u)
+	check(float(sim.evo.insight["money"]) == m0 and not sim.has_tech("money"), "a forbidden method is not found (a measure's control)")
+	sim.evo.forbid = []
+	var q0: Dictionary = sim.folk.quote(sim.rivals.clans.keys()[0], "wood", 40)
+	sim.techs["money"] = true
+	sim.techs["markets"] = true
+	sim.inv._cache_fx_sig = []
+	check(sim.inv.mul("venture") > 1.5 and sim.inv.mul("trade") > 1.4, "money and markets: ventures make more, trade fetches more")
+	var q1: Dictionary = sim.folk.quote(sim.rivals.clans.keys()[0], "wood", 40)
+	check(q0.is_empty() or int(q1.values()[0]) > int(q0.values()[0]), "a clan gives more for the same wood with money (%s -> %s)" % [q0, q1])
+	# irrigation spares the fields a drought
+	sim.hz.level = "normal"
+	sim.hz.weather = "drought"
+	var dry: float = sim.hz.food_mult("farm_plot")
+	sim.techs["irrigation"] = true
+	check(sim.hz.food_mult("farm_plot") > dry, "irrigated fields do not fail in a drought (%.2f -> %.2f)" % [dry, sim.hz.food_mult("farm_plot")])
+	sim.hz.level = "off"
+	sim.soc._cache_order_t = -10.0
+	var o1: float = sim.soc.order_demand_hands()
+	sim.techs["writing"] = true
+	sim.techs["state"] = true
+	sim.inv._cache_fx_sig = []
+	sim.soc._cache_order_t = -10.0
+	check(o1 <= 0.0 or sim.soc.order_demand_hands() < o1 * 0.6, "writing and the state make order reach further still (%.2f -> %.2f)" % [o1, sim.soc.order_demand_hands()])
 
 func homeless_id_for(sim, dwellers: Array):
 	return sim.living().filter(func(o): return o.role != "child" and not o in dwellers)[0]

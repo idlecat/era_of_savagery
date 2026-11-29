@@ -23,7 +23,7 @@
 
  "weather": {
   "roll_every": [35, 60],
-  "_doc": "Effects while a weather lasts: speed, work, sight (multipliers), wet (puts out fires faster, slows their spread), dry (fires and lightning catch more easily), berries (bush yield instead of the season's), crops (multiplies building food, except crops_spare), cold/cold_hide (extra cold damage), deadly_cold (the cold can kill). era_mult: [age 1, 2, 3] multiplies the chance (a late frost and a blight grow likelier as the tribe lives by its fields).",
+  "_doc": "Effects while a weather lasts: speed, work, sight (multipliers), wet (puts out fires faster, slows their spread), dry (fires and lightning catch more easily), berries (bush yield instead of the season's), crops (multiplies building food, except crops_spare, and crops_spare_by: method -> the types it spares while known), cold/cold_hide (extra cold damage), deadly_cold (the cold can kill). era_mult: [age 1, 2, 3] multiplies the chance (a late frost and a blight grow likelier as the tribe lives by its fields).",
   "kinds": {
    "rain": {"name": "Rain", "chance": [0.35, 0.10, 0.25, 0.0], "dur": [40, 80],
     "alert": "Rain. Work outdoors goes slower.", "level": "info",
@@ -33,7 +33,7 @@
     "speed": 0.85, "work": 0.75, "sight": 0.75, "wet": true},
    "drought": {"name": "Drought", "chance": [0.0, 0.30, 0.05, 0.0], "dur": [120, 200],
     "alert": "Drought: berries wither and the fields go dry.", "level": "warn", "done": "The drought breaks.",
-    "dry": true, "berries": 0.15, "crops": 0.5, "crops_spare": ["aurochs_pen"]},
+    "dry": true, "berries": 0.15, "crops": 0.5, "crops_spare": ["aurochs_pen"], "crops_spare_by": {"irrigation": ["farm_plot"]}},
    "blizzard": {"name": "Blizzard", "chance": [0.0, 0.0, 0.04, 0.40], "dur": [35, 65],
     "warn_ahead": 15, "warn": "The sky turns white-grey - a blizzard is coming! Get everyone to the fires.",
     "alert": "Blizzard! Anyone far from a fire will freeze.", "level": "danger", "disaster": true,

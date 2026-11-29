@@ -1592,6 +1592,37 @@ Still to come on the ladder: writing, money, irrigation, iron, markets, the stat
 the done test (a long game past the town on methods it found, a tribe that doesn't find
 them held at its level's ceiling).
 
+### 14.34 The rest of the ladder, and the done test (vision_plan.md phase 2, 2026-11-29)
+
+**Six more methods, as data** (`config/techs.json`): **Writing** (tallies; it codifies the
+tribe's knowledge, insight ×1.2, order reaches ×1.15), **Money** (tallies: the clans' trade
+fetches ×1.25, a household's venture makes ×1.2), **Irrigation** (the plough: fields ×1.3,
+and a drought spares them: events.json `crops_spare_by`), **Iron** (bronze: felling and
+quarrying ×1.25, +3 ATK), **Markets** (money: ventures ×1.3, trade ×1.2), **the State**
+(law and writing: order reaches ×1.5, one more Vice-Chieftain). Two new effect stats,
+`trade` (folded into a clan's quote and a caravan's rate) and `venture` (a tavern's brew,
+a workshop's multiplier and both in `venture_income()`), and one new practice, `trade`:
+money and markets are found by the trade the households already do. Every unit of worth a
+household pays to the stores or to a workshop's household teaches `methods.trade_practice`
+(4) seconds of it (`society.gd note_trade()`), and a trade with a clan 60 (rules.json
+`folk.trade.practice`).
+
+**The done test.** `evo.forbid` (a list of methods the tribe cannot find; pacing.gd
+`--forbid=`) is the control. Seed 2 over 120 days:
+
+| | day 60 | day 80 | day 100 | day 120 | deaths | methods |
+|---|---|---|---|---|---|---|
+| all methods | 82 | 154 | 231 | 249 | 14 | 16 (all but bronze and iron) |
+| post-bronze forbidden | 75 | 140 | 157 | 173 | 10 | 8 |
+
+The control reaches the town and stalls at its ceiling (157 → 173 over the last twenty
+days). The tribe that finds the methods keeps climbing, but it doesn't reach the city's
+500 within 120 days either. So the test holds for the town's ceiling; a longer game is
+still to come for the city's. 16 seeds × 60 days: 91 people (82), deaths 4.2, none died
+out. G1: the steward's famine 13% and 13%; the canary moved nothing. Bronze is still not
+found in these games, so iron isn't either (open: copper and tin in reach, or the
+smelter's practice).
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

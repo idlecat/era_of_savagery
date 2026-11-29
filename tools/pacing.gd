@@ -2,7 +2,7 @@
 ## much went wrong (hardships, deaths) and how the tribe stood (food, people, mood). Used to
 ## see whether the game has long dead stretches or pile-ups of trouble (a director's job).
 ##
-## $GODOT --headless --path . --script res://tools/pacing.gd -- --days=20 --seed=1 --level=normal [--map=the_ford|standard...] [--out=/path.csv] [--dt=0.1] [--save=slot]
+## $GODOT --headless --path . --script res://tools/pacing.gd -- --days=20 --seed=1 --level=normal [--map=the_ford|standard...] [--out=/path.csv] [--dt=0.1] [--save=slot] [--forbid=tech,tech]
 ## (--save: the game at its end as a save slot, to open in the game: `$GODOT --path . -- --load=slot`)
 ##
 ## Autopilot: a Steward is appointed (the economy runs), dilemmas take their first option,
@@ -35,6 +35,7 @@ func _initialize() -> void:
 	sim.hz.level = a.get("level", "normal")
 	sim.new_game()
 	if a.get("storyteller", "on") == "off": sim.set_storyteller(false) # (the society alone, vision_plan 0.5)
+	if a.has("forbid"): sim.evo.forbid = Array(a["forbid"].split(",")) # (methods this tribe cannot find: the control of phase 2's done test)
 	var best = null
 	for u in sim.living():
 		if u.role == "" and (best == null or u.lv("lore") > best.lv("lore")): best = u

@@ -292,7 +292,8 @@
    "other_rate": 0.85,
    "haggle_per_lv": 0.06,
    "master_rank": "proven",
-   "master": 0.1
+   "master": 0.1,
+   "practice": 60.0
   }
  },
  "improvements": {

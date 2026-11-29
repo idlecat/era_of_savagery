@@ -120,6 +120,10 @@ it exists.
   that doesn't find them hits its level's ceiling instead.
 - *Necessity and a first rung built 2026-11-29 (society.md §14.33): practice weighed by the
   shortfall of the need a method relaxes; tallies, the plough and law as data.*
+- *The rest of the ladder built 2026-11-29 (society.md §14.34): writing, money, irrigation,
+  iron, markets, the state. Done test, seed 2 over 120 days: 249 people with the methods,
+  173 with the post-bronze ones forbidden (`evo.forbid`), stalled at the town. Still open:
+  the city's ceiling in a longer game, and bronze, which these games never find.*
 
 **Phase 3: every actor on one rule, at two resolutions.**
 - Move the year's solve from `tools/society_calc.gd` into `society_model.gd`, stepped by

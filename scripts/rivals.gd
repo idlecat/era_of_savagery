@@ -1125,7 +1125,7 @@ func _traders(c: Dictionary, dt: float) -> void:
 func trader_arrived(p: E.Predator) -> void:
 	var c: Dictionary = clans[p.clan]
 	var ctr: Dictionary = C["traders"]
-	var rate: float = (1.0 + (float(ctr["trusted_bonus"]) if c["relation"] >= float(ctr["trusted_at"]) else 0.0)) * sim.folk.haggle(home_trader()) * sim.struct_mul("trade_rate") # our best trader bargains; a trading post pays
+	var rate: float = (1.0 + (float(ctr["trusted_bonus"]) if c["relation"] >= float(ctr["trusted_at"]) else 0.0)) * sim.folk.haggle(home_trader()) * sim.struct_mul("trade_rate") * sim.inv.mul("trade") # our best trader bargains; a trading post pays; money
 	var sells: String = c["sells"]
 	var wants: String = c["wants"]
 	var offers: Array = [
@@ -1190,6 +1190,7 @@ func _trade_resolve(id: String, idx: int) -> String:
 	sim.give(o["get"])
 	var haggler = home_trader()
 	if haggler: sim.gain_xp(haggler, "trade", 8)
+	if haggler: sim.evo.practice(haggler, "trade", float(sim.folk.F["trade"]["practice"]))
 	var known := teachable(id)
 	if not known.is_empty() and randf() < float(C["traders"]["learn_chance"]): # watching strangers work teaches a little
 		sim.evo.seed(known[0], float(C["traders"]["learn"]), null)

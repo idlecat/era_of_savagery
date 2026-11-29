@@ -351,7 +351,7 @@ func quote(id: String, res: String, amt: int, trader: E.Unit = null) -> Dictiona
 	var c: Dictionary = sim.rivals.clans[id]
 	var sells: String = c["sells"]
 	if res == sells: return {}
-	var v: float = amt * float(VALUE[res]) * (float(F["trade"]["wanted"]) if res == c["wants"] else 1.0) * rate(id) * haggle(trader)
+	var v: float = amt * float(VALUE[res]) * (float(F["trade"]["wanted"]) if res == c["wants"] else 1.0) * rate(id) * haggle(trader) * sim.inv.mul("trade")
 	return {sells: maxi(1, roundi(v / float(VALUE[sells])))}
 
 func send_trader(u: E.Unit, id: String, res: String, amt: int) -> String:
@@ -416,6 +416,7 @@ func do_trade(u: E.Unit, j: Dictionary, dt: float) -> void:
 				var what := "%d %s" % [got.values()[0], tr(got.keys()[0])]
 				sim.add_log(tr("%s is back from the %s: %d %s traded for %s.") % [tr(u.name), tr(c["name"]), j["give"][res], tr(res), what], "story", [u])
 				sim.remember(u, tr("traded with the %s on Day %d") % [tr(c["name"]), sim.day()], 5)
+				sim.evo.practice(u, "trade", float(F["trade"]["practice"]))
 				lift(2.0)
 
 ## For the LLM prompts and the saga.

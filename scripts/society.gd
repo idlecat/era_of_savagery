@@ -578,13 +578,18 @@ func _brew(dt: float) -> void:
 			sim.stock["food"] -= f
 			sim.note_food("out", "brewed", f)
 			var g := str(S["comfort"]["good"])
-			var made := float(bw["goods"]) * dt / D.DAY_LEN
+			var made: float = float(bw["goods"]) * sim.inv.mul("venture") * dt / D.DAY_LEN # (money and markets: a venture sells, so makes, more)
 			sim.stock[g] = float(sim.stock.get(g, 0.0)) + made
 			note_yield(g, made)
 			var owner = sim.unit_by_id(s.household)
 			if owner != null and not owner.dead:
 				owner.purse += made * price_of(g) - f * price_of("food")
 				public_purse += f * price_of("food")
+
+## Worth changing hands teaches trading (phase 2: money and markets are found by the trade
+## the households already do): `value` paid by u, at methods.trade_practice a unit of worth.
+func note_trade(u: E.Unit, value: float) -> void:
+	if value > 0.0: sim.evo.practice(u, "trade", value * float(S["methods"]["trade_practice"]))
 
 ## What a venture of type t would bring its household a day now (§15.4): a tavern its
 ## brewing's margin while food is plentiful; a workshop its fee on the makers at its good
@@ -594,13 +599,13 @@ func venture_income(t: String) -> float:
 	if sd.has("brew"):
 		var bw: Dictionary = sd["brew"]
 		if food_security() < float(bw["secure"]): return 0.0
-		return float(bw["goods"]) * price_of(str(S["comfort"]["good"])) - float(bw["food"]) * price_of("food")
+		return float(bw["goods"]) * sim.inv.mul("venture") * price_of(str(S["comfort"]["good"])) - float(bw["food"]) * price_of("food")
 	if sd.has("workshop"):
 		var ws: Dictionary = sd["workshop"]
 		var g := str(ws["good"])
 		if not GOODS.has(g): return 0.0
 		var makers := minf(float(hands_now().get(g, 0)), float(ws["hands"]))
-		var pieces := float(S["work"]["job_secs"]) / float(GOODS[g]["work"]) * float(ws["mult"])
+		var pieces: float = float(S["work"]["job_secs"]) / float(GOODS[g]["work"]) * float(ws["mult"]) * sim.inv.mul("venture")
 		return makers * pieces * float(ws["fee"]) * price_of(g)
 	return 0.0
 
@@ -1105,6 +1110,7 @@ func _hand_out() -> void:
 				if payer.purse < cost: continue # (can't pay: goes without)
 				payer.purse -= cost
 				public_purse += cost
+				note_trade(payer, cost)
 			u.goods[g] = float(u.goods.get(g, 0.0)) + 1.0
 			sim.stock[g] = float(sim.stock[g]) - 1.0
 		_cache_owned_t = -1.0
@@ -1240,7 +1246,7 @@ func do_craft(u: E.Unit, j: Dictionary, dt: float) -> void:
 	u.doing = str(gd["doing"])
 	var ws: Dictionary = D.STRUCTURES[hut.type].get("workshop", {})
 	var at_shop: bool = str(ws.get("good", "")) == str(j.get("good", ""))
-	j["t"] = float(j.get("t", 0.0)) + dt * sim.work_mul(u) * sim.skill_mult(u.lv(str(gd["skill"]))) * known_mult(u, str(j.get("good", ""))) * (float(ws["mult"]) if at_shop else 1.0)
+	j["t"] = float(j.get("t", 0.0)) + dt * sim.work_mul(u) * sim.skill_mult(u.lv(str(gd["skill"]))) * known_mult(u, str(j.get("good", ""))) * (float(ws["mult"]) * sim.inv.mul("venture") if at_shop else 1.0)
 	if float(j["t"]) < float(gd["work"]): return
 	j["t"] = 0.0
 	if not sim.spend(gd["cost"]):
@@ -1256,6 +1262,7 @@ func do_craft(u: E.Unit, j: Dictionary, dt: float) -> void:
 			var fee := minf(maxf(0.0, u.purse), float(ws["fee"]) * price_of(g))
 			u.purse -= fee
 			owner.purse += fee
+			note_trade(owner, fee)
 	sim.gain_xp(u, str(gd["skill"]), 1.0)
 	if float(j.get("shift_end", INF)) <= sim.time:
 		u.inside = -1

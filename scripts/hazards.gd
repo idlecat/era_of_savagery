@@ -89,8 +89,16 @@ func food_mult(type: String) -> float:
 	var m := 1.0
 	var y: Dictionary = C["seasons"]["yields"]
 	if y.has(type): m = float(y[type][season_idx()])
-	if wk().has("crops") and not (type in wk().get("crops_spare", [])): m *= float(wk()["crops"])
+	if wk().has("crops") and not (type in wk().get("crops_spare", [])) and not _spared_by(type): m *= float(wk()["crops"])
 	return m * winter_mod("food")
+
+## A known method spares this weather's harm to buildings of `type` (crops_spare_by:
+## irrigation keeps the fields green through a drought).
+func _spared_by(type: String) -> bool:
+	var by: Dictionary = wk().get("crops_spare_by", {})
+	for tid in by:
+		if sim.has_tech(tid) and type in by[tid]: return true
+	return false
 
 func spoil_mult() -> float:
 	return float(C["seasons"]["spoil"][season_idx()]) * winter_mod("spoil") if on() else 1.0

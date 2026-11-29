@@ -27,6 +27,7 @@ var traditions := {} # id -> day adopted
 var era := 1
 var pending_era := 0 # era whose dilemma event is waiting to fire
 var spread_t := 0.0
+var forbid: Array = [] # tech ids this tribe cannot find (a game master's, or a measure's control: vision_plan phase 2's done test)
 var _cache_by_activity := {} # activity -> the techs that its work advances (in D.TECHS order)
 
 func _init(s) -> void:
@@ -90,7 +91,7 @@ func practice(u: E.Unit, activity: String, amount: float) -> void:
 	for t in _cache_by_activity.get(activity, []): # (only the techs this work advances)
 		var id: String = t["id"]
 		var w: float = t["practice"].get(activity, 0.0)
-		if w <= 0.0 or sim.has_tech(id) or not prereqs_met(t): continue
+		if w <= 0.0 or sim.has_tech(id) or not prereqs_met(t) or id in forbid: continue
 		var pts: float = amount * w * D.INSIGHT_RATE * sim.inv.mul("insight", id) * sim.soc.necessity(t) # (necessity: more while the need it relaxes is short, phase 2)
 		insight[id] += pts
 		contrib[id][u.id] = contrib[id].get(u.id, 0.0) + pts
@@ -115,7 +116,7 @@ func _top_contributor(id: String, fallback: E.Unit) -> E.Unit:
 
 ## A tech becomes known. how: "invented" (practice/research) or "taught" (lore).
 func breakthrough(id: String, inventor: E.Unit, how := "invented") -> void:
-	if sim.has_tech(id): return
+	if sim.has_tech(id) or id in forbid: return
 	var t := tech_def(id)
 	sim.techs[id] = true
 	insight[id] = float(t["cost"])
