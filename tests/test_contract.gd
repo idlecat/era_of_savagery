@@ -6121,9 +6121,9 @@ func test_households_purses() -> void:
 		if o != u: o.job = {}
 	sim.soc.public_purse = 0.0
 	u.job = {"type": "gather", "res": "wood"}
-	sim.soc.last = {"wood": 2.0}
 	sim.soc._pay(60.0)
-	var earned: float = 2.0 * sim.soc.productivity(u, "wood")
+	var earned: float = sim.soc.work_value(u, "wood") * 60.0 / float(sim.soc.S["work"]["job_secs"])
+	check(earned > 0.0 and absf(sim.soc.work_value(u, "wood") - sim.soc.rate_of("wood") * sim.soc.price_of("wood") * sim.soc.productivity(u, "wood")) < 1e-6, "a woodcutter's day is worth the wood it brings in, at the trade price (%.1f)" % earned)
 	check(absf(u.purse - earned * 0.4) < 1e-4 and absf(sim.soc.public_purse - earned * 0.6) < 1e-4, "a day's work: they keep their share, the rest is tribute (%.2f, %.2f)" % [u.purse, sim.soc.public_purse])
 	check(sim.soc.gini() > 0.5, "one purse among empty ones is unequal (%.2f)" % sim.soc.gini())
 	var hs: Dictionary = sim.soc.summary()["households"]
@@ -6133,6 +6133,54 @@ func test_households_purses() -> void:
 	SaveGame.decode_into(sim2, data)
 	check(absf(sim2.unit_by_id(u.id).purse - u.purse) < 1e-6 and absf(sim2.soc.public_purse - sim.soc.public_purse) < 1e-6, "purses are saved")
 	check(sim.policy.C["policies"].has("tribute"), "the Council sets the tribute")
+	# stage 3: what purses buy (society.md §15.4)
+	var hut = sim.structures.filter(func(x): return x.type == "hut" and x.built and sim.ours(x))[0]
+	var cap: int = int(D.STRUCTURES["hut"]["cap"])
+	var dwellers: Array = sim.living().filter(func(o): return o.role != "child").slice(0, cap)
+	for o in sim.living(): o.home_id = -1
+	for o in dwellers: o.home_id = hut.id
+	for o in sim.living(): o.purse = 0.0
+	var rich = dwellers[0]
+	sim.stock["wood"] = 500.0
+	sim.stock["stone"] = 500.0
+	var opts: Array = sim.upgrades_for(hut).filter(func(o): return o["why"] == "")
+	check(not opts.is_empty(), "a hut can be enlarged")
+	var cost_v: float = sim.soc.cost_value({"wood": opts[0]["wood"], "stone": opts[0]["stone"]})
+	rich.purse = cost_v * 1.4
+	sim.soc._own_t = 999.0
+	check(sim.soc.household_builds(0.0) == null, "a purse short of the margin waits")
+	rich.purse = cost_v * 2.0
+	sim.soc._own_t = 999.0
+	var did = sim.soc.household_builds(0.0)
+	check(did == rich and hut.reno and hut.household == rich.id, "a household whose home is full enlarges it from its purse, and owns it")
+	check(absf(rich.purse - cost_v) < 1e-4, "paying what it costs at the trade prices (%.1f left)" % rich.purse)
+	check(sim.log_lines[0]["text"].contains(sim.tr(rich.name)), "the chronicle names the family")
+	var own = sim.add_structure("hut", sim.dry_spot(D.VILLAGE + Vector2(-320, 200)))
+	sim.complete_structure(own, null)
+	own.household = homeless_id_for(sim, dwellers).id
+	var sleeper = homeless_id_for(sim, dwellers)
+	sleeper.pos = own.pos + Vector2(40, 0)
+	sim.pick_bed(sleeper)
+	check(sleeper.bed_id == own.id and sleeper.home_id == own.id, "a household sleeps in the home it owns, and that is its home by day too")
+	sim.wake(sleeper)
+	sleeper.home_id = -1
+	own.household = -1
+	# the planner's new home: its household pays its share, the public purse the rest
+	var homeless = sim.living().filter(func(o): return o.role != "child" and not o in dwellers)[0]
+	homeless.purse = 100.0
+	sim.soc.public_purse = 100.0
+	var site = sim.place_structure("hut", sim.dry_spot(D.VILLAGE + Vector2(300, -260)))
+	var hv: float = sim.soc.cost_value({"wood": D.STRUCTURES["hut"]["wood"], "stone": D.STRUCTURES["hut"].get("stone", 0)})
+	var buyer = sim.soc.fund_build(site, {"wood": D.STRUCTURES["hut"]["wood"], "stone": D.STRUCTURES["hut"].get("stone", 0)})
+	check(buyer == homeless and site.household == homeless.id, "a new home is paid for by the household without a bed of its own (%s)" % (buyer.name if buyer else "nobody"))
+	check(absf(homeless.purse - (100.0 - hv * sim.soc.keep_now())) < 1e-4 and absf(sim.soc.public_purse - (100.0 - hv * (1.0 - sim.soc.keep_now()))) < 1e-4, "its share what it keeps; the public purse the rest")
+	var shrine = sim.place_structure("totem_shrine", sim.dry_spot(D.VILLAGE + Vector2(-300, -260)))
+	if shrine:
+		var pp: float = sim.soc.public_purse
+		check(sim.soc.fund_build(shrine, {"wood": 10}) == null and sim.soc.public_purse < pp, "a public work is the public purse's")
+
+func homeless_id_for(sim, dwellers: Array):
+	return sim.living().filter(func(o): return o.role != "child" and not o in dwellers)[0]
 
 ## A tribe whose only want is wood: food, stone, comfort and the rites covered, the woodpile
 ## empty (the society model prices every need; a test of a woodcutter needs wood to pay best).

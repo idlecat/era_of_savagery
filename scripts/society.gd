@@ -532,21 +532,115 @@ func earn_factor(u: E.Unit) -> float:
 func steward_places(u: E.Unit) -> bool:
 	return fposmod(float(u.id) * 0.6180339887, 1.0) < civic_now()
 
-## Book a round's work into the purses (§15.2): each grown-up at a priced work earns its price
-## (the last round's weights) times their productivity, a full-time hand's day per job_secs;
-## they keep keep_now() of it and the rest is tribute to the public purse.
+## What a full-time hand's day at choice c brings in, at the trade prices (price_of): a
+## gatherer's at its measured rate, a maker's goods, and any other work (the rites, building,
+## healing, order...) the tribe's output per grown-up a day. Times their productivity.
+func work_value(u: E.Unit, c: String) -> float:
+	var v: float
+	if GOODS.has(c): v = float(S["work"]["job_secs"]) / float(GOODS[c]["work"]) * price_of(c)
+	elif S["work"]["rates"].has(c) and not c in ["tools", "cloth", "pots"]: v = rate_of(c) * price_of(c)
+	else: v = wage()
+	return v * productivity(u, c)
+
+## The tribe's output per grown-up a day, at the trade prices: what any work is worth that
+## brings in no goods of its own.
+func wage() -> float:
+	return output_per_head() * float(sim.living().size()) / maxf(1.0, float(_grown_ups()))
+
+## Book a round's work into the purses (§15.2): each grown-up at a work earns what it brings
+## in (work_value), a full-time hand's day per job_secs; they keep keep_now() of it and the
+## rest is tribute to the public purse.
 func _pay(dt: float) -> void:
-	if last.is_empty(): return
 	var k := keep_now()
 	var per := dt / float(S["work"]["job_secs"])
 	for u in sim.living():
 		if u.role == "child" or u.job.get("leisure", false): continue
 		var c := choice_of(u.job)
-		if c == "" or not last.has(c): continue
-		var earned := float(last[c]) * productivity(u, c) * per
+		if c == "": continue
+		var earned := work_value(u, c) * per
 		if earned <= 0.0: continue
 		u.purse += earned * k
 		public_purse += earned * (1.0 - k)
+
+# ------------------------------------------------------------------ households, stage 3: what purses buy (§15.4)
+## The worth of a cost in materials, at the trade prices.
+func cost_value(cost: Dictionary) -> float:
+	var v := 0.0
+	for r in cost: v += float(cost[r]) * price_of(r)
+	return v
+
+## Whether a building of this type is a home, owned by a household (households.private.types).
+func is_private(type: String) -> bool:
+	return type in S["households"]["private"]["types"]
+
+## How many live in each home (u.home_id), by its id.
+func residents() -> Dictionary:
+	var out := {}
+	for u in sim.living():
+		if u.home_id >= 0: out[u.home_id] = int(out.get(u.home_id, 0)) + 1
+	return out
+
+## Who pays for a home at s: the household that will live in it, the richest grown-up of its
+## settlement crowded in a full home or without a bed of their own (null: none).
+func home_buyer(s: E.Structure) -> E.Unit:
+	var lives := residents()
+	var at: Vector2 = sim.settlement_of(s.pos)
+	var best: E.Unit = null
+	for u in sim.people_of(at):
+		if u.role == "child": continue
+		var h = sim.struct_by_id(u.home_id) if u.home_id >= 0 else null
+		var crowded: bool = h == null or (h == s) or int(lives.get(h.id, 0)) >= int(D.STRUCTURES[h.type].get("cap", 0))
+		if not crowded: continue
+		if best == null or u.purse > best.purse or (u.purse == best.purse and u.id < best.id): best = u
+	return best
+
+## Pay for a building raised or enlarged by the commons' planner (improve.gd): a home's buyer
+## pays their share (what they keep) and owns it; the public purse pays the rest, and all of a
+## public work. Returns who paid for it as a household, or null.
+func fund_build(s: E.Structure, cost: Dictionary) -> E.Unit:
+	var v := cost_value(cost)
+	var buyer: E.Unit = null
+	var share := 0.0
+	if is_private(s.upgrade if s.upgrade != "" else s.type):
+		buyer = home_buyer(s)
+		share = v * keep_now()
+		if buyer == null or share <= 0.0 or buyer.purse < share:
+			buyer = null
+			share = 0.0
+	if buyer:
+		buyer.purse -= share
+		s.household = buyer.id
+	public_purse = maxf(0.0, public_purse - (v - share))
+	return buyer
+
+## A household whose home is full and whose purse holds margin times what enlarging it costs
+## enlarges it by itself (§15.4: a better home, more room for the kin). The richest first, one
+## at a time. Returns who did, or null.
+var _own_t := 0.0
+func household_builds(dt: float) -> E.Unit:
+	_own_t += dt
+	var pc: Dictionary = S["households"]["private"]
+	if _own_t < float(pc["every"]): return null
+	_own_t = 0.0
+	if keep_now() <= 0.0 or sim.rest_time(): return null
+	var lives := residents()
+	var rich: Array = sim.living().filter(func(u): return u.role != "child" and u.home_id >= 0 and u.purse > 0.0)
+	rich.sort_custom(func(a, b): return a.purse > b.purse or (a.purse == b.purse and a.id < b.id))
+	for u in rich:
+		var h = sim.struct_by_id(u.home_id)
+		if h == null or not sim.ours(h) or not h.built or h.reno or not is_private(h.type): continue
+		if int(lives.get(h.id, 0)) < int(D.STRUCTURES[h.type].get("cap", 0)): continue # (room enough at home)
+		for o in sim.upgrades_for(h):
+			if o["why"] != "": continue
+			var cost := {"wood": o["wood"], "stone": o["stone"]}
+			var v := cost_value(cost)
+			if u.purse < v * float(pc["margin"]) or not sim.can_afford(cost): continue
+			if sim.upgrade(h.id, o["to"]) != "": continue
+			u.purse -= v
+			h.household = u.id
+			sim.add_log(sim.tr("%s's family enlarges their home into a %s.") % [sim.tr(u.name), sim.tr(D.STRUCTURES[o["to"]]["name"])], "build", [u])
+			return u
+	return null
 
 ## The spread of the purses, 0 (all alike) to 1 (one holds all): the Gini of the grown-ups'.
 func gini() -> float:
@@ -750,6 +844,7 @@ func tick(dt: float) -> void:
 	if _round_t >= float(sim.RULES["vice"]["every"]):
 		round_start(_round_t)
 		_round_t = 0.0
+	household_builds(dt)
 	_wear_t += dt
 	if _wear_t < 1.0: return
 	var step := _wear_t
@@ -1158,6 +1253,7 @@ func _purses_total() -> float:
 func summary() -> Dictionary:
 	return {"level": level(), "weights": last.duplicate(), "rates": rate.duplicate(), "income": income.duplicate(), "horizon_days": horizon().size(),
 		"standard": standard(), "wealth": wealth(), "output_per_head": output_per_head(),
-		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini()},
+		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini(), "wage": wage(),
+			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size()},
 		"coverage": {"comfort": comfort_coverage(), "spirit": spirit_coverage(), "order": order_coverage(), "safety": safety_coverage(), "tools": coverage_of("tools"), "cloth": coverage_of("cloth")},
 		"food_security": food_security()}

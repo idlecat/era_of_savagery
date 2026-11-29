@@ -87,7 +87,8 @@ their own interest. The order stays §15.10's:
   order, the Steward's share fading, a tribute policy. *Built 2026-11-28 (society.md §14.26), with risk as a
   cost of a choice; balance-neutral.*
 - **Stage 3, spending:** home upgrades, the tavern, workshops; public works by price and
-  payback from the public purse.
+  payback from the public purse. *Homes bought and owned built 2026-11-28 (society.md
+  §14.27): families enlarge full homes from their purses, and growth follows them.*
 - **Stage 4, owned goods and traded prices:** a market where they meet.
 - **Stage 5, the consequences:** envy and the Gini, leaving, disputes as dilemmas,
   patronage.

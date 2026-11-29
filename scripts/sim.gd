@@ -2438,10 +2438,14 @@ func pick_bed(u: E.Unit) -> void:
 		var cap: int = int(D.STRUCTURES[s.type]["cap"])
 		var used: int = int(taken.get(s.id, 0)) - (1 if u.bed_id == s.id else 0)
 		if used >= cap: continue
+		if s.household == u.id: # (their household's own home first, while it has room)
+			best = s
+			break
 		if best == null or s.pos.distance_to(near) < best.pos.distance_to(near): best = s # beds at home first
 	_bed_left(u)
 	if best and best.pos.distance_to(u.pos) < BED_FAR:
 		u.bed_id = best.id
+		u.home_id = best.id
 		_bed_taken(u)
 		u.bed_pos = best.pos + Vector2(0, 6)
 		return
@@ -3392,6 +3396,7 @@ func demolish(id: int) -> String:
 		if u.bed_id == s.id:
 			u.bed_id = -1
 			u.bed_pos = null
+		if u.home_id == s.id: u.home_id = -1
 		if u.job.get("struct_id", -1) == s.id: set_job(u, {})
 	if s.type == "aurochs_pen": oxen = mini(oxen, OX_PER_PEN * maxi(0, structures.filter(func(o): return o != s and o.built and ours(o) and o.type == "aurochs_pen").size()))
 	structures.erase(s)

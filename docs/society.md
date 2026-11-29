@@ -1395,6 +1395,34 @@ still farms (42 of 136 in the fields at day 110, none in winter), keep 0.6, civi
 Steward placing 79 of 150, purses with a Gini of 0.37 and a public purse twice their sum,
 which nothing spends yet (stage 3).
 
+### 14.27 Households, stage 3 (first part): homes bought and owned (2026-11-28)
+
+**A purse is in goods now.** Stage 2 booked a hand's earnings in the planner's price units
+(V × N × ΔB), which scale with the tribe and can't buy wood. A hand's day is now worth what it
+brings in at the trade prices (`society.gd work_value`: a gatherer's day at its measured rate,
+a maker's goods, and any other work the tribe's output per grown-up a day, `wage()`); they
+keep `keep` of it. So a purse buys materials at the same prices (`cost_value`).
+
+**Homes are private** (`households.private.types`: hut, large hut, longhouse;
+`E.Structure.household`). When the planner raises or enlarges a home, the household that
+will live in it (the richest of its settlement without a home of its own, or crowded in a
+full one) pays its share `keep` of the materials and owns it; the public purse pays the rest,
+and all of a public work (`fund_build`). A household sleeps in the home it owns first, and
+its home is kept by day (`u.home_id`; `bed_id` is tonight's bed only, which is why the first
+cut found no one at home by day and no household ever built). **A household whose home is
+full and whose purse holds `margin` (1.5) times the cost enlarges it by itself**, the richest
+first, one every 20 s (`household_builds`), and the chronicle names the family.
+
+What it does: beds the planner didn't plan, so growth follows the families who can pay. 16
+seeds × 60 days: 80 people at day 60 on average (72.5 before), deaths 3.6 (4.5), none died
+out, but a wider spread (53 to 119). The 120-day city runs: seed 2 reaches 213 people
+(150), its families raising longhouses from day 80 (beds 97 → 259) and the tribe a town with
+29 homes owned, though its stores are low at the end (109 food for 213 in winter); seed 3
+grows as before (119 against 120). G1's 12-day games are a band (keep 0), so they don't move
+(the canary agrees). Still to come in stage 3: the tavern with brewing, workshops, and public
+works paid from the public purse by their payback (it holds more than all the purses and buys
+nothing yet).
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's
@@ -1600,6 +1628,7 @@ game), and the baseline rewritten.
    Steward's share fading, a tribute policy. Check that a self-interested town still farms
    (food's price must rise fast enough when stores fall). *Built 2026-11-28 (§14.26), with risk as a cost; a town of
    150 still farms. Leisure stays 0 (H6).*
+   Stage 3's first part, homes bought and owned by households, *built 2026-11-28 (§14.27)*.
 3. **Spending**: home upgrades, then the tavern with brewing, then workshops; public works
    by price and payback from the public purse (walls, roads).
 4. **Owned goods and traded prices**: tools, cloth and pots owned by households, prices that

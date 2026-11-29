@@ -245,7 +245,12 @@ func _build(r: Dictionary, speech: String, by: String) -> void:
 		return
 	if r.has("upgrade"):
 		var t = _upgrade_target(r)
-		if t == null or sim.upgrade(t.id, st) != "": return
+		if t == null: return
+		var ucost := {}
+		for o in sim.upgrades_for(t):
+			if o["to"] == st: ucost = {"wood": o["wood"], "stone": o["stone"]}
+		if sim.upgrade(t.id, st) != "": return
+		sim.soc.fund_build(t, ucost) # (who pays: a home's household its share, the public purse the rest)
 		sites.append(t.id)
 		_note(st, str(r.get("reason", "")), speech, by, r["upgrade"])
 		return
@@ -254,8 +259,11 @@ func _build(r: Dictionary, speech: String, by: String) -> void:
 	_place(st, p, str(r.get("reason", "")), speech, by)
 
 func _place(st: String, p: Vector2, reason: String, speech: String, by: String) -> void:
+	var cost: Dictionary = sim.place_cost(st, 0.0)
 	var s: E.Structure = sim.place_structure(st, p)
 	if s == null: return
+	var buyer = sim.soc.fund_build(s, {"wood": cost["wood"], "stone": cost["stone"]}) # (who pays: a home's household its share, the public purse the rest)
+	if buyer: sim.add_log(sim.tr("%s's family pays its share of the new %s, and it will be theirs.") % [sim.tr(buyer.name), sim.tr(D.STRUCTURES[st]["name"])], "build", [buyer])
 	sites.append(s.id)
 	_note(st, reason, speech, by)
 
