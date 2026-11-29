@@ -8,20 +8,20 @@
  },
  "policies": {
   "steward": {
-   "near_miss": 0.5,
+   "near_miss": 1.0,
    "famine": 0.0,
-   "deaths": 1.5,
+   "deaths": 0.0,
    "starved": 0.0,
-   "killed": 1.5,
+   "killed": 0.0,
    "left": 0.0,
-   "empty": 0.15,
-   "min_food": 0.095,
+   "empty": 0.4,
+   "min_food": 0.005,
    "sealed": 3.0,
    "interrupts": 1.5,
-   "pauses": 0.18,
-   "gap": 1.05,
+   "pauses": 0.185,
+   "gap": 0.8,
    "era2": 1.0,
-   "ranks": 1.0,
+   "ranks": 2.5,
    "craft_gate": 1.0
   },
   "feaster": {
@@ -31,14 +31,14 @@
    "starved": 0.0,
    "killed": 0.5,
    "left": 0.0,
-   "empty": 1.75,
-   "min_food": 0.0,
+   "empty": 0.4,
+   "min_food": 0.01,
    "sealed": 4.0,
-   "interrupts": 2.5,
+   "interrupts": 2.0,
    "pauses": 0.205,
-   "gap": 0.6,
+   "gap": 0.75,
    "era2": 1.0,
-   "ranks": 3.5,
+   "ranks": 2.5,
    "craft_gate": 1.0
   }
  }

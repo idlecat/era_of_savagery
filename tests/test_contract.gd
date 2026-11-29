@@ -67,7 +67,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests
 	var only: Array = []
 	for a in OS.get_cmdline_user_args():
@@ -3426,7 +3426,7 @@ func test_policies() -> void:
 	print("\n== The Council's policies (config/policies.json) ==")
 	var sim = _new_sim()
 	var P = sim.policy
-	check(P.open_ids().size() == 6 and P.chosen["way_of_life"] == "mixed" and P.chosen["clans"] == "wary", "six policies, each with its default way (%s)" % str(P.summary()))
+	check(P.open_ids().size() == 7 and P.chosen["way_of_life"] == "mixed" and P.chosen["clans"] == "wary" and P.chosen["tribute"] == "custom", "seven policies, each with its default way (%s)" % str(P.summary()))
 	check(P.effects().is_empty(), "the default ways change nothing: the base game")
 	check(P.block("way_of_life", "tillers") != "", "Tillers need Farming first")
 	check(P.set_choice("nonsense", "x") != "" and P.set_choice("forest", "nonsense") != "", "unknown policies and choices are refused")
@@ -6059,6 +6059,80 @@ func test_households_choice() -> void:
 	check(sim.soc.choose_for(u, {"food": 1.0, "wood": 3.0}, {}, false) == "wood", "but not from work worth far more")
 	check(sim.soc.choose_for(u, w, {"food": true, "wood": true}) == "rites", "what can't be done is skipped: the next best")
 	check(sim.soc.choose_for(u, {"food": 0.0}) == "", "nothing worth a hand: rest")
+	# stage 2: risk is a cost (society.md §15.3 cost_u), measured from the harm done at a work
+	u.fatigue = 0.0
+	sim.soc.risk.clear()
+	u.job = {"type": "gather", "res": "wood"}
+	var hp0: float = u.hp
+	sim.hurt_unit(u, u.max_hp * 0.3, null)
+	u.hp = hp0
+	sim.soc._risk_s["wood"] = 600.0
+	sim.soc._measure_risk()
+	check(float(sim.soc.risk.get("wood", 0.0)) > 0.0 and not sim.soc.risk.has("food"), "harm at a work is measured as its risk (%s)" % str(sim.soc.risk))
+	sim.soc.risk = {"food:deer": 0.2}
+	sim.soc.new_food_kind = "bush"
+	check(sim.soc.risk_cost(u, "food") == 0.0, "food's risk is by kind: the berry bush doesn't carry the hunt's")
+	sim.soc.new_food_kind = "deer"
+	check(sim.soc.risk_cost(u, "food") > 0.0, "the hunt does")
+	sim.soc.risk = {"wood": 0.05}
+	check(sim.soc.choose_for(u, {"food": 1.0, "wood": 1.3}, {}, false) == "food", "a risky work is worth less: its risk costs its worth (%.2f)" % sim.soc.risk_cost(u, "wood"))
+	check(sim.soc.choose_for(u, {"wood": 0.4}, {}, false) == "", "and not taken at all when the risk costs more than it is worth: rest")
+	u.traits = []
+	var plain: float = sim.soc.risk_cost(u, "wood")
+	u.traits = ["belligerent"]
+	check(sim.soc.risk_cost(u, "wood") < plain, "the belligerent fear it less")
+	u.traits = ["cautious"]
+	check(sim.soc.risk_cost(u, "wood") > plain, "the cautious more")
+	sim.soc.risk.clear()
+
+## Households stage 2 (society.md §15.2-§15.3): what a household keeps, its care for the
+## commons, its purse, and the Steward's share fading with size.
+func test_households_purses() -> void:
+	print("\n== Households, stage 2: purses and civic ==")
+	var sim = _new_sim()
+	var u = sim.living().filter(func(o): return o.role == "")[0]
+	u.traits = []
+	check(sim.soc.level() == "band" and sim.soc.keep_now() == 0.0, "a band shares all: it keeps nothing")
+	check(sim.soc.civic_now() > 0.95 and sim.soc.earn_factor(u) > 0.95, "and cares for the commons: the first cut's limit (%.2f)" % sim.soc.earn_factor(u))
+	check(sim.living().all(func(o): return sim.soc.steward_places(o)), "so the Steward places everyone")
+	var S: Dictionary = sim.soc.S.duplicate(true)
+	S["households"]["civic"]["n0"] = 4.0 # (a tribe this size is past face to face)
+	S["households"]["keep"]["band"] = 0.4
+	S["households"]["civic"]["order"] = 0.0 # (order's coverage lifts it: here the size alone)
+	sim.soc.S = S
+	var c1: float = sim.soc.civic_now()
+	check(c1 < 0.5, "past a face-to-face size, care for the commons falls (%.2f)" % c1)
+	var placed: int = sim.living().filter(func(o): return sim.soc.steward_places(o)).size()
+	check(placed > 0 and placed < sim.living().size(), "and the Steward places only a share of the idle; the rest choose for themselves (%d of %d)" % [placed, sim.living().size()])
+	u.traits = ["devout"]
+	var dev: float = sim.soc.civic_of(u)
+	u.traits = ["lazy"]
+	check(dev > sim.soc.civic_of(u), "the devout care more than the lazy")
+	u.traits = []
+	var f: float = sim.soc.earn_factor(u)
+	check(absf(f - (0.4 + 0.6 * c1)) < 1e-6, "a work's worth to them: what they keep, and their care for what goes to all (%.2f)" % f)
+	check(sim.soc.choose_for(u, {"food": 1.0, "wood": 1.0}, {}, false) == sim.soc.choose_for(u, {"food": 1.0, "wood": 1.0}, {}, false), "same prices, same pick")
+	S["households"]["leisure"] = 0.5
+	check(sim.soc.choose_for(u, {"food": 1.0}, {}, false) == ("" if f <= 0.5 else "food"), "work worth no more than an idle hour is not taken (factor %.2f)" % f)
+	S["households"]["leisure"] = 0.0
+	# purses: the worth of their work, kept and given
+	for o in sim.living():
+		o.purse = 0.0
+		if o != u: o.job = {}
+	sim.soc.public_purse = 0.0
+	u.job = {"type": "gather", "res": "wood"}
+	sim.soc.last = {"wood": 2.0}
+	sim.soc._pay(60.0)
+	var earned: float = 2.0 * sim.soc.productivity(u, "wood")
+	check(absf(u.purse - earned * 0.4) < 1e-4 and absf(sim.soc.public_purse - earned * 0.6) < 1e-4, "a day's work: they keep their share, the rest is tribute (%.2f, %.2f)" % [u.purse, sim.soc.public_purse])
+	check(sim.soc.gini() > 0.5, "one purse among empty ones is unequal (%.2f)" % sim.soc.gini())
+	var hs: Dictionary = sim.soc.summary()["households"]
+	check(hs.has("keep") and hs.has("civic") and hs.has("public_purse") and hs.has("gini"), "a game master reads the households")
+	var data: Dictionary = SaveGame.encode(sim)
+	var sim2 = _new_sim()
+	SaveGame.decode_into(sim2, data)
+	check(absf(sim2.unit_by_id(u.id).purse - u.purse) < 1e-6 and absf(sim2.soc.public_purse - sim.soc.public_purse) < 1e-6, "purses are saved")
+	check(sim.policy.C["policies"].has("tribute"), "the Council sets the tribute")
 
 ## A tribe whose only want is wood: food, stone, comfort and the rites covered, the woodpile
 ## empty (the society model prices every need; a test of a woodcutter needs wood to pay best).

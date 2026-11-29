@@ -35,6 +35,11 @@ func _initialize() -> void:
 		t += 0.1
 	var soc = sim.soc
 	print("day %d  people %d  grown %d" % [sim.day(), sim.living().size(), soc._grown_ups()])
+	var hh: Dictionary = soc.summary()["households"]
+	var purses: Array = sim.living().filter(func(u): return u.role != "child").map(func(u): return u.purse)
+	purses.sort()
+	print("households: level %s, keep %.2f, civic %.2f, Steward places %d of %d, public purse %.0f, purses %.0f (median %.0f, top %.0f), gini %.2f" % [soc.level(), hh["keep"], hh["civic"], sim.living().filter(func(u): return soc.steward_places(u)).size(), sim.living().size(), hh["public_purse"], hh["purses"], purses[purses.size() / 2] if not purses.is_empty() else 0.0, purses[-1] if not purses.is_empty() else 0.0, hh["gini"]])
+	print("risk: %s" % str(soc.risk))
 	var jobs := {}
 	for u in sim.living():
 		var k: String = str(u.job.get("type", "none"))

@@ -84,7 +84,8 @@ their own interest. The order stays §15.10's:
 - *Step 0 (the tools price) and stage 1 (each person's own choice: taste and a soft draw)
   are built, society.md §14.20-§14.21.*
 - **Stage 2, purses and civic:** keep by level, civic falling with size and rising with
-  order, the Steward's share fading, a tribute policy.
+  order, the Steward's share fading, a tribute policy. *Built 2026-11-28 (society.md §14.26), with risk as a
+  cost of a choice; balance-neutral.*
 - **Stage 3, spending:** home upgrades, the tavern, workshops; public works by price and
   payback from the public purse.
 - **Stage 4, owned goods and traded prices:** a market where they meet.
@@ -160,8 +161,8 @@ history). Each item names the phase it belongs to, or none.
   questions no metric can (the winter signs' words, whether a site reads without help).
 - **Hides come too slowly for cloth**: at day 120 the city had 0 hides and 0 cloth, so the
   weavers had nothing to weave (households stage 3-4, or a price on hides).
-- **Art takes the left-over hands** (society.md §14.22): fixed with risk as a cost of a
-  choice (households stage 2).
+- **Art takes the left-over hands** (society.md §14.22): risk as a cost (stage 2) didn't
+  make the fix safe; with it, births take the stores lower (§14.26). Open.
 - **Workshops** (a potters' yard, a weavers' hall: crafts out of the homes): households
   stage 3.
 - **Coverage per tribe or per settlement**: one tribe-wide coverage today, so outposts

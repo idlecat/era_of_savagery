@@ -1060,6 +1060,7 @@ func _refresh_left_content() -> void:
 		var mourned = sim.unit_by_id(u.mourn_id)
 		if u.grief > 1.0 and mourned: s += tr("[color=#b8a888]Mourning:[/color] %s\n") % tr(mourned.name)
 	if u.role != "child": s += _career_line(u)
+	if u.role != "child" and (u.purse >= 0.5 or sim.soc.keep_now() > 0.0): s += tr("[color=#b8a888]Purse:[/color] %d   [color=#8a7a60]keeps %d%% of the worth of their work, cares %d%% for the commons[/color]\n") % [roundi(u.purse), roundi(sim.soc.keep_now() * 100.0), roundi(sim.soc.civic_of(u) * 100.0)]
 	var knows: Array = sim.evo.known_by(u).map(func(id): return tr(sim.evo.tech_def(id)["name"]))
 	s += tr("[color=#b8a888]Knows:[/color] %s\n\n") % (", ".join(knows) if not knows.is_empty() else tr("[color=#8a7a60]only the old ways[/color]"))
 	s += tr("[color=#ffd36b]SPECIALIZATIONS[/color]\n")

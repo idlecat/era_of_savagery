@@ -577,7 +577,7 @@ const EFFECT_STATS := {
 	"wildfire": ["mul", "how easily wildfire spreads"], "insight": ["mul", "insight from practice (of: tech ids, a|b)"],
 	"relation": ["add", "what the clans' feelings settle toward"], "warmth": ["mul", "how far a fire's warmth reaches"],
 	"meal": ["add", "how much a meal fills"], "clothed": ["add", "1: dressed against the cold (no night chill, the lighter winter and weather cold)"],
-	"offices": ["add", "Vice-Chieftain slots"], "prefer": ["add", "how much gatherers favour a kind of node (of: deer, bush, a find...)"],
+	"offices": ["add", "Vice-Chieftain slots"], "keep": ["mul", "the share of their work's worth a household keeps (the tribute policy)"], "prefer": ["add", "how much gatherers favour a kind of node (of: deer, bush, a find...)"],
 }
 
 const INSIGHT_RATE := 0.06

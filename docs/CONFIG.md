@@ -265,9 +265,8 @@ each need's `impact` on it, the food sources (season profiles, rates, which take
 method factor), order's, health's and safety's laws, tools as a worn good, and per **level**
 (band, camp, village, town, city) the reference size, the productivity factors, the walk,
 spoilage, institutions, bought food, land limits (`Y`) and each other need's hands per
-head; `work` holds the knobs the game reads (the gathering rate, the skill curve, the Steward's reserve and buffer, food security's ramp `secure_from`/`secure_to`), overridable per challenge level in `work.by_challenge`; `jobs` maps the game's job types to the needs (the metrics' society report); `targets` holds the share of hands per need and the R band the model intends. Read
-by the calculator `tools/society_calc.gd` and the game (`society.gd`); no
-player-visible texts.
+head; `work` holds the knobs the game reads (the gathering rate, the skill curve, the Steward's reserve and buffer, food security's ramp `secure_from`/`secure_to`), overridable per challenge level in `work.by_challenge`; `jobs` maps the game's job types to the needs (the metrics' society report); `targets` holds the share of hands per need and the R band the model intends; each level also has its `reach` (people, beds, buildings, stores), `name` and what `binds` there (one ladder for the model and the settlements' tiers); `households` holds each person's own choice (`temper`, `taste`), the risk of a work as its cost (`risk`), the share of their work's worth a household keeps by level (`keep`, moved by the tribute policy), care for the commons (`civic`) and the worth of an idle hour (`leisure`). Read
+by the calculator `tools/society_calc.gd` and the game (`society.gd`); the level names and what binds are player-visible texts.
 
 ## notices.json
 

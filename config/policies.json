@@ -624,6 +624,17 @@
      }
     }
    }
+  },
+  "tribute": {
+   "title": "Tribute",
+   "desc": "How much of the worth of their work households give to the commons once the tribe is past a band (households keep a share by the tribe's size; society.md §15.2).",
+   "touches": [],
+   "default": "custom",
+   "choices": {
+    "custom": {"label": "As custom has it", "desc": "Each household keeps what is usual for a tribe of our size.", "effects": [], "pro": "Our fathers gave what they gave. So do we.", "con": "Custom was made for a smaller tribe."},
+    "light": {"label": "Light tribute", "desc": "Households keep half again as much: work pays the worker, and the commons has less to build with.", "unlock": {"pop": 35}, "effects": [{"stat": "keep", "mul": 1.5}], "culture": {"ranked": 0.3}, "liked_by": ["gluttonous", "lazy"], "disliked_by": ["devout"], "pro": "Let a hand that works keep what it makes, and it works.", "con": "Who builds the granary when every hand works for itself?"},
+    "heavy": {"label": "Heavy tribute", "desc": "Households keep half as much: the commons is rich, and each works less for themselves.", "unlock": {"pop": 35}, "effects": [{"stat": "keep", "mul": 0.5}], "culture": {"settled": 0.2}, "liked_by": ["devout", "cautious"], "disliked_by": ["gluttonous"], "pro": "What we share keeps us all through the winter.", "con": "Why toil, when the fire takes the half of it?"}
+   }
   }
  }
 }

@@ -2562,6 +2562,7 @@ func unit_needs(u: E.Unit, dt: float) -> void:
 
 func hurt_unit(u: E.Unit, dmg: float, attacker) -> void:
 	if u.dead: return
+	soc.note_hurt(u, dmg) # (the risk of the work they were at: society.gd risk)
 	u.hp -= dmg
 	if attacker:
 		u.last_hit_t = time
@@ -3218,7 +3219,7 @@ func _update_vice(dt: float) -> void:
 		var needs := steward_needs()
 		var starving: bool = float(needs.get("food", 0.0)) >= float(sw["starving"]) # (rest cures no hunger)
 		var idle := living().filter(func(u): return is_idle(u) and u.role == "" and u.id != steward.id and u.pos.distance_to(u.home) < float(vc["steward_reach"]) \
-			and u.sick <= 0.0 and (u.hp >= u.max_hp * rest_below or starving)) # (the sick and the badly hurt are left to rest, unless the tribe is starving)
+			and u.sick <= 0.0 and (u.hp >= u.max_hp * rest_below or starving) and soc.steward_places(u)) # (the sick and the badly hurt are left to rest, unless the tribe is starving; the Steward places a share civic of the idle, the rest choose for themselves: households, society.md §15.3)
 		for u in idle: # (the one rule: each to the work their hand is worth most at, the next best if it can't be done; nothing worth a hand = rest)
 			if soc.place(u, site_for(u)):
 				gain_xp(steward, "lore", float(sw["xp"]))

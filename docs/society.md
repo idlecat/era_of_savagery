@@ -1352,6 +1352,49 @@ when the gain is worth the risk to it (our walls, our warriors, its losses, what
 stores), which belongs to vision_plan.md phase 3, the rivals on the aggregate model. Until
 then the society-alone mode is a measuring instrument, not a playable game.
 
+### 14.26 Households, stage 2: risk, purses and civic (2026-11-28)
+
+**Risk is a cost of a choice** (§15.3 `cost_u`). The harm done to people is measured as the
+game runs, like the rates: `sim.hurt_unit` books it against the work they were at (or had set
+aside to flee or fight), as a share of their life, and `society.gd risk` is a running mean of
+the share a full-time hand loses at each choice a day; food's is by kind of food work (the
+hunt is not the berry bush), and a food hand is charged the risk of the work a new hand would
+go to. It costs a person `risk × life` (`households.risk`, leaned by traits: the cautious
+more, the belligerent less), taken off a choice's worth; a choice whose risk costs more than
+it is worth is not taken. The walk needs no cost of its own: the rates are per hand-day,
+walking included. Measured: work at home is not safe either (in a raid the carvers, potters
+and toolmakers are hurt too); food work's risk runs 7-15% of its worth; winter berries are the
+most dangerous food work in a town (0.28 of a life a hand-day). One risk for all food, at
+first, cost the steward a famine run in 8 on both seed sets (berries carried the hunt's
+risk, a wrong price); by kind it is neutral (famine 13% and 13%, as before).
+
+**The art fix still waits.** Counting the carvers in comfort's price (§14.22), now with risk
+priced, still raised the steward's famine from 1 run in 8 to 3, on both seed sets, though it
+moves almost no hands (comfort 8% → 7%, food 59% → 58%): its famines are a sickness wave in a
+hungry camp, and with it the births took 900 food against 765, so the stores reached a lower
+low. Risk was not the reason; it stays out, and §14.22's issue stays open, now as a question
+about births (food security lets births spend the stores the comfort hands would have
+gathered).
+
+**Purses, keep and civic** (§15.2-§15.3, `society.json households`). A hand's work is worth
+its price times their productivity; each round (`_pay`) they keep `keep` of it in their purse
+(`u.purse`) and the rest is tribute to the public purse (`soc.public_purse`). `keep` is by
+level (band 0, camp 0.1, village 0.3, town and city 0.6), moved by the Council's **tribute**
+policy (light ×1.5, heavy ×0.5; effect stat `keep`). `civic` = 1 / (1 + (N / 100)²), raised by
+order's coverage, leaned by traits; a priced choice's worth to a person is
+`(keep + (1 − keep) × civic) × price × productivity − risk`, so it never reorders the priced
+choices but weighs them against taste, risk and rest (`leisure`, 0 for now: H6). The Steward
+places a share `civic` of the idle (each by a fixed hash of their id); the rest choose their
+own work. The purse is on the person's sheet; `soc.summary().households` gives keep, civic,
+the public purse, the purses and the Gini.
+
+Balance-neutral, as planned: 16 seeds × 60 days end at 71.5 people (71 before), deaths 4.5,
+none died out; G1 on 8 runs × 2 seed sets: the steward's famine 25% and 13% (13% and 13%),
+in the noise of one run in 8. The 120-day city run (seed 2): 150 people (144), a town that
+still farms (42 of 136 in the fields at day 110, none in winter), keep 0.6, civic 0.58, the
+Steward placing 79 of 150, purses with a Gini of 0.37 and a public purse twice their sum,
+which nothing spends yet (stage 3).
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's
@@ -1555,7 +1598,8 @@ game), and the baseline rewritten.
    Should leave the balance about where it is, while the village looks less uniform.
 2. **Purses and civic**: keep by level, civic falling with N and rising with order, the
    Steward's share fading, a tribute policy. Check that a self-interested town still farms
-   (food's price must rise fast enough when stores fall).
+   (food's price must rise fast enough when stores fall). *Built 2026-11-28 (§14.26), with risk as a cost; a town of
+   150 still farms. Leisure stays 0 (H6).*
 3. **Spending**: home upgrades, then the tavern with brewing, then workshops; public works
    by price and payback from the public purse (walls, roads).
 4. **Owned goods and traded prices**: tools, cloth and pots owned by households, prices that

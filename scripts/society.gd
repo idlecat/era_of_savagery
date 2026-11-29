@@ -26,6 +26,11 @@ var rate := {} # resource -> food (or wood...) a full-time hand brings in a day,
 var income := {} # resource -> what actually comes in a day, measured (the persistence forecast: today's allocation held)
 var _yield := {} # resource -> amount brought in since the last measure
 var _hand_s := {} # resource -> hand-seconds spent on it since the last measure
+var public_purse := 0.0 # the commons' share of the work's worth: tribute (households stage 2)
+var new_food_kind := "" # where a new food hand would go, from the last weights() (risk_cost)
+var risk := {} # choice ("food:<kind>" for food) -> share of a life a full-time hand loses at it a day, measured (households.risk)
+var _hurt := {} # choice -> share of a life lost at it since the last measure
+var _risk_s := {} # choice -> hand-seconds at it since the last measure
 var _measure_t := 0.0
 var placed := {} # choice -> hands placed this round (counted before the next)
 var avg_hands := {} # choice -> hands on it, averaged over the last avg_secs (short jobs, like a carving, come and go)
@@ -118,9 +123,14 @@ func measure(hands: Dictionary, dt: float) -> void:
 	# rate is a hand's day at a season's yield of 1: winter can't teach that food work is worthless
 	for u in sim.living():
 		if u.role == "child" or u.job.get("leisure", false) or job_res(u.job) != "food": continue
-		_hand_s["food"] = float(_hand_s.get("food", 0.0)) + food_factor_now(food_kind(u.job)) * dt
+		var fk := food_kind(u.job)
+		_hand_s["food"] = float(_hand_s.get("food", 0.0)) + food_factor_now(fk) * dt
+		_risk_s["food:" + fk] = float(_risk_s.get("food:" + fk, 0.0)) + dt
+	for c in hands: # (every choice's time, for its risk: food's by the kind of food work, below)
+		if c != "food": _risk_s[c] = float(_risk_s.get(c, 0.0)) + float(hands[c]) * dt
 	_measure_t += dt
 	if _measure_t < float(S["work"]["measure_every"]): return
+	_measure_risk()
 	var k := float(S["work"]["measure_k"])
 	for res in S["work"]["rates"]: # (what came in a day, all sources, against the time measured)
 		var got := float(_yield.get(res, 0.0)) / _measure_t * D.DAY_LEN
@@ -137,6 +147,45 @@ func measure(hands: Dictionary, dt: float) -> void:
 		rate[res] = maxf(guess * float(S["work"]["rate_floor"]), lerpf(rate_of(res), per_day, k)) # (and never below a share of it: a bad season can't shut a kind of work for good)
 	_hand_s.clear()
 	_yield.clear()
+
+## Fold the harm done at each choice into its measured risk: the share of a life a full-time
+## hand loses at it a day (a running mean of weight measure_k; a choice too little worked to
+## say drifts back toward none, as memory of a danger fades).
+func _measure_risk() -> void:
+	var k := float(S["work"]["measure_k"])
+	var cs: Array = risk.keys()
+	for c in _risk_s:
+		if not c in cs: cs.append(c)
+	for c in cs:
+		var hs := float(_risk_s.get(c, 0.0))
+		if hs < 30.0:
+			risk[c] = lerpf(float(risk.get(c, 0.0)), 0.0, k * 0.5)
+		else:
+			risk[c] = lerpf(float(risk.get(c, 0.0)), float(_hurt.get(c, 0.0)) / hs * float(S["work"]["job_secs"]), k)
+		if float(risk[c]) < 1e-5: risk.erase(c)
+	_risk_s.clear()
+	_hurt.clear()
+
+## Harm done to u (sim.hurt_unit, before it is taken): booked against the work they were at,
+## or had set aside to flee or fight, as a share of their life.
+func note_hurt(u: E.Unit, dmg: float) -> void:
+	if u.role == "child" or u.max_hp <= 0.0: return
+	var j: Dictionary = u.job if choice_of(u.job) != "" else u.resume_job
+	var c := choice_of(j)
+	if c == "": return
+	if c == "food": c = "food:" + food_kind(j) # (food's risk by kind: the hunt is not the berry bush)
+	_hurt[c] = float(_hurt.get(c, 0.0)) + clampf(dmg, 0.0, maxf(u.hp, 0.0)) / u.max_hp
+
+## What choice c costs u in risk, in the prices' units: its measured risk times what a life is
+## worth to them (households.risk: `life`, leaned by their traits). Food's is the risk of the
+## kind of food work a new hand would go to (new_food_kind, from the last weights()).
+func risk_cost(u: E.Unit, c: String) -> float:
+	var r := float(risk.get("food:" + new_food_kind if c == "food" else c, 0.0)) # (a food hand goes to the best food work to be had: its risk)
+	if r <= 0.0: return 0.0
+	var rc: Dictionary = S["households"]["risk"]
+	var lean := 1.0
+	for t in u.traits: lean *= float(rc["traits"].get(t, 1.0))
+	return r * float(rc["life"]) * lean
 
 # ------------------------------------------------------------------ food's two windows
 ## Food the tribe eats a day now (from the meals' rule: hunger at rest, plus the walk's).
@@ -305,6 +354,7 @@ func weights(site: bool) -> Dictionary:
 	var day_eat := food_demand(seasons[0])
 	var f_rate := rate_of("food") # (a hand's day at a season's yield of 1, measured)
 	var new_kind := best_food_kind(seasons[0]) # (where a new food hand would go: the best food work to be had today)
+	new_food_kind = new_kind
 	var f0 := food_factor_now(new_kind) if new_kind != "" else 0.0
 	var s_now := f_rate * f0 if f0 > 0.05 else 0.0 # (no delayed payoff: food work that yields nothing today gains nothing)
 	var add: Array = []
@@ -363,7 +413,7 @@ func weights(site: bool) -> Dictionary:
 		var cw := comfort_want()
 		var cm: Dictionary = S["comfort"]
 		var dcm := float(S["work"]["job_secs"]) / float(cm["art_secs"]) * float(cm["per_piece"]) / maxf(1.0, cw)
-		out["art"] = value("comfort") * n * M.gain(comfort_coverage(), dcm, 1.0) # (known issue, society.md §14.22: it doesn't fall as carvers are placed, so left-over hands go to art; counting them waits for risk as a cost)
+		out["art"] = value("comfort") * n * M.gain(comfort_coverage(), dcm, 1.0)
 	# needs met by hands: rites (spirit), building (shelter)
 	var lv: Dictionary = S["levels"][level()]["hands"]
 	for c in S["work"]["hand_needs"]:
@@ -450,6 +500,70 @@ func taste(u: E.Unit) -> Dictionary:
 		for c in t["heavy"]: out[c] = float(out.get(c, 0.0)) - float(t["fatigue"]) * u.fatigue / 100.0
 	return out
 
+# ------------------------------------------------------------------ households, stage 2 (§15.2-§15.3)
+## The share of their work's worth a household keeps now: by level, moved by the tribute policy.
+func keep_now() -> float:
+	return clampf(float(S["households"]["keep"].get(level(), 0.0)) * sim.inv.mul("keep"), 0.0, 1.0)
+
+## The tribe's care for the commons now: high in a band, falling past a face-to-face size (n0),
+## raised by order's coverage (watched work). Without anyone's traits.
+func civic_now() -> float:
+	var cv: Dictionary = S["households"]["civic"]
+	var n := float(sim.living().size())
+	var base := float(cv["band"]) / (1.0 + pow(n / float(cv["n0"]), float(cv["k"])))
+	return clampf(base + float(cv["order"]) * order_coverage() * (1.0 - base), 0.0, 1.0)
+
+## u's own care for the commons: the tribe's, leaned by their traits.
+func civic_of(u: E.Unit) -> float:
+	var c := civic_now()
+	var lean: Dictionary = S["households"]["civic"]["traits"]
+	for t in u.traits: c += float(lean.get(t, 0.0))
+	return clampf(c, 0.0, 1.0)
+
+## How much of a priced work's worth counts for u: what they keep, and what they care that it
+## earns everyone (§15.3: the same for every priced choice, so it never reorders them; it
+## weighs them against taste, risk and rest).
+func earn_factor(u: E.Unit) -> float:
+	var k := keep_now()
+	return k + (1.0 - k) * civic_of(u)
+
+## Whether the Steward places u (a share civic_now() of the idle, each by a fixed hash of
+## their id); the rest choose their own work (self_work).
+func steward_places(u: E.Unit) -> bool:
+	return fposmod(float(u.id) * 0.6180339887, 1.0) < civic_now()
+
+## Book a round's work into the purses (§15.2): each grown-up at a priced work earns its price
+## (the last round's weights) times their productivity, a full-time hand's day per job_secs;
+## they keep keep_now() of it and the rest is tribute to the public purse.
+func _pay(dt: float) -> void:
+	if last.is_empty(): return
+	var k := keep_now()
+	var per := dt / float(S["work"]["job_secs"])
+	for u in sim.living():
+		if u.role == "child" or u.job.get("leisure", false): continue
+		var c := choice_of(u.job)
+		if c == "" or not last.has(c): continue
+		var earned := float(last[c]) * productivity(u, c) * per
+		if earned <= 0.0: continue
+		u.purse += earned * k
+		public_purse += earned * (1.0 - k)
+
+## The spread of the purses, 0 (all alike) to 1 (one holds all): the Gini of the grown-ups'.
+func gini() -> float:
+	var xs: Array = []
+	for u in sim.living():
+		if u.role != "child": xs.append(maxf(0.0, u.purse))
+	var n := xs.size()
+	if n < 2: return 0.0
+	xs.sort()
+	var tot := 0.0
+	var cum := 0.0
+	for i in n:
+		tot += float(xs[i])
+		cum += float(i + 1) * float(xs[i])
+	if tot <= 0.0: return 0.0
+	return (2.0 * cum) / (float(n) * tot) - (float(n) + 1.0) / float(n)
+
 ## The choice u makes for themselves (households, model §15.3): each choice's worth to them,
 ## the price times their productivity, normalised by their best (prices scale with the tribe,
 ## so a fixed temper would make a band choose at random and a city never), plus their taste,
@@ -474,11 +588,18 @@ func choose_for(u: E.Unit, w: Dictionary, skip := {}, soft := true) -> String:
 	var util := {}
 	var best := ""
 	var bu := -INF
+	var f := earn_factor(u)
+	var rest := float(h["leisure"])
 	for c in v:
-		util[c] = float(v[c]) / top + float(h["taste_scale"]) * float(ts.get(c, 0.0))
-		if util[c] > bu or (util[c] == bu and c < best):
-			bu = util[c]
+		var cost := risk_cost(u, c)
+		if f * float(v[c]) <= cost: continue # (not worth the risk to them: better rest than go)
+		var uc: float = (f * float(v[c]) - cost) / top + float(h["taste_scale"]) * float(ts.get(c, 0.0))
+		if uc <= rest: continue # (worth no more than an idle hour)
+		util[c] = uc
+		if uc > bu or (uc == bu and c < best):
+			bu = uc
 			best = c
+	if util.is_empty(): return ""
 	if temper <= 0.0 or not soft: return best
 	var keys: Array = util.keys()
 	keys.sort() # (the same order every time: the same seed plays the same game)
@@ -532,6 +653,7 @@ func trade_pays(u: E.Unit) -> bool:
 ## A new round of the Steward's placements (sim._update_vice): what was placed is now in the
 ## jobs, so the round's count starts again; the rates are measured on the way.
 func round_start(dt: float) -> void:
+	_pay(dt)
 	placed.clear()
 	var h := hands_now()
 	measure(h, dt)
@@ -556,7 +678,7 @@ var next_try := {} # person id -> when they next look for work by themselves
 func self_work(u: E.Unit) -> bool:
 	if u.role != "" or u.sick > 0.0 or sim.rest_time() or not D.same_side(u.pos, u.home): return false
 	var st = sim.unit_by_id(sim.vice.get("steward", -1))
-	if st != null and not st.dead: return false # (the Steward places the idle)
+	if st != null and not st.dead and steward_places(u): return false # (the Steward places their share of the idle)
 	if u.pos.distance_to(u.home) > float(sim.RULES["vice"]["steward_reach"]): return false
 	var t := float(next_try.get(u.id, -1.0))
 	if t < 0.0:
@@ -1028,8 +1150,14 @@ func output_per_head() -> float:
 	return v / maxf(1.0, sim.living().size())
 
 ## For a game master: the last round's weights, the measured rates, the level.
+func _purses_total() -> float:
+	var t := 0.0
+	for u in sim.living(): t += u.purse
+	return t
+
 func summary() -> Dictionary:
 	return {"level": level(), "weights": last.duplicate(), "rates": rate.duplicate(), "income": income.duplicate(), "horizon_days": horizon().size(),
 		"standard": standard(), "wealth": wealth(), "output_per_head": output_per_head(),
+		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini()},
 		"coverage": {"comfort": comfort_coverage(), "spirit": spirit_coverage(), "order": order_coverage(), "safety": safety_coverage(), "tools": coverage_of("tools"), "cloth": coverage_of("cloth")},
 		"food_security": food_security()}
