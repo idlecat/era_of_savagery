@@ -92,7 +92,9 @@ their own interest. The order stays §15.10's:
   safety's price from the public purse, *built* (§14.28). The tavern and workshops
   (ventures raised by households because they pay), *built* (§14.29), drawn as other
   buildings until they have models of their own.*
-- **Stage 4, owned goods and traded prices:** a market where they meet.
+- **Stage 4, owned goods and traded prices:** a market where they meet. *Traded prices for purses built
+  (society.md §14.30), the price level held at 1; choosing work by them waits for supply
+  and demand measured as flows (tried: a town under-farmed). Owned goods not yet.*
 - **Stage 5, the consequences:** envy and the Gini, leaving, disputes as dilemmas,
   patronage.
 

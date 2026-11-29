@@ -26,6 +26,7 @@ var rate := {} # resource -> food (or wood...) a full-time hand brings in a day,
 var income := {} # resource -> what actually comes in a day, measured (the persistence forecast: today's allocation held)
 var _yield := {} # resource -> amount brought in since the last measure
 var _hand_s := {} # resource -> hand-seconds spent on it since the last measure
+var market := {} # traded good -> its price now (households stage 4: _trade_prices)
 var public_purse := 0.0 # the commons' share of the work's worth: tribute (households stage 2)
 var new_food_kind := "" # where a new food hand would go, from the last weights() (risk_cost)
 var risk := {} # choice ("food:<kind>" for food) -> share of a life a full-time hand loses at it a day, measured (households.risk)
@@ -831,6 +832,7 @@ func trade_pays(u: E.Unit) -> bool:
 ## A new round of the Steward's placements (sim._update_vice): what was placed is now in the
 ## jobs, so the round's count starts again; the rates are measured on the way.
 func round_start(dt: float) -> void:
+	_trade_prices(dt)
 	_pay(dt)
 	placed.clear()
 	var h := hands_now()
@@ -1325,11 +1327,50 @@ func build_price(r: Dictionary) -> float:
 	return float(b["other"])
 
 # ------------------------------------------------------------------ wealth (model §10)
-## The price of one unit of res: the trade's (rules.json folk.trade.value), else wealth.prices.
+## The price of one unit of res now: a traded good's market price (households stage 4,
+## `market`), else its base price.
 func price_of(res: String) -> float:
+	if market.has(res): return float(market[res])
+	return base_price(res)
+
+## The base price of one unit of res: the trade's (rules.json folk.trade.value), else
+## wealth.prices.
+func base_price(res: String) -> float:
 	var tv: Dictionary = sim.RULES["folk"]["trade"]["value"]
 	if tv.has(res): return float(tv[res])
 	return float(S["wealth"]["prices"].get(res, 1.0))
+
+## What the tribe wants of a traded good in store: a good that wears, its target (the
+## makers' users, or everyone); comfort's good, what the level wants in use.
+func market_demand(g: String) -> float:
+	if g == str(S["comfort"]["good"]): return comfort_want()
+	var tg: Dictionary = sim.steward_needs_targets()
+	if tg.has(g): return float(tg[g]) # (food, wood, stone: the stocks the Steward keeps)
+	if GOODS.has(g): return good_target(g)
+	return 0.0
+
+## Prices that move with trade (§15.5, society.json market): each round a traded good's price
+## moves by k a day times (wanted - in store) / max(in store, a tenth of the want); then the
+## price level (the mean of price over base) is held at 1, so only relative prices move, each
+## within clamp times its base. Scarce goods pay their makers more than plentiful ones.
+func _trade_prices(dt: float) -> void:
+	var mk: Dictionary = S["market"]
+	for g in mk["goods"]:
+		var want := market_demand(str(g))
+		if want <= 0.0: continue
+		var have := float(sim.stock.get(g, 0.0))
+		var gap := clampf((want - have) / maxf(have, want * 0.1), -1.0, 1.0)
+		var base := base_price(str(g))
+		market[g] = float(market.get(g, base)) * (1.0 + float(mk["k"]) * gap * dt / D.DAY_LEN)
+	# only relative prices mean anything (wants are full stores, so every price would climb): the
+	# price level is held at 1, the mean of price over base price, and each kept within clamp
+	var idx := 0.0
+	for g in market: idx += float(market[g]) / base_price(str(g))
+	if market.is_empty(): return
+	idx /= float(market.size())
+	for g in market:
+		var base := base_price(str(g))
+		market[g] = clampf(float(market[g]) / idx, base * float(mk["clamp"][0]), base * float(mk["clamp"][1]))
 
 ## What the tribe has: stores and goods at their prices, buildings at their cost, treasures, and
 ## knowledge (each known tech's cost times the share who know it).
@@ -1362,6 +1403,7 @@ func _purses_total() -> float:
 func summary() -> Dictionary:
 	return {"level": level(), "weights": last.duplicate(), "rates": rate.duplicate(), "income": income.duplicate(), "horizon_days": horizon().size(),
 		"standard": standard(), "wealth": wealth(), "output_per_head": output_per_head(),
+		"prices": market.duplicate(),
 		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini(), "wage": wage(),
 			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size()},
 		"coverage": {"comfort": comfort_coverage(), "spirit": spirit_coverage(), "order": order_coverage(), "safety": safety_coverage(), "tools": coverage_of("tools"), "cloth": coverage_of("cloth")},

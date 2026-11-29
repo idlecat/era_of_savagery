@@ -1477,6 +1477,36 @@ make room for 9), 32 homes owned, Gini 0.32. Crafting at a person's kept home (`
 instead of tonight's bed cost 9 people at day 60 on seeds 1-8 for no reason found; it was
 taken out (crafts still go to tonight's bed or the nearest home).
 
+### 14.30 Stage 4, first part: prices that move with trade, and why choice doesn't follow them yet (2026-11-28)
+
+**Traded prices** (`society.json market`, `society.gd _trade_prices`): each round a traded
+good's price (food, wood, stone, tools, pots, cloth, comfort's goods) moves by `k` a day
+times (wanted − in store) / max(in store, a tenth of the want); then the **price level is
+held at 1** (the mean of price over base), so only relative prices move, each within
+×0.25-×4 of its base. Without that level, every price climbed to its ceiling (the wants are
+full stores) and the purses inflated fourfold (median 696, a public purse of 224,585 at day
+120) while meaning nothing. Purses (`work_value`), ventures' income and the tribe's wealth
+read these prices; `soc.summary().prices` gives them.
+
+**Choosing work by them was tried and taken out.** A household weighed the share it keeps
+at the market's prices (public work at the commons'), the rest at the commons' price times
+its civic. 16 seeds × 60 days didn't move (78), but the 120-day town lived hand to mouth: its
+stores empty on 26 of 120 days (7 before), growth stalled at 168 (births follow food
+security), cloth at its ceiling and food at ×1.4: §15.11's H2 warning, a self-interested town
+under-farming. The cause is the measure, not the idea: stock against a full-store want is not
+supply against demand. A good used as it is made always shows an empty store, so food,
+tools, pots, cloth and stone all read as scarce at once and their relative prices drift.
+In theory competitive prices converge to the planner's shadow prices (here the weights,
+V × N × ΔB per unit); a market whose prices don't is noise the planner doesn't have. **What
+it needs**: demand and supply as flows (what is used and made a day, measured like the
+rates), a price that clears them, and a check that it tracks the planner's marginal value.
+Until then choice stays with the commons' prices.
+
+Measured with traded prices for purses only: 16 seeds × 60 days 76.5 (75), deaths 4.0, none
+died out; the 120-day seed 2: 161 people (181), 7 empty-store days (7), purses median 189,
+Gini 0.35. Prices still sit at their limits (cloth ×4, wood and stone ×0.25): the same weak
+measure, which only moves who gets rich, not who works where.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's
@@ -1686,7 +1716,8 @@ game), and the baseline rewritten.
 3. **Spending**: home upgrades, then the tavern with brewing, then workshops; public works
    by price and payback from the public purse (walls, roads).
 4. **Owned goods and traded prices**: tools, cloth and pots owned by households, prices that
-   move with trade, a market where they meet.
+   move with trade, a market where they meet. *Traded prices built for purses 2026-11-28 (§14.30); choice by
+   them needs supply and demand as flows first; owned goods not yet.*
 5. **The consequences**: envy and the Gini, leaving, disputes as dilemmas, patronage.
 
 ### 15.11 Settled after a review (2026-11-28), and still open
