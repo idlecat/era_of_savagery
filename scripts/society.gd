@@ -113,12 +113,13 @@ static func choice_of(j: Dictionary) -> String:
 		"art": return "art"
 		"ritual": return "rites"
 		"build": return "build"
+		"explore": return "explore"
 	return ""
 
 ## Measure the rates: what came in against the hand-seconds spent, folded into a running mean.
 func measure(hands: Dictionary, dt: float) -> void:
 	for c in hands:
-		if c in ["art", "rites", "build", "food"]: continue
+		if c in ["art", "rites", "build", "food", "explore"]: continue
 		_hand_s[c] = float(_hand_s.get(c, 0.0)) + float(hands[c]) * dt
 	# food's hand-seconds weighed by what each hand's work yields now (a field in winter: 0), so the
 	# rate is a hand's day at a season's yield of 1: winter can't teach that food work is worthless
@@ -384,6 +385,12 @@ func weights(site: bool) -> Dictionary:
 		var have: float = float(sim.stock.get(res, 0.0)) + float(hands.get(res, 0)) * rate_of(res)
 		var need: String = S["work"]["stock_needs"][res]
 		out[res] = value(need) * n * M.gain(have / maxf(1e-6, t), rate_of(res), t) * float(pol.get(res, 1.0))
+	# scouting: knowledge's hands per head (the level's), for the share of the land in reach not yet seen
+	var ex := explored_coverage()
+	if ex < 1.0:
+		var ec: Dictionary = S["explore"]
+		var de := float(S["levels"][level()]["hands"].get(str(ec["need"]), 0.0)) * n * (1.0 - ex)
+		if de > 0.0: out["explore"] = value(str(ec["need"])) * n * M.gain(float(hands.get("explore", 0)) / de, 1.0, de)
 	# goods that wear: what one more maker saves (after the others: it reads their weights)
 	for g in GOODS:
 		var gw := good_weight(g, out, hands)
@@ -425,6 +432,33 @@ func weights(site: bool) -> Dictionary:
 		var on_it := maxf(float(avg_hands.get(c, 0.0)), float(hands.get(c, 0) - int(placed.get(c, 0)))) + float(placed.get(c, 0))
 		out[c] = value(need) * n * M.gain(on_it / d, 1.0, d) * float(pol.get(c, 1.0))
 	return out
+
+## The share of the land within the level's reach of the village (society.json explore.reach)
+## that the tribe has seen, 0..1 (1 with no fog). Kept a few seconds: it counts fog cells.
+var _cache_explore_t := -100.0
+var _cache_explore := 1.0
+var _cache_explore_area := 0.0
+func explored_coverage() -> float:
+	if not sim.fog_enabled or sim.fog_w == 0: return 1.0
+	if absf(sim.time - _cache_explore_t) < 5.0: return _cache_explore
+	_cache_explore_t = sim.time
+	var r := float(S["explore"]["reach"].get(level(), 1400.0))
+	var c0: Vector2 = D.VILLAGE
+	var land := 0
+	var seen := 0
+	var i0 := clampi(int((c0.x - r) / D.FOG_CELL), 0, sim.fog_w - 1)
+	var i1 := clampi(int((c0.x + r) / D.FOG_CELL), 0, sim.fog_w - 1)
+	var j0 := clampi(int((c0.y - r) / D.FOG_CELL), 0, sim.fog_h - 1)
+	var j1 := clampi(int((c0.y + r) / D.FOG_CELL), 0, sim.fog_h - 1)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			var c := Vector2((i + 0.5) * D.FOG_CELL, (j + 0.5) * D.FOG_CELL)
+			if c.distance_squared_to(c0) > r * r or D.is_water(c): continue
+			land += 1
+			if sim.explored[j * sim.fog_w + i] == 1: seen += 1
+	_cache_explore = float(seen) / float(land) if land > 0 else 1.0
+	_cache_explore_area = float(land) * D.FOG_CELL * D.FOG_CELL
+	return _cache_explore
 
 # ------------------------------------------------------------------ one rule for everyone
 ## The choice a person's trade works at ("" for a trade with no work of its own: herder,
@@ -1536,11 +1570,22 @@ func plan_holds(r: Dictionary) -> bool:
 func plan_wants(r: Dictionary) -> bool:
 	return plan_holds(r) and build_price(r) > float(S["build"]["min_price"])
 
+## The price of a site being built or renovated now (sim.site_for sends builders to the dearest):
+## its plan entry's build_price, a road's by the level it lays.
+func site_price(s: E.Structure) -> float:
+	if s.type == "roadworks":
+		var lv: int = int(s.cells[0][1]) if not s.cells.is_empty() else 1
+		return build_price({"road": str(sim.roads.def_of(lv).get("id", ""))})
+	return build_price({"structure": s.upgrade if s.reno and s.upgrade != "" else s.type})
+
 ## The price of raising what a plan entry builds (improve.gd sorts what it wants by it): the
 ## value of the need the building serves times how short that need is, 1 - B(coverage).
 func build_price(r: Dictionary) -> float:
 	var b: Dictionary = S["build"]
-	if r.has("road"): return float(S["values"]["labour"]) * float(S["levels"][level()].get("walk", 0.3)) # (the walk: labour's value times the share of the work spent walking)
+	if r.has("road"): # (the walk saved: labour's value times the share of the work spent walking, times the time a road saves on a trail (1 - its speed over the one below), on the traffic not yet on road)
+		var lv: int = sim.roads.index_of(str(r["road"]))
+		var saved := 1.0 - float(sim.roads.def_of(lv - 1).get("speed", 1.0)) / maxf(1.0, float(sim.roads.def_of(lv).get("speed", 1.0)))
+		return float(S["values"]["labour"]) * float(S["levels"][level()].get("walk", 0.3)) * maxf(0.0, saved) * sim.roads.unpaved_share(D.VILLAGE, sim.improve.reach(), lv)
 	var t: String = str(r.get("structure", r.get("upgrade", "")))
 	var sd: Dictionary = D.STRUCTURES.get(t, {})
 	var n: float = maxf(1.0, sim.living().size())

@@ -1308,7 +1308,7 @@ func update_unit(u: E.Unit, dt: float) -> void:
 			if tgt != null and time >= float(j.get("weigh_t", 0.0)): # (weighed again now and then, like gathering)
 				j["weigh_t"] = time + float(weigh.C["recheck"])
 				if not weigh.fits(weigh.plan(u, "", "explore"), tgt): tgt = null
-			if tgt == null or is_explored(tgt):
+			if tgt == null: # (a scout walks all the way to the spot they set out for, looking as they go: seen from afar is not searched)
 				tgt = explore_target(u)
 				if tgt == null:
 					set_job(u, {})
@@ -1654,7 +1654,7 @@ func _finds_tick(dt: float) -> void:
 		if not D.FINDS.has(n.kind) or knows_find(n.kind) or not is_explored(n.pos): continue
 		for u in units: # (noticed by chance: skill, temperament and what they are doing count)
 			if u.dead or u.sleeping or u.role == "child": continue
-			var seeking: bool = u.job.get("seek", "") != ""
+			var seeking: bool = u.job.get("seek", "") != "" or u.job.get("type", "") == "explore" # (a scout is out looking)
 			var lim := seek_rng if seeking else rng_
 			if u.pos.distance_squared_to(n.pos) > lim * lim or not can_recognise(u, n.kind): continue
 			if randf() < 1.0 - exp(-find_chance(u, n.kind) * 0.5):
@@ -1934,11 +1934,18 @@ func places_summary() -> Array:
 func site_for(u: E.Unit):
 	var home := settlement_of(u.home)
 	var far = null
+	var best = null
+	var best_p := -INF
 	for s in structures:
 		if not s.paid or not ours(s) or (s.built and not s.reno): continue
-		if settlement_of(s.pos) == home and (s.reno or not contracts.works_on(s)): return s
+		if settlement_of(s.pos) == home and (s.reno or not contracts.works_on(s)):
+			var p := soc.site_price(s) # (the site worth most now first, as the planner raised it: not the oldest, so a road never keeps a hut waiting)
+			if p > best_p:
+				best_p = p
+				best = s
+			continue
 		if far == null and not s.built and s.owner == "village" and home == D.VILLAGE: far = s
-	return far
+	return best if best != null else far
 
 ## A crowded settlement (past beds.crowd_at) sends someone to one with room (one at a time, by day).
 func _resettle(dt: float) -> void:
@@ -3091,6 +3098,11 @@ func set_to_work(u: E.Unit, choice: String, unbuilt = null, fallback := true) ->
 	if choice == "order": return soc.assign_keep_order(u)
 	if choice == "train": return soc.assign_train(u)
 	if choice == "cook": return soc.assign_cook(u)
+	if choice == "explore": # (scouting the land in reach not yet seen: society.gd explored_coverage)
+		if explore_target(u) == null: return false
+		assign_explore(u)
+		give_shift(u)
+		return true
 	var sw: Dictionary = RULES["vice"]["steward"]
 	var field := free_field(u.home, float(sw["area_r"])) if choice == "food" else null
 	if field: choice = "field" # (food: a field or dock with a free place before the wild)
@@ -3741,6 +3753,7 @@ func _fog_init() -> void:
 	fog_h = ceili(D.H / D.FOG_CELL)
 	explored.resize(fog_w * fog_h)
 	explored.fill(0)
+	_cache_cell_region = PackedInt32Array()
 	visible.resize(fog_w * fog_h)
 	visible.fill(0)
 	land_cells = 0
@@ -3913,6 +3926,7 @@ func way_out(p: Vector2, out := -10.0) -> Vector2:
 ## Nearest unexplored land cell, preferring the scout's own side of the water (crossing costs a detour)
 ## and steering clear of known saber-tooth dens. In a deadly cold, only cells the scout can
 ## come back from (weigh.gd), unless `weighed` is false.
+var _cache_cell_region := PackedInt32Array() # fog cell -> its region, -1 for river (explore_target)
 func explore_target(u: E.Unit, weighed := true) -> Variant:
 	var wctx := weigh.plan(u, "", "explore") if weighed else {}
 	var best: Variant = null
@@ -3925,13 +3939,20 @@ func explore_target(u: E.Unit, weighed := true) -> Variant:
 			var extra: float = u.pos.distance_to(f[e[0]]) + 300.0
 			if extra < cross.get(f[e[3]], INF): cross[f[e[3]]] = extra
 	var dens: Array = landmarks.filter(func(l): return l["found"] and l["kind"] == "den").map(func(l): return l["pos"])
+	if _cache_cell_region.size() != fog_w * fog_h: # (what a fog cell is never changes: river or land, and its region)
+		_cache_cell_region.resize(fog_w * fog_h)
+		for j in fog_h:
+			for i in fog_w:
+				var cc := _cell_center(i, j)
+				_cache_cell_region[j * fog_w + i] = -1 if D.in_river(cc) else D.region_at(cc)
 	for j in fog_h:
 		for i in fog_w:
-			if explored[j * fog_w + i] == 1: continue
+			var k := j * fog_w + i
+			if explored[k] == 1 or _cache_cell_region[k] < 0: continue
 			var c := _cell_center(i, j)
-			if D.in_river(c): continue
 			var score: float = c.distance_to(u.pos)
-			var side := D.region_at(c)
+			if score >= best_score: continue
+			var side := _cache_cell_region[k]
 			if side != my_side: score += cross.get(side, 4000.0)
 			for dp in dens:
 				if c.distance_to(dp) < 450: score += 2500.0

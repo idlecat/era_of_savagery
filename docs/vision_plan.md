@@ -124,6 +124,8 @@ it exists.
   iron, markets, the state. Done test, seed 2 over 120 days: 249 people with the methods,
   173 with the post-bronze ones forbidden (`evo.forbid`), stalled at the town. Still open:
   the city's ceiling in a longer game, and bronze, which these games never find.*
+- *Bronze found 2026-11-29 (society.md §14.35): scouting is a priced choice, so tin beyond the
+  fog is found; roads wait for the town and are priced by the walk they save.*
 
 **Phase 3: every actor on one rule, at two resolutions.**
 - Move the year's solve from `tools/society_calc.gd` into `society_model.gd`, stepped by

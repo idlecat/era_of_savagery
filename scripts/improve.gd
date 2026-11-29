@@ -46,7 +46,7 @@ func update(dt: float) -> void:
 	timer = float(C.get("every", 15)) * (1.0 if who != null and who == st else float(C.get("anyone_every_mult", 1.0))) # (without a Steward the tribe still builds, more slowly)
 	if not on or sim.rest_time() or who == null: return
 	if retire_one(): return
-	if open_sites() >= maxi(1, sim.story.count(C.get("max_sites", 1))): return # (a number, or {base, per_pop}: a bigger tribe raises more at once)
+	if open_sites(true) >= maxi(1, sim.story.count(C.get("max_sites", 1))): return # (a number, or {base, per_pop}: a bigger tribe raises more at once)
 	var opts := wanted()
 	if opts.is_empty(): return
 	if opts.size() == 1 or not bool(C.get("ask", true)) or sim.time < quiet_until or sim.advice_wanted.get_connections().is_empty():
@@ -97,9 +97,12 @@ func retire(id: int) -> String:
 	if err == "": last = {"structure": st, "reason": "retired", "by": "", "day": sim.day()}
 	return err
 
-## The planner's building sites not finished yet.
-func open_sites() -> int:
+## The planner's building sites not finished yet. `buildings`: only those that hold up the
+## next building: a road being laid is work on the ground beside them (one at a time, by
+## _road_cells), so a band's road never keeps a hut waiting for the beds.
+func open_sites(buildings := false) -> int:
 	sites = sites.filter(func(id): return sim.structures.any(func(s): return s.id == id and (not s.built or s.reno)))
+	if buildings: return sites.filter(func(id): var s = sim.struct_by_id(id); return s != null and s.type != "roadworks").size()
 	return sites.size()
 
 ## The entries wanted now and possible (known, affordable with the reserve, a spot found),

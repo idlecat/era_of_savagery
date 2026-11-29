@@ -4855,6 +4855,8 @@ func test_society_alloc() -> void:
 	wc.skills["forage"]["lv"] = 8
 	sim.stock["wood"] = 0.0
 	sim.stock["food"] = 99999.0
+	sim.soc._cache_explore = 1.0 # (the land in reach all seen)
+	sim.soc._cache_explore_t = sim.time
 	var w2: Dictionary = sim.soc.weights(false)
 	check(sim.soc.best_for(wc, w2)[0] == "wood", "a woodcutter cuts wood while it is wanted")
 	sim.stock["wood"] = 99999.0
@@ -6497,6 +6499,20 @@ func test_necessity() -> void:
 	sim.inv._cache_fx_sig = []
 	sim.soc._cache_order_t = -10.0
 	check(o1 <= 0.0 or sim.soc.order_demand_hands() < o1 * 0.6, "writing and the state make order reach further still (%.2f -> %.2f)" % [o1, sim.soc.order_demand_hands()])
+	# scouting is priced: the land in reach not yet seen (the finds beyond the fog: tin for bronze)
+	var sim2 = _new_sim()
+	sim2.soc._cache_explore_t = -100.0
+	var ex0: float = sim2.soc.explored_coverage()
+	check(ex0 < 1.0 and sim2.soc.weights(false).get("explore", 0.0) > 0.0, "unseen land in reach is worth a scout (%.0f%% seen)" % (ex0 * 100.0))
+	var sc = sim2.living().filter(func(o): return o.role == "")[0]
+	check(sim2.set_to_work(sc, "explore") and sc.job.get("type", "") == "explore" and sim2.soc.hands_now().get("explore", 0) == 1, "the Steward's verb sends a scout")
+	check(sim2.soc.weights(false).get("explore", 0.0) < 0.5 * float(sim2.soc.weights(false).get("food", 1.0)) or sim2.soc.weights(false).get("explore", 0.0) < 1.0, "one scout covers a band's look-out")
+	sim2.reveal(D.VILLAGE, 4000.0)
+	sim2.soc._cache_explore_t = -100.0
+	check(sim2.soc.explored_coverage() >= 0.999 and not sim2.soc.weights(false).has("explore"), "land all seen: no scouting wanted")
+	sim2.dispose()
+	# roads wait for the town (rules.json improvements: level), a condition a game master can use
+	check(not sim.story.holds({"level": "town"}) and sim.story.holds({"level": "band"}) and not sim.story.holds({"level": "nowhere"}), "a level condition reads the village's level")
 
 func homeless_id_for(sim, dwellers: Array):
 	return sim.living().filter(func(o): return o.role != "child" and not o in dwellers)[0]
@@ -6509,5 +6525,7 @@ func _only_wood_wanted(sim) -> void:
 	sim.stock["lore"] = 999.0
 	sim.stock[str(sim.soc.S["comfort"]["good"])] = 999.0
 	sim.soc.avg_hands["rites"] = 99.0
+	sim.soc._cache_explore = 1.0 # (the land in reach all seen: no scouting wanted)
+	sim.soc._cache_explore_t = sim.time
 	sim.stock["wood"] = 0.0
 

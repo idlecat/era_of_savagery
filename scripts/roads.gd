@@ -152,6 +152,28 @@ func progress(s: E.Structure) -> void:
 		var lv: int = s.cells[i][1]
 		if level[k] < lv: level[k] = lv
 
+## The share of the foot traffic on the trails within `reach` of `at` (their wear) that
+## does not yet walk on road of level `lv` or better: what one more road could still save
+## (society.gd build_price). 1 with no trails. Kept ten seconds: it reads every wear cell.
+var _cache_unpaved_t := -100.0
+var _cache_unpaved := {}
+func unpaved_share(at: Vector2, reach: float, lv: int) -> float:
+	if absf(sim.time - _cache_unpaved_t) > 10.0:
+		_cache_unpaved = {}
+		_cache_unpaved_t = sim.time
+	if _cache_unpaved.has(lv): return float(_cache_unpaved[lv])
+	var all := 0.0
+	var paved := 0.0
+	var r2 := reach * reach
+	for k in level.size():
+		if level[k] < 1: continue
+		if cell_pos(k).distance_squared_to(at) > r2: continue
+		all += float(sim.wear[k])
+		if level[k] >= lv: paved += float(sim.wear[k])
+	var out := 1.0 - paved / all if all > 0.0 else 1.0
+	_cache_unpaved[lv] = out
+	return out
+
 ## The busiest trails near `at` (most foot wear first), for the Steward to upgrade.
 func busiest_trails(at: Vector2, reach: float, n: int, below: int) -> Array:
 	var cand: Array = []

@@ -452,7 +452,8 @@
     "cells": 40,
     "min_cells": 8,
     "when": {
-     "invention": "road_making"
+     "invention": "road_making",
+     "level": "town"
     },
     "reason": "the most trodden trails can become a road."
    }

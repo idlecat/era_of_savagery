@@ -1623,6 +1623,34 @@ out. G1: the steward's famine 13% and 13%; the canary moved nothing. Bronze is s
 found in these games, so iron isn't either (open: copper and tin in reach, or the
 smelter's practice).
 
+### 14.35 Scouting priced, and bronze found (2026-11-29)
+
+**Why bronze was never found.** Tin lies 1450 paces out under the fog, and nothing in the
+model sent anyone to look: scouting was only a player's order. **Scouting is now a priced
+choice** (`society.json explore`, `society.gd explored_coverage()`): its demand is the
+level's hands per head for knowledge times the share of the land within the level's
+`reach` not yet seen, so a band sends a scout now and then and a tribe that has seen its
+land sends none. A scout walks all the way to the spot they set out for (seen from afar is
+not searched) and looks as hard as a seeker (`seek_range`, `discovery.activity.explore` 8).
+The old auto-scout read every fog cell's river and region every call (24 ms); they are now
+kept per cell (`_cache_cell_region`).
+
+**What it shook loose: roads.** Road making needs 60 s of scouting, so the autopilot never
+had roads before; with scouts the band learned it by day 19 and laid road after road, its
+one or two builders on them while the beds stayed full (people at day 60: 33, against 93
+with roads off). Three fixes of the price and one of the level: a builder goes to the site
+worth most now (`sim.site_for`, `soc.site_price()`: the planner's `build_price`, not the
+oldest site), a road being laid doesn't hold up the next building (`improve.open_sites(true)`),
+a road is priced by the walk it saves (labour × the walk's share × 1 − the trail's speed over
+the road's × the share of the traffic near the village not yet on road: `roads.unpaved_share()`),
+and roads wait for the town (rules.json improvements road `when.level`, a new condition
+`level` a game master can use).
+
+Measured: 16 seeds × 60 days 96 and 83 people (91, 91). Seed 2 over 120 days found copper on
+day 11, tin on day 78, then bronze and iron: all eighteen methods, 198 people, 16 deaths. The
+canary's two 8-day steward games both went hungry (a band of eleven gives one hand to the
+scout); left as measured, not tuned (the parameters will move again).
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

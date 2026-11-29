@@ -80,6 +80,7 @@ func holds(w: Dictionary) -> bool:
 	if w.has("day") and sim.day() < int(w["day"]): return false
 	if w.has("pop") and sim.living().size() < int(w["pop"]): return false
 	if w.has("pop_below") and sim.living().size() >= int(w["pop_below"]): return false
+	if w.has("level") and (not str(w["level"]) in sim.levels() or sim.tier_index(sim.soc.level()) < sim.tier_index(str(w["level"]))): return false # (the village at least at this level of society.json levels)
 	if w.has("oxen") and sim.oxen < int(w["oxen"]): return false
 	if w.has("friend_any") and bool(w["friend_any"]) != sim.rivals.clans.keys().any(func(id): return sim.rivals.clans[id]["met"] and sim.rivals.stance(id) in ["Friendly", "Trusted", "Allied", "Vassal"]): return false
 	if w.has("outposts") and sim.contracts.list.filter(func(k): return k.kind == "settle" and k.status == "done").size() < int(w["outposts"]): return false
@@ -159,7 +160,7 @@ const COND_TYPES := {"contract": "any", "time": "num", "day": "num", "pop": "num
 	"met": "str", "tech": "str", "invention": "str", "find": "str", "era": "num", "season": "str", "built": "str", "devotion": "num",
 	"mood": "num", "food_frac": "num", "homeless": "num", "village_full": "num", "beds_free_below": "any", "wood": "num", "fewer": "counts", "deaths": "num", "culture": "nums",
 	"after": "str", "told": "str", "joined": "str", "happened": "str", "oxen": "num", "friend_any": "bool", "outposts": "num", "pop_below": "num", "career": "str", "can_settle": "bool", "store_below": "any",
-	"standard": "num", "wealth": "num", "output": "num"}
+	"standard": "num", "wealth": "num", "output": "num", "level": "str"}
 
 static func _num_ok(v) -> bool:
 	return (v is int or v is float) and not is_nan(float(v)) and absf(float(v)) <= 1e6

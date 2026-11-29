@@ -33,7 +33,7 @@
  },
  "activity": {
   "seek": 5.0,
-  "explore": 1.8,
+  "explore": 8.0,
   "gather": 1.0,
   "build": 0.6,
   "default": 0.7
