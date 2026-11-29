@@ -1507,6 +1507,42 @@ died out; the 120-day seed 2: 161 people (181), 7 empty-store days (7), purses m
 Gini 0.35. Prices still sit at their limits (cloth ×4, wood and stone ×0.25): the same weak
 measure, which only moves who gets rich, not who works where.
 
+### 14.31 Stage 4: goods owned by households (2026-11-28)
+
+**Tools, cloth and pots belong to a person now** (`u.goods`; `config/society.json goods`).
+What is made goes to the store (`sim.stock`); each round the store hands out whole pieces to
+those who have least (`society.gd _hand_out`: a tool to the grown-ups, those at the work it
+serves before others; cloth and pots to everyone), each until they own one person's want. A
+household pays its kept share of the price (keep × the market price) from its purse, a
+child's its parent, and the commons the rest; **one that can't pay goes without**. In a band
+(keep 0) it is sharing, as before. The goods of those no longer living go back to the store.
+
+**Their effects are each owner's**: a tool speeds its owner's gathering and field work
+(`tool_mult_for`), cloth shields its wearer from the cold (`cold_mult_for`, in
+`hazards.cold_rate_as`), and they wear on their owner (a tool at the work it serves, cloth and
+pots on everyone). Pots stay the tribe's: the households' pots keep the common stores, so
+spoilage reads the tribe's coverage, owned and in store. The tribe's coverage of a good (owned
+and in store against what is wanted) remains the planner's view (`coverage_of`).
+
+**The price had to follow.** Owned, a good is worth what it gains the next who lack it, not
+the pooled rise in benefit: at half coverage a pooled tool gives everyone B(0.5) = 0.75 of its
+effect, owned ones give half the workers all of it and half none (0.5), and one more piece is
+worth a whole tool to the next who lacks one until none does. The pooled price shrank as the
+coverage rose, so it under-priced tools and cloth while some still went without:
+measured with it, 16 seeds × 60 days ended at 73 people with tribes down to 44 and 47, the
+steward's famine 38% and 25%. The price is now the gain to the next recipients after what is
+in store and being made (`next_gain`, over `needy()`: those it would serve, least first,
+kept for the tick).
+
+Measured: 16 seeds × 60 days 71.5 people (76.5 before owned goods), the weakest 53 and 62,
+deaths 3.3 (4.0), none died out; G1 the steward's famine 25% and 25% (25% and 13%). The
+120-day seed 2: 192 people (161), 14 deaths, 7 empty-store days; 7 of the town's workers lack
+a tool, 38 a pot (one serves two), and almost all lack cloth (the hides come too slowly: the
+known issue, cloth's store was as empty before). Growth is a little slower on average because
+purses buy goods before homes: the town's median purse fell from 189 to 39. The person's
+sheet shows what they own, the top bar the goods held and in store, and
+`soc.summary().households.goods` who owns and who lacks each.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's
@@ -1717,7 +1753,7 @@ game), and the baseline rewritten.
    by price and payback from the public purse (walls, roads).
 4. **Owned goods and traded prices**: tools, cloth and pots owned by households, prices that
    move with trade, a market where they meet. *Traded prices built for purses 2026-11-28 (§14.30); choice by
-   them needs supply and demand as flows first; owned goods not yet.*
+   them needs supply and demand as flows first. Owned goods built 2026-11-28 (§14.31).*
 5. **The consequences**: envy and the Gini, leaving, disputes as dilemmas, patronage.
 
 ### 15.11 Settled after a review (2026-11-28), and still open

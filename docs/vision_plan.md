@@ -94,7 +94,9 @@ their own interest. The order stays §15.10's:
   buildings until they have models of their own.*
 - **Stage 4, owned goods and traded prices:** a market where they meet. *Traded prices for purses built
   (society.md §14.30), the price level held at 1; choosing work by them waits for supply
-  and demand measured as flows (tried: a town under-farmed). Owned goods not yet.*
+  and demand measured as flows (tried: a town under-farmed). Owned goods *built* (§14.31): handed out to those
+  with least, paid by the share kept; their effects each owner's, priced by the gain to the
+  next who lack them.*
 - **Stage 5, the consequences:** envy and the Gini, leaving, disputes as dilemmas,
   patronage.
 

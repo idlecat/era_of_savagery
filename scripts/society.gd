@@ -832,6 +832,7 @@ func trade_pays(u: E.Unit) -> bool:
 ## A new round of the Steward's placements (sim._update_vice): what was placed is now in the
 ## jobs, so the round's count starts again; the rates are measured on the way.
 func round_start(dt: float) -> void:
+	_hand_out()
 	_trade_prices(dt)
 	_pay(dt)
 	placed.clear()
@@ -895,17 +896,87 @@ func good_target(good: String) -> float:
 	else: n = float(_grown_ups())
 	return maxf(1.0, n * float(GOODS[good]["per_worker"]))
 
-## A good's coverage: what is in store against what the tribe wants.
-func coverage_of(good: String) -> float:
-	return clampf(float(sim.stock.get(good, 0.0)) / good_target(good), 0.0, 1.0)
+## How much of `good` the living own between them (households stage 4: goods are owned).
+## Kept for the tick: the stores' spoilage asks every tick.
+var _cache_owned := {}
+var _cache_owned_t := -1.0
+func owned_total(good: String) -> float:
+	if not (sim.in_tick() and _cache_owned_t == sim.time):
+		_cache_owned = {}
+		for u in sim.living():
+			for g in u.goods: _cache_owned[g] = float(_cache_owned.get(g, 0.0)) + float(u.goods[g])
+		_cache_owned_t = sim.time if sim.in_tick() else -1.0
+	return float(_cache_owned.get(good, 0.0))
 
-## How much faster the goods make the work on `res` go: 1 + (max - 1) x B(coverage), for each
-## good that `uses` it (tools: gathering, the fields). 1 for a good the tribe can't make yet.
+## A good's coverage for the tribe: what the households own and what is in store against what
+## the tribe wants (the planner's view; the effects are each owner's own: own_coverage).
+func coverage_of(good: String) -> float:
+	return clampf((float(sim.stock.get(good, 0.0)) + owned_total(good)) / good_target(good), 0.0, 1.0)
+
+## How well u is provided with `good`: what they own against what one person wants (per_worker).
+func own_coverage(u: E.Unit, good: String) -> float:
+	return clampf(float(u.goods.get(good, 0.0)) / float(GOODS[good]["per_worker"]), 0.0, 1.0)
+
+## How much faster the goods make the work on `res` go for the tribe: 1 + (max - 1) x B(coverage),
+## for each good that `uses` it (the planner's and a forecast's view; a worker's own is tool_mult_for).
 func tool_mult(res: String) -> float:
 	var m := 1.0
 	for g in GOODS:
 		if res in GOODS[g].get("uses", []) and can_make(g): m *= 1.0 + (float(GOODS[g]["max"]) - 1.0) * M.benefit(coverage_of(g))
 	return m
+
+## How much faster u's own work on `res` goes with the tools they own: 1 + (max - 1) x
+## B(own coverage), for each good that `uses` it. 1 for a good the tribe can't make yet.
+func tool_mult_for(u: E.Unit, res: String) -> float:
+	var m := 1.0
+	for g in GOODS:
+		if res in GOODS[g].get("uses", []) and can_make(g): m *= 1.0 + (float(GOODS[g]["max"]) - 1.0) * M.benefit(own_coverage(u, g))
+	return m
+
+## How hard the cold bites u, by the goods they wear against it (cloth): 1 - (1 - cold) x
+## B(own coverage).
+func cold_mult_for(u: E.Unit) -> float:
+	var m := 1.0
+	for g in GOODS:
+		if GOODS[g].has("cold") and can_make(g): m *= 1.0 - (1.0 - float(GOODS[g]["cold"])) * M.benefit(own_coverage(u, g))
+	return m
+
+## Hand out what is in store (households stage 4, society.md §14.31): whole pieces, to those
+## who have least of a good first (a good for all: everyone; a tool: the grown-ups, those at
+## the work it serves before others), each
+## until they have what one person wants. A household pays its share keep of the price from its
+## purse (a child's, its parent's), the commons the rest; one that can't pay goes without. In a
+## band (keep 0) it is sharing. The goods of those no longer living go back to the store.
+func _hand_out() -> void:
+	for u in sim.units:
+		if not u.dead or u.goods.is_empty(): continue
+		for g in u.goods: sim.stock[g] = float(sim.stock.get(g, 0.0)) + float(u.goods[g]) # (what the dead, or a family that left, owned goes back to the store)
+		u.goods = {}
+	var k := keep_now()
+	for g in GOODS:
+		if float(sim.stock.get(g, 0.0)) < 1.0: continue
+		var per := float(GOODS[g]["per_worker"])
+		var all: bool = GOODS[g].get("for", "") == "all"
+		var want: Array = sim.living().filter(func(u): return (all or u.role != "child") and float(u.goods.get(g, 0.0)) < per)
+		if want.is_empty(): continue
+		var uses: Array = GOODS[g].get("uses", [])
+		var key := {} # (least owned first; of those, a tool to those at the work it serves)
+		for u in want: key[u.id] = float(u.goods.get(g, 0.0)) * 2.0 + (0.0 if uses.is_empty() or choice_of(u.job) in uses else 1.0)
+		want.sort_custom(func(a, b): return float(key[a.id]) < float(key[b.id]) or (float(key[a.id]) == float(key[b.id]) and a.id < b.id))
+		var cost := price_of(g) * k
+		for u in want:
+			if float(sim.stock[g]) < 1.0: break
+			var payer = u
+			if u.role == "child":
+				var par = sim.unit_by_id(u.parent_id)
+				if par != null and not par.dead: payer = par
+			if cost > 0.0:
+				if payer.purse < cost: continue # (can't pay: goes without)
+				payer.purse -= cost
+				public_purse += cost
+			u.goods[g] = float(u.goods.get(g, 0.0)) + 1.0
+			sim.stock[g] = float(sim.stock[g]) - 1.0
+		_cache_owned_t = -1.0
 
 ## How fast stored food spoils, by the goods it is kept in (pots): 1 - (1 - spoil) x B(coverage).
 ## In place of pottery's flat halving while the society model is on (sim.spoil_rate).
@@ -922,7 +993,8 @@ func cold_mult() -> float:
 		if GOODS[g].has("cold") and can_make(g): m *= 1.0 - (1.0 - float(GOODS[g]["cold"])) * M.benefit(coverage_of(g))
 	return m
 
-## Goods wear with use: each hand at the work a good serves wears `wear` of it a day.
+## Goods wear with use: each owner at the work a good serves wears `wear` of theirs a day (a
+## good for all, everyone); what is in store doesn't wear.
 var _wear_t := 0.0
 var _round_t := 0.0
 func tick(dt: float) -> void:
@@ -937,13 +1009,15 @@ func tick(dt: float) -> void:
 	if _wear_t < 1.0: return
 	var step := _wear_t
 	_wear_t = 0.0
-	var h := hands_now()
-	for g in GOODS:
-		if float(sim.stock.get(g, 0.0)) <= 0.0: continue
-		var users := 0
-		if GOODS[g].get("for", "") == "all": users = sim.living().size() # (worn by everyone)
-		for res in GOODS[g].get("uses", []): users += int(h.get(res, 0))
-		sim.stock[g] = maxf(0.0, float(sim.stock[g]) - users * float(GOODS[g]["wear"]) * step / D.DAY_LEN)
+	for u in sim.living(): # (each owner's goods wear: a good for all on everyone, a tool at the work it serves)
+		if u.goods.is_empty(): continue
+		var c := choice_of(u.job) if not u.job.get("leisure", false) else ""
+		for g in u.goods:
+			var gd: Dictionary = GOODS.get(g, {})
+			if gd.is_empty(): continue
+			if gd.get("for", "") == "all" or c in gd.get("uses", []):
+				u.goods[g] = maxf(0.0, float(u.goods[g]) - float(gd["wear"]) * step / D.DAY_LEN)
+	_cache_owned_t = -1.0
 
 ## The price of making `good` (the one rule): what one more maker's day saves, the rise in the
 ## multiplier times the hands on the work it serves, each valued at the best use of a hand
@@ -954,20 +1028,55 @@ func good_weight(good: String, w: Dictionary, hands: Dictionary) -> float:
 	var gd: Dictionary = GOODS[good]
 	var made := float(S["work"]["job_secs"]) / float(gd["work"]) # (a full-time maker's day)
 	var target := good_target(good)
-	var c := clampf((float(sim.stock.get(good, 0.0)) + float(hands.get(good, 0)) * made) / target, 0.0, 1.0) # (the stock and what the makers at it now will add: the price falls as makers are placed, like every other need's)
+	var c := clampf((float(sim.stock.get(good, 0.0)) + owned_total(good) + float(hands.get(good, 0)) * made) / target, 0.0, 1.0) # (what is owned and in store, and what the makers at it now will add: the price falls as makers are placed, like every other need's)
 	var dc := made / target
 	if gd.has("spoil"): # (stored food keeps: food's value, the more so with the stores to keep)
 		return value("food_now") * 0.3 * float(sim.living().size()) * (M.benefit(c + dc) - M.benefit(c))
-	if gd.has("cold"): # (worn against the cold: warmth's value, the more so with a winter ahead)
+	var gain := next_gain(good, float(sim.stock.get(good, 0.0)) + float(hands.get(good, 0)) * made, made) # (owned goods: a maker's day goes to the next who lack it most, after what is in store and being made)
+	if gd.has("cold"): # (worn against the cold: warmth's value to each who gets it, the more so with a winter ahead)
 		var winter_ahead := 1.0 if 3 in horizon() else 0.5
-		return value("warmth") * float(sim.living().size()) * (M.benefit(c + dc) - M.benefit(c)) * winter_ahead
-	var dm := (float(gd["max"]) - 1.0) * (M.benefit(c + dc) - M.benefit(c))
+		return value("warmth") * gain * winter_ahead
 	var best := 0.0
 	for k in w: best = maxf(best, float(w[k]))
-	var users := 0.0
-	for res in gd.get("uses", []): users += float(hands.get(res, 0))
 	var life := 1.0 / maxf(0.01, float(gd["wear"])) # (a good saves time every day it lasts: its worth is the stream, days of use until worn out)
-	return dm * users * best * life
+	return (float(gd["max"]) - 1.0) * gain * best * life
+
+## The own coverages of those a piece of `good` would serve, least first (a good for all:
+## everyone; a tool: the grown-ups at the work it serves, for only they gain by it). Kept for
+## the tick: the Steward prices it for every hand placed.
+var _cache_needy := {}
+var _cache_needy_t := -1.0
+func needy(good: String) -> Array:
+	if not (sim.in_tick() and _cache_needy_t == sim.time):
+		_cache_needy = {}
+		_cache_needy_t = sim.time if sim.in_tick() else -1.0
+	if _cache_needy.has(good): return _cache_needy[good]
+	var uses: Array = GOODS[good].get("uses", [])
+	var all: bool = GOODS[good].get("for", "") == "all"
+	var out: Array = []
+	for u in sim.living():
+		if not all and (u.role == "child" or not choice_of(u.job) in uses): continue
+		var c := own_coverage(u, good)
+		if c < 1.0: out.append(c)
+	out.sort()
+	_cache_needy[good] = out
+	return out
+
+## What `pieces` more of `good` gain those it serves (owned goods: each piece to the next who
+## lack it most, after `queued` pieces in store and being made): the sum of the rise in each
+## recipient's benefit, B(c + 1 / per_worker) - B(c).
+func next_gain(good: String, queued: float, pieces: float) -> float:
+	var cs := needy(good)
+	var per := float(GOODS[good]["per_worker"])
+	var i := int(floor(queued))
+	var gain := 0.0
+	var left := pieces
+	while left > 0.0 and i < cs.size():
+		var c := float(cs[i])
+		gain += (M.benefit(minf(1.0, c + 1.0 / per)) - M.benefit(c)) * minf(1.0, left)
+		left -= 1.0
+		i += 1
+	return gain
 
 ## Send u to make `good` at home, indoors (their own hut, else the nearest of ours). False if
 ## it can't be made now (unknown, or the stores can't pay its cost).
@@ -1346,7 +1455,7 @@ func market_demand(g: String) -> float:
 	if g == str(S["comfort"]["good"]): return comfort_want()
 	var tg: Dictionary = sim.steward_needs_targets()
 	if tg.has(g): return float(tg[g]) # (food, wood, stone: the stocks the Steward keeps)
-	if GOODS.has(g): return good_target(g)
+	if GOODS.has(g): return maxf(0.0, good_target(g) - owned_total(g)) # (what the households still want beyond what they own)
 	return 0.0
 
 ## Prices that move with trade (§15.5, society.json market): each round a traded good's price
@@ -1395,6 +1504,16 @@ func output_per_head() -> float:
 	return v / maxf(1.0, sim.living().size())
 
 ## For a game master: the last round's weights, the measured rates, the level.
+## Per good the tribe can make: owned, in store, and how many lack it (own none of it).
+func _goods_summary() -> Dictionary:
+	var out := {}
+	for g in GOODS:
+		if not can_make(g): continue
+		var all: bool = GOODS[g].get("for", "") == "all"
+		var lack: int = sim.living().filter(func(u): return (all or u.role != "child") and float(u.goods.get(g, 0.0)) <= 0.0).size()
+		out[g] = {"owned": owned_total(g), "store": float(sim.stock.get(g, 0.0)), "lack": lack}
+	return out
+
 func _purses_total() -> float:
 	var t := 0.0
 	for u in sim.living(): t += u.purse
@@ -1405,6 +1524,6 @@ func summary() -> Dictionary:
 		"standard": standard(), "wealth": wealth(), "output_per_head": output_per_head(),
 		"prices": market.duplicate(),
 		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini(), "wage": wage(),
-			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size()},
+			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size(), "goods": _goods_summary()},
 		"coverage": {"comfort": comfort_coverage(), "spirit": spirit_coverage(), "order": order_coverage(), "safety": safety_coverage(), "tools": coverage_of("tools"), "cloth": coverage_of("cloth")},
 		"food_security": food_security()}

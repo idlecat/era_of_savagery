@@ -46,6 +46,7 @@ func _initialize() -> void:
 	var pr := {}
 	for g in soc.market: pr[g] = "%.2f (x%.2f; want %d, have %d)" % [soc.market[g], soc.market[g] / soc.base_price(g), soc.market_demand(g), sim.stock.get(g, 0.0)]
 	print("prices: %s" % str(pr))
+	print("goods: %s" % str(hh.get("goods", {})))
 	print("risk: %s" % str(soc.risk))
 	var jobs := {}
 	for u in sim.living():

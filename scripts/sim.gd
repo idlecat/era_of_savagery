@@ -1446,7 +1446,7 @@ func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 		u.doing = D.node_kind(n.kind, "doing")
 		u.face = n.pos # (they work with their eyes on what they are taking)
 		var base: float = fd["rate"] if not fd.is_empty() else D.node_kind(n.kind, "rate")
-		var rate := base * float(soc.work_val("gather").get(j["res"], 1.0)) * skill_mult(u.lv("forage")) * soc.tool_mult(j["res"]) * work_mul(u)
+		var rate := base * float(soc.work_val("gather").get(j["res"], 1.0)) * skill_mult(u.lv("forage")) * soc.tool_mult_for(u, j["res"]) * work_mul(u)
 		if evo.has_trad("peaceful_ways"): rate *= 1.2
 		var activity: String = fd["practice"] if not fd.is_empty() else D.node_kind(n.kind, "practice")
 		rate *= inv.gather_mult(n.kind, activity)
@@ -2137,7 +2137,7 @@ func _do_field(u: E.Unit, j: Dictionary, dt: float) -> void:
 		return
 	u.act = str(w["act"])
 	u.doing = str(w["doing"])
-	var rate := float(w["food"]) * skill_mult(u.lv("forage")) * soc.tool_mult("food") * soc.known_mult(u, "field") * work_mul(u)
+	var rate := float(w["food"]) * skill_mult(u.lv("forage")) * soc.tool_mult_for(u, "food") * soc.known_mult(u, "field") * work_mul(u)
 	var got: float = rate * dt * (1.3 if evo.has_trad("harvest_festival") else 1.0) * hz.food_mult(s.type) * nat.food_mult(s) * inv.mul("yield", s.type)
 	stock["food"] += got
 	note_food("in", "field:" + s.type, got)

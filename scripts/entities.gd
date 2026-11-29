@@ -66,6 +66,7 @@ class Unit:
 	var mentors: Dictionary = {} # skill -> ids of the leaders they worked under (ranks.learned_under)
 	var career: String = "" # the trade they live by (careers.gd; "" = none, they do whatever is asked)
 	var calling: Dictionary = {} # career id -> points from the work they have done (careers.gd)
+	var goods: Dictionary = {} # good id -> how much of it this household owns (tools, cloth, pots; wears with use: society.gd, households stage 4)
 	var purse: float = 0.0 # what this household has kept of its work's worth (society.gd, households stage 2: a claim on the commons)
 	var resume_job: Dictionary = {}
 	var resume_key: String = ""

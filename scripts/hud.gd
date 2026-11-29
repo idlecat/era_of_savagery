@@ -731,9 +731,10 @@ func _refresh_top() -> void:
 	extra.append("[color=%s]%s[/color]" % [mc, tr("Mood %d") % roundi(sim.folk.mood)])
 	if sim.stock["goods"] > 0 or not sim.folk.treasures.is_empty(): extra.append("[color=#e6c46a]%s[/color]" % (tr("Goods %d") % sim.stock["goods"]))
 	if sim.knows_find("willow") or sim.knows_find("yarrow"): extra.append("[color=#9ad88a]%s[/color]" % (tr("Herbs %d") % sim.stock["herbs"]))
-	if sim.stock["tools"] > 0 or sim.has_tech("tools"): extra.append("[color=#c8c0b0]%s[/color]" % (tr("Tools %d") % sim.stock["tools"]))
-	if sim.has_tech("pottery"): extra.append("[color=#b88a5a]%s[/color]" % (tr("Pots %d") % sim.stock["pots"]))
-	if sim.has_tech("hide"): extra.append("[color=#c9a27a]%s[/color]" % (tr("Hides %d") % sim.stock["hides"] + "  " + tr("Cloth %d") % sim.stock["cloth"]))
+	var held := func(g: String) -> int: return roundi(float(sim.stock[g]) + sim.soc.owned_total(g)) # (in the households' hands and in store)
+	if sim.stock["tools"] > 0 or sim.has_tech("tools"): extra.append("[color=#c8c0b0]%s[/color]" % (tr("Tools %d") % held.call("tools")))
+	if sim.has_tech("pottery"): extra.append("[color=#b88a5a]%s[/color]" % (tr("Pots %d") % held.call("pots")))
+	if sim.has_tech("hide"): extra.append("[color=#c9a27a]%s[/color]" % (tr("Hides %d") % sim.stock["hides"] + "  " + tr("Cloth %d") % held.call("cloth")))
 	if sim.knows_find("copper"): extra.append("[color=#d9965a]%s[/color]" % (tr("Copper %d") % sim.stock["copper"]))
 	if sim.knows_find("tin"): extra.append("[color=#a8b0b8]%s[/color]" % (tr("Tin %d") % sim.stock["tin"]))
 	if not extra.is_empty(): top_stats.text += "   " + "   ".join(extra)
@@ -1060,6 +1061,10 @@ func _refresh_left_content() -> void:
 		var mourned = sim.unit_by_id(u.mourn_id)
 		if u.grief > 1.0 and mourned: s += tr("[color=#b8a888]Mourning:[/color] %s\n") % tr(mourned.name)
 	if u.role != "child": s += _career_line(u)
+	var owns: Array = []
+	for g in u.goods:
+		if float(u.goods[g]) > 0.05: owns.append("%s %.1f" % [tr(str(g).capitalize()), float(u.goods[g])])
+	if not owns.is_empty(): s += tr("[color=#b8a888]Owns:[/color] %s\n") % ", ".join(owns)
 	if u.role != "child" and (u.purse >= 0.5 or sim.soc.keep_now() > 0.0): s += tr("[color=#b8a888]Purse:[/color] %d   [color=#8a7a60]keeps %d%% of the worth of their work, cares %d%% for the commons[/color]\n") % [roundi(u.purse), roundi(sim.soc.keep_now() * 100.0), roundi(sim.soc.civic_of(u) * 100.0)]
 	var knows: Array = sim.evo.known_by(u).map(func(id): return tr(sim.evo.tech_def(id)["name"]))
 	s += tr("[color=#b8a888]Knows:[/color] %s\n\n") % (", ".join(knows) if not knows.is_empty() else tr("[color=#8a7a60]only the old ways[/color]"))
