@@ -854,8 +854,8 @@ func home_owned(u: E.Unit) -> E.Structure:
 			if s.household == u.id: return s
 	return null
 
-# ------------------------------------------------------------------ how homes look (config/homes.json)
-var HOMES: Dictionary = preload("res://scripts/config.gd").load_cfg("homes")
+# ------------------------------------------------------------------ how buildings look (config/looks.json)
+var LOOKS: Dictionary = preload("res://scripts/config.gd").load_cfg("looks")
 var _cache_standing := {} # unit id -> standing last shown (the hold margin needs the last one)
 var _cache_mean_worth := [0.0, -10.0] # [mean, sim.time]
 
@@ -877,10 +877,10 @@ func mean_worth() -> float:
 	_cache_mean_worth = [tot / maxf(1.0, float(n)), sim.time]
 	return float(_cache_mean_worth[0])
 
-## A household's standing among the tribe's (config/homes.json standing): 0 poor, 1 middling,
+## A household's standing among the tribe's (config/looks.json standing): 0 poor, 1 middling,
 ## 2 well-off, by its worth against the mean; it changes only once it is `hold` past a line.
 func standing(u: E.Unit) -> int:
-	var C: Dictionary = HOMES["standing"]
+	var C: Dictionary = LOOKS["standing"]
 	var mean := mean_worth()
 	if mean < float(C["min_mean"]):
 		_cache_standing.erase(u.id)
@@ -894,10 +894,10 @@ func standing(u: E.Unit) -> int:
 	_cache_standing[u.id] = now
 	return now
 
-## The trade a household shows by its door (config/homes.json trades): its career's prop, else
+## The trade a household shows by its door (config/looks.json trades): its career's prop, else
 ## that of the calling it leans to most once that has calling_min points; "" for none.
 func trade_shown(u: E.Unit) -> String:
-	var T: Dictionary = HOMES["trades"]
+	var T: Dictionary = LOOKS["trades"]
 	var c := u.career
 	if c == "":
 		var ids: Array = u.calling.keys()
@@ -909,20 +909,38 @@ func trade_shown(u: E.Unit) -> String:
 				c = str(id)
 	return str(T["careers"].get(c, ""))
 
-## How a home looks, for the renderer and a game master: the owner's standing (the commons'
-## home: homes.json standing.commons) and the prop of their trade ("" none).
-func home_look(s: E.Structure) -> Dictionary:
-	var o := owner_of(s)
-	if o == null: return {"standing": int(HOMES["standing"]["commons"]), "trade": ""}
-	return {"standing": standing(o), "trade": trade_shown(o)}
+## The commons' standing (config/looks.json civic): how well the tribe lives (standard(),
+## 0..1), below `poor` run down (0), above `rich` grand (2), else kept (1); it changes only
+## once it is `hold` past a line. The public works and the homes nobody owns show it.
+var _cache_civic := 1
+func civic_standing() -> int:
+	var C: Dictionary = LOOKS["civic"]
+	var v := standard()
+	var hold := float(C["hold"])
+	var poor := float(C["poor"]) + (hold if _cache_civic == 0 else -hold)
+	var rich := float(C["rich"]) + (-hold if _cache_civic == 2 else hold)
+	_cache_civic = 0 if v < poor else (2 if v > rich else 1)
+	return _cache_civic
 
-## How many of our homes show each standing (for a game master: who lives well, who poorly).
+## How a building looks, for the renderer and a game master: its standing (0 poor or run
+## down, 1 middling, 2 well-off or grand) and, for a home, the prop of its family's trade
+## ("" none). A family's home or venture shows its owner's standing; the public works and
+## the homes nobody owns, the commons' (civic_standing()); another clan's buildings are
+## middling.
+func building_look(s: E.Structure) -> Dictionary:
+	if not sim.ours(s): return {"standing": 1, "trade": ""}
+	var o := owner_of(s) if is_private(s.type) else null
+	if o == null: return {"standing": civic_standing(), "trade": ""}
+	return {"standing": standing(o), "trade": trade_shown(o) if is_home(s.type) else ""}
+
+## How many of our homes and other buildings show each standing (for a game master: who
+## lives well, who poorly, and how the commons keep theirs).
 func _standing_counts() -> Dictionary:
-	var out := {"poor": 0, "middling": 0, "well_off": 0}
+	var out := {"homes": {"poor": 0, "middling": 0, "well_off": 0}, "civic": ["run_down", "kept", "grand"][civic_standing()]}
 	for t in S["households"]["private"]["types"]:
 		if not is_home(t): continue
 		for s in sim.built_of(t):
-			out[["poor", "middling", "well_off"][int(home_look(s)["standing"])]] += 1
+			out["homes"][["poor", "middling", "well_off"][int(building_look(s)["standing"])]] += 1
 	return out
 
 ## The Gini of the purses and their mean, kept for a second (life asks for every person).

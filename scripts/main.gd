@@ -696,8 +696,19 @@ func _debug_shot(args: Dictionary) -> void:
 				sim.tick(STEP)
 				if sim.pending_event != "": sim.resolve_event(sim.pending_event, 0)
 				sim.paused = false
+			if args.has("works"): # (--works: one of each public work and workshop, where the planner would put them)
+				for want in ["cookhouse", "smokehouse", "temple", "trading_post", "warehouse", "lookout_tower", "weapon_rack", "smelter", "aurochs_pen", "tavern", "potters_yard", "weavers_hall"]:
+					var p: Vector2 = sim.improve.spot(want, "village")
+					if p == Vector2.INF: continue
+					var st = sim.add_structure(want, p)
+					sim.complete_structure(st, null)
+					if sim.soc.is_private(want): # (a venture: a family's)
+						for u in sim.living():
+							if u.role != "child" and sim.soc.home_owned(u) == null and sim.structures.filter(func(x): return x.household == u.id).is_empty():
+								st.household = u.id
+								break
 			if args.has("fortunes"): # (--fortunes: the home owners given trades and purses from poor to well-off, so the homes show both)
-				var trades: Array = sim.soc.HOMES["trades"]["careers"].keys()
+				var trades: Array = sim.soc.LOOKS["trades"]["careers"].keys()
 				var people: Array = sim.living().filter(func(u): return u.role != "child")
 				var k := 0
 				for st in sim.our_built():

@@ -6,12 +6,12 @@
 ## 1 middling, 2 well-off), like AoE2's buildings: courses of weathered thatch, timber and
 ## daub, stone footings, and the clutter of a lived-in yard. The poor's homes sag, are
 ## patched and grown with moss; the well-off's are whitewashed, painted, shingled and have
-## a store of their own. A family's trade (config/homes.json trades) is a separate small
+## a store of their own. A family's trade (config/looks.json trades) is a separate small
 ## sprite set by the door (trade_<id>), drawn by world_view._trade_prop().
 extends RefCounted
 
 const STANDINGS := 3
-## The trade props baked (config/homes.json maps careers to them).
+## The trade props baked (config/looks.json maps careers to them).
 const TRADES := ["hunter", "gatherer", "farmer", "fisher", "woodcutter", "healer", "potter", "weaver", "cook",
 	"toolmaker", "stonecutter", "builder", "shaman", "artisan", "herder", "warrior", "scout"]
 const HOME_SIZES := {1: 224, 2: 256, 3: 320}

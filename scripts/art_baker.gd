@@ -12,8 +12,9 @@ extends Node
 signal progress(done: int, total: int)
 
 const ArtHomes = preload("res://scripts/art_homes.gd")
+const ArtCivic = preload("res://scripts/art_civic.gd")
 
-const ART_VERSION := 30
+const ART_VERSION := 31
 const BAKE_SCALE := 2.0
 const PPU := 1.06066 * BAKE_SCALE
 const CACHE_DIR := "user://art_cache_v%d" % ART_VERSION
@@ -50,6 +51,7 @@ var catcher: MeshInstance3D
 var noise := {}
 var bake_shader: Shader
 var homes # ArtHomes, kept while baking (the bound build callables do not hold it)
+var civic # ArtCivic, likewise
 
 # ------------------------------------------------------------ public
 func has(key: String) -> bool: return sprites.has(key)
@@ -545,27 +547,16 @@ func _jobs() -> Array:
 		jobs.append({"key": "fire_base" + sfx, "size": 96, "lift": 2.0, "build": _fire_base.bind(snowy)})
 	homes = ArtHomes.new(self)
 	jobs.append_array(homes.jobs()) # homes by style, size and standing; the things of each trade
+	civic = ArtCivic.new(self, homes)
+	jobs.append_array(civic.jobs()) # the public works and workshops, by standing
 	for snowy in [false, true]:
 		var sfx := "_snow" if snowy else ""
-		jobs.append({"key": "granary" + sfx, "size": 160, "lift": 18.0, "build": _granary.bind(snowy)})
-		jobs.append({"key": "smelter" + sfx, "size": 128, "lift": 14.0, "build": _smelter.bind(snowy)})
-		jobs.append({"key": "council_ring" + sfx, "size": 192, "lift": 8.0, "build": _council.bind(snowy)})
-		jobs.append({"key": "totem_shrine" + sfx, "size": 128, "lift": 22.0, "build": _shrine.bind(false, snowy)})
-		jobs.append({"key": "grand_altar" + sfx, "size": 192, "lift": 26.0, "build": _shrine.bind(true, snowy)})
-		jobs.append({"key": "weapon_rack" + sfx, "size": 96, "lift": 12.0, "build": _rack.bind(snowy)})
-		jobs.append({"key": "lookout_tower" + sfx, "size": 192, "lift": 34.0, "build": _tower.bind(snowy)})
-		jobs.append({"key": "smokehouse" + sfx, "size": 160, "lift": 10.0, "build": _smokehouse.bind(snowy)})
-		jobs.append({"key": "cookhouse" + sfx, "size": 192, "lift": 12.0, "build": _cookhouse.bind(snowy)})
 		for w in ArtHomes.STANDINGS: # (a home: it shows its family's standing like the others)
 			jobs.append({"key": "longhouse_w%d%s" % [w, sfx], "size": 384, "lift": 16.0, "build": _longhall.bind(snowy, w)})
-		jobs.append({"key": "temple" + sfx, "size": 192, "lift": 22.0, "build": _temple.bind(snowy)})
 		for d in WALL_DIRS: # (a block turned to follow its ring: d * 180/WALL_DIRS degrees)
 			jobs.append({"key": "wall_stone_%d%s" % [d, sfx], "size": 64, "lift": 8.0, "build": _wall_stone.bind(snowy, d * 180.0 / WALL_DIRS)})
 		for kind in YARD_PROPS: jobs.append({"key": "yard_%s%s" % [kind, sfx], "size": 64, "lift": 4.0, "build": _yard.bind(kind, snowy)})
 		jobs.append({"key": "wall_tower" + sfx, "size": 96, "lift": 18.0, "build": _wall_tower.bind(snowy)})
-		jobs.append({"key": "trading_post" + sfx, "size": 160, "lift": 12.0, "build": _trading_post.bind(snowy)})
-		jobs.append({"key": "warehouse" + sfx, "size": 256, "lift": 18.0, "build": _warehouse.bind(snowy)})
-		jobs.append({"key": "aurochs_pen" + sfx, "size": 192, "lift": 6.0, "build": _pen.bind(snowy)})
 		jobs.append({"key": "den" + sfx, "size": 224, "lift": 14.0, "build": _mound.bind(true, snowy)})
 		jobs.append({"key": "cave" + sfx, "size": 224, "lift": 14.0, "build": _mound.bind(false, snowy)})
 		jobs.append({"key": "stones" + sfx, "size": 224, "lift": 12.0, "build": _stones.bind(snowy)})
@@ -1089,26 +1080,6 @@ func _site(shape: String, r: float, stage: int) -> Node3D:
 	return root
 
 # ---- more buildings
-func _granary(snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var wood := mat(Color("#6b4a2a"), "streak", 0.2, Vector3(1, 4, 1))
-	for i in 4:
-		var a := i * TAU / 4 + 0.6
-		mi(root, cyl(1.2, 1.4, 9, 6), wood, Vector3(cos(a) * 12, 4.5, sin(a) * 12))
-	mi(root, cyl(16, 16, 2, 14), wood, Vector3(0, 9.5, 0))
-	mi(root, cyl(14.5, 15, 15, 16), mat(Color("#c08a58"), "coarse", 0.14, Vector3.ONE, 0.5), Vector3(0, 18, 0))
-	mi(root, sph(17, 16, 8), mat(Color("#a7703f"), "streak", 0.16, Vector3(1, 5, 1), 0.55, 0.85 if snowy else 0.0), Vector3(0, 25.5, 0), Vector3.ZERO, Vector3(1, 0.65, 1))
-	mi(root, box(Vector3(5, 7, 1.4)), mat(Color("#2a1a0e"), "fine"), Vector3(0, 17, 14.5))
-	var band := mat(Color("#5a3a20"), "streak", 0.3, Vector3(1, 4, 1))
-	for y in [12.5, 23.5]: mi(root, cyl(15.3, 15.3, 1.0, 16), band, Vector3(0, y, 0))
-	_fringe(root, 25.5, 16.5, 22, Color("#a7703f"), snowy)
-	segment(root, Vector3(3, 0, 22), Vector3(1, 12, 16), 0.5, wood) # ladder rails
-	segment(root, Vector3(-2, 0, 22), Vector3(-4, 12, 16), 0.5, wood)
-	for i in 4: segment(root, Vector3(2.6 - i * 0.5, 2 + i * 2.8, 21.4 - i * 1.4), Vector3(-2.4 - i * 0.5, 2 + i * 2.8, 21.4 - i * 1.4), 0.35, wood)
-	_pot(root, Vector3(-16, 0, 8), 1.0)
-	_pot(root, Vector3(-19, 0, 3), 0.8)
-	return root
-
 ## Clay bloomery furnace on a stone footing, with bellows, charcoal and ore heaps and
 ## cast bronze.
 func _smelter(snowy: bool) -> Node3D:
@@ -1136,32 +1107,6 @@ func _smelter(snowy: bool) -> Node3D:
 		boulder(root, Vector3(-11 + (i % 3) * 2.2, 0.8 + (i / 3) * 1.4, -8 + (i % 2) * 2.0), 1.4, ore, 740 + i)
 	var bronze := mat(Color("#d49a3a"), "fine", 0.3, Vector3.ONE, 0.3)
 	for i in 3: mi(root, box(Vector3(5, 1.3, 2.2)), bronze, Vector3(13, 0.7 + i * 1.3, 7 - i * 0.4), Vector3(0, i * 25, 0))
-	return root
-
-## Ring of standing stones with log benches round a fire pit and a talking pole.
-func _council(snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var sn := 0.7 if snowy else 0.35
-	var moss := Color("#eef2f8") if snowy else Color("#6a7f45")
-	var stone := tune(mat(Color("#9a968c"), "coarse", 0.18, Vector3.ONE, 0.55, sn), {"snow_color": moss})
-	for i in 9:
-		var a := i * TAU / 9 + 0.2
-		var h := 9.0 + (i % 3) * 2.5
-		mi(root, lumpy(box(Vector3(5.5, h, 3.6)), 0.8, 800 + i, 0.35, true), stone, Vector3(cos(a) * 31, h / 2 - 0.5, sin(a) * 31), Vector3(randf_range(-4, 4), -rad_to_deg(a) + 90, randf_range(-5, 5)))
-	var log_m := mat(Color("#6e4b2a"), "streak", 0.25, Vector3(4, 1, 1), 0.5, sn * 0.6)
-	for i in 4: # log benches
-		var a := i * TAU / 4 + 0.6
-		var c := Vector3(cos(a) * 18, 1.6, sin(a) * 18)
-		mi(root, cyl(1.6, 1.6, 12, 8), log_m, c, Vector3(0, -rad_to_deg(a), 90))
-	var ring := mat(Color("#7d776c"), "coarse", 0.25, Vector3.ONE, 0.5, sn)
-	for i in 9:
-		var a := i * TAU / 9
-		boulder(root, Vector3(cos(a) * 6, 0.9, sin(a) * 6), 1.8, ring, 820 + i)
-	mi(root, cyl(5, 5, 0.3, 12), mat(Color("#3a3430"), "coarse", 0.3), Vector3(0, 0.2, 0))
-	var wood := mat(Color("#6b4a2a"), "streak", 0.2, Vector3(1, 4, 1), 0.55)
-	limb(root, [Vector3(0, 0, -11), Vector3(0, 17, -11)], [1.4, 1.1], wood, 8)
-	mi(root, lumpy(sph(2.4, 10, 6), 0.4, 830, 0.5), mat(Color("#e8dcc0"), "fine", 0.3), Vector3(0, 18.6, -11), Vector3.ZERO, Vector3(1, 0.85, 1.25)) # a skull atop
-	for i in 3: limb(root, [Vector3(0, 15.5 - i * 1.2, -10.2), Vector3(0, 11 - i * 1.6, -9.4 + i * 0.3)], [0.25, 0.12], mat([Color("#c0392b"), Color("#e6b33a"), Color("#f0ece0")][i], "fine"), 4)
 	return root
 
 ## A totem: carved animal faces stacked up a pole, painted, with spread thunderbird
@@ -1227,90 +1172,6 @@ func _shrine(grand: bool, snowy: bool) -> Node3D:
 	loft(root, [[Vector3(0, top + 1.2, 2.4), 0.9, 0.9], [Vector3(0, top + 0.6, 4.6), 0.6, 0.7], [Vector3(0, top - 0.6, 5.2), 0.1, 0.1]], mat(paints[1], "fine"), Vector3.UP, 6)
 	return root
 
-## A lookout tower: four raked poles lashed with braces, a plank platform with a rail, a
-## thatched hood against the weather, a ladder and a red hide pennant.
-func _tower(snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var sn := 0.6 if snowy else 0.0
-	var wood := mat(Color("#7a5530"), "streak", 0.2, Vector3(1, 4, 1), 0.5, sn * 0.5)
-	var lash := mat(Color("#c8b48a"), "fine", 0.3)
-	var top := 34.0
-	for sx in [-1, 1]:
-		for sz in [-1, 1]:
-			segment(root, Vector3(sx * 9, 0, sz * 9), Vector3(sx * 5, top + 6, sz * 5), 0.9, wood)
-	for h in [10.0, 22.0]: # cross braces on two faces
-		var w: float = 9.0 - (h / top) * 4.0
-		segment(root, Vector3(-w, h, w), Vector3(w, h + 7, w), 0.45, wood)
-		segment(root, Vector3(w, h, -w), Vector3(w, h + 7, w), 0.45, wood)
-		mi(root, cyl(1.1, 1.1, 1.2, 6), lash, Vector3(-w, h, w))
-	mi(root, box(Vector3(14, 1.4, 14)), mat(Color("#8a6238"), "streak", 0.25, Vector3(4, 1, 1), 0.5, sn), Vector3(0, top, 0))
-	for sx in [-1, 1]: # the rail
-		mi(root, box(Vector3(0.6, 0.6, 13)), wood, Vector3(sx * 6.6, top + 4, 0))
-		mi(root, box(Vector3(13, 0.6, 0.6)), wood, Vector3(0, top + 4, sx * 6.6))
-	var thatch := mat(Color("#b39255"), "streak", 0.3, Vector3(1, 5, 1), 0.55, 0.85 if snowy else 0.0)
-	mi(root, cyl(0.5, 10.5, 8, 12), thatch, Vector3(0, top + 11, 0))
-	_fringe(root, top + 7.5, 10.2, 14, Color("#b39255"), snowy)
-	segment(root, Vector3(3, 0, 13), Vector3(2, top, 7), 0.45, wood) # ladder rails
-	segment(root, Vector3(-2, 0, 13), Vector3(-2.5, top, 7), 0.45, wood)
-	for i in 8: segment(root, Vector3(2.9 - i * 0.12, 3 + i * 4, 12.4 - i * 0.75), Vector3(-2.1 - i * 0.06, 3 + i * 4, 12.4 - i * 0.75), 0.3, wood)
-	segment(root, Vector3(5, top, -5), Vector3(5, top + 20, -5), 0.35, wood) # the pennant
-	mi(root, box(Vector3(0.3, 4, 7)), mat(Color("#b8402a"), "fine", 0.2), Vector3(5, top + 17, -1.5))
-	return root
-
-## A smokehouse: a hide-covered smoke hut with a smoke hole, and a drying rack of poles
-## hung with strips of meat and fish, beside a ringed fire pit.
-func _smokehouse(snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var sn := 0.6 if snowy else 0.0
-	var hide := mat(Color("#8f6c48"), "coarse", 0.1, Vector3(1, 3, 1), 0.5, sn)
-	mi(root, lumpy(cyl(2.0, 11, 18, 16, 5), 0.3, 91, 0.2), hide, Vector3(-7, 9, -2))
-	mi(root, cyl(2.2, 2.2, 1.2, 10), flat(Color("#2a1d12")), Vector3(-7, 18.4, -2)) # the smoke hole
-	mi(root, box(Vector3(4.5, 7, 1)), mat(Color("#2a1a0e"), "fine"), Vector3(-7, 3.6, 8.6)) # the door flap
-	var wood := mat(Color("#6e4b2a"), "streak", 0.2, Vector3(1, 4, 1), 0.5, sn * 0.5)
-	for x in [5.0, 17.0]: # two A-frames
-		segment(root, Vector3(x, 0, -6), Vector3(x, 14, 0), 0.6, wood)
-		segment(root, Vector3(x, 0, 6), Vector3(x, 14, 0), 0.6, wood)
-	segment(root, Vector3(4, 13, 0), Vector3(18, 13, 0), 0.5, wood)
-	segment(root, Vector3(4, 9, 0), Vector3(18, 9, 0), 0.45, wood)
-	var meat := mat(Color("#8a3426"), "coarse", 0.3, Vector3.ONE, 0.5)
-	var fish := mat(Color("#b9b2a0"), "fine", 0.3)
-	for i in 6:
-		var x := 6.0 + i * 2.2
-		mi(root, box(Vector3(1.0, 4.5, 0.6)), meat if i % 3 != 2 else fish, Vector3(x, 10.6 - (i % 2) * 0.6, 0.4), Vector3(0, 0, randf_range(-6, 6)))
-		if i % 2 == 0: mi(root, box(Vector3(1.0, 3.5, 0.6)), meat, Vector3(x + 1, 6.6, -0.4))
-	var stone := mat(Color("#7d776c"), "coarse", 0.25, Vector3.ONE, 0.5, sn)
-	for i in 7:
-		var a := i * TAU / 7
-		boulder(root, Vector3(11 + cos(a) * 4.5, 0.8, 9 + sin(a) * 3.5), 1.4, stone, 900 + i)
-	mi(root, cyl(3, 3, 0.4, 10), mat(Color("#2e2620"), "coarse", 0.3), Vector3(11, 0.3, 9))
-	return root
-
-## The cookhouse: a low clay-walled hall under a thatched roof with a smoke hole, its big
-## cooking pot on a hearth of stones by the open door, pots stacked and firewood piled.
-func _cookhouse(snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var sn := 0.6 if snowy else 0.0
-	var clay := mat(Color("#a8825a"), "coarse", 0.2, Vector3.ONE, 0.5, sn * 0.3)
-	mi(root, lumpy(box(Vector3(30, 10, 20)), 0.25, 61, 0.2), clay, Vector3(0, 5, -2)) # the walls
-	var thatch := mat(Color("#a7703f"), "streak", 0.16, Vector3(1, 5, 1), 0.55, 0.85 if snowy else 0.0)
-	for side in [-1.0, 1.0]: mi(root, box(Vector3(34, 1.6, 13)), thatch, Vector3(0, 13.5, side * 5.0 - 2.0), Vector3(side * 32.0, 0, 0))
-	mi(root, cyl(2.0, 2.4, 2.0, 10), flat(Color("#2a1d12")), Vector3(-6, 17.0, -2)) # the smoke hole
-	mi(root, box(Vector3(8, 7, 0.8)), mat(Color("#2a1a0e"), "fine"), Vector3(4, 3.6, 8.2)) # the open door
-	var stone := mat(Color("#7d776c"), "coarse", 0.25, Vector3.ONE, 0.5, sn)
-	for i in 8:
-		var a := i * TAU / 8
-		boulder(root, Vector3(-8 + cos(a) * 4.2, 0.7, 13 + sin(a) * 3.2), 1.3, stone, 1700 + i)
-	mi(root, cyl(3.0, 3.0, 0.4, 10), mat(Color("#2e2620"), "coarse", 0.3), Vector3(-8, 0.3, 13)) # the embers
-	var pot := mat(Color("#7a4a2c"), "fine", 0.25)
-	mi(root, lumpy(sph(3.2, 12, 8), 0.1, 1710, 0.2), pot, Vector3(-8, 3.6, 13), Vector3.ZERO, Vector3(1.1, 0.85, 1.1)) # the big pot
-	var wood := mat(Color("#6e4b2a"), "streak", 0.2, Vector3(1, 4, 1), 0.5, sn * 0.5)
-	segment(root, Vector3(-12, 0, 13), Vector3(-8, 9, 13), 0.4, wood) # the tripod
-	segment(root, Vector3(-4, 0, 13), Vector3(-8, 9, 13), 0.4, wood)
-	for i in 5: mi(root, cyl(0.8, 0.8, 9, 6), wood, Vector3(13 + (i % 3) * 1.6, 0.9 + int(i / 3) * 1.5, 10), Vector3(0, 0, 90)) # firewood
-	_pot(root, Vector3(10, 0, 14), 0.8)
-	_pot(root, Vector3(13, 0, 15.5), 0.6)
-	return root
-
 ## The Longhouse building (an upgrade of the large hut): the era-3 longhouse home, stretched
 ## into a long hall.
 func _longhall(snowy: bool, w := 1) -> Node3D:
@@ -1318,33 +1179,6 @@ func _longhall(snowy: bool, w := 1) -> Node3D:
 	var lh: Node3D = ArtHomes.new(self).longhouse(true, w, snowy)
 	lh.scale = Vector3(1.3, 1.0, 1.05)
 	root.add_child(lh)
-	return root
-
-## A temple: a round clay hall on a ring of stones, painted with ochre bands, under a tall
-## thatched cone with a feathered spire, and a small totem by its door.
-func _temple(snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var sn := 0.6 if snowy else 0.0
-	var stone := mat(Color("#8f8b82"), "coarse", 0.2, Vector3.ONE, 0.6, sn)
-	for i in 14:
-		var a := i * TAU / 14
-		boulder(root, Vector3(cos(a) * 17, 1.2, sin(a) * 17), 2.4, stone, 980 + i, 0.7, i * 30)
-	mi(root, cyl(16.5, 17, 1.6, 20), mat(Color("#9a7a58"), "coarse", 0.2, Vector3.ONE, 0.5), Vector3(0, 0.8, 0))
-	var clay := mat(Color("#c79a6a"), "coarse", 0.14, Vector3.ONE, 0.5)
-	mi(root, lumpy(cyl(13, 13.5, 13, 20, 3), 0.25, 990, 0.2), clay, Vector3(0, 8, 0))
-	for y in [5.0, 11.0]: mi(root, cyl(13.3, 13.3, 1.1, 20), mat(Color("#a8432c") if y < 8.0 else Color("#e0aa36"), "fine", 0.3), Vector3(0, y, 0))
-	mi(root, box(Vector3(6, 9, 1.2)), mat(Color("#2a1a0e"), "fine"), Vector3(0, 6, 13.2))
-	var thatch := mat(Color("#a9884a"), "streak", 0.3, Vector3(1, 5, 1), 0.55, 0.85 if snowy else 0.0)
-	mi(root, lumpy(cyl(0.8, 17, 24, 20, 5), 0.3, 991, 0.18), thatch, Vector3(0, 26.5, 0))
-	_fringe(root, 15.2, 16.6, 26, Color("#a9884a"), snowy)
-	var wood := mat(Color("#5e3d22"), "streak", 0.2, Vector3(1, 4, 1))
-	segment(root, Vector3(0, 37, 0), Vector3(0, 47, 0), 0.5, wood)
-	for i in 3:
-		mi(root, box(Vector3(0.4, 4.0, 1.4)), mat([Color("#b03a2b"), Color("#f0ece0"), Color("#2e7a9b")][i], "fine"), Vector3(0, 44.5 - i * 1.5, 0.8), Vector3(0, i * 60, 25))
-	var t := _shrine(false, snowy)
-	t.scale = Vector3.ONE * 0.5
-	t.position = Vector3(-12, 0, 16)
-	root.add_child(t)
 	return root
 
 ## How many turns a stone wall block is baked in (over half a circle: a block is the same
@@ -1415,61 +1249,6 @@ func _wall_tower(snowy: bool) -> Node3D:
 	_fringe(root, 27.8, 9.2, 14, Color("#a9884a"), snowy)
 	return root
 
-## A trading post: a hide awning on poles over a plank counter laid with goods, bundles,
-## pots and a rack of furs.
-func _trading_post(snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var sn := 0.6 if snowy else 0.0
-	var wood := mat(Color("#7a5530"), "streak", 0.2, Vector3(1, 4, 1), 0.5, sn * 0.5)
-	for x in [-14.0, 14.0]:
-		for z in [-8.0, 8.0]: segment(root, Vector3(x, 0, z), Vector3(x, 20 + (z * 0.25), z), 0.8, wood)
-	var awning := mat(Color("#b8573a"), "coarse", 0.12, Vector3(1, 3, 1), 0.5, sn)
-	mi(root, box(Vector3(32, 1.0, 20)), awning, Vector3(0, 21, 0), Vector3(-10, 0, 0))
-	for i in 5: mi(root, box(Vector3(6, 0.4, 0.3)), mat(Color("#e6c27a"), "fine"), Vector3(-13 + i * 6.5, 21.2, 10.4), Vector3(-10, 0, 0)) # a painted hem
-	mi(root, box(Vector3(26, 1.2, 6)), mat(Color("#8a6238"), "streak", 0.25, Vector3(4, 1, 1), 0.5), Vector3(0, 7, 5)) # the counter
-	for x in [-11.0, 11.0]: mi(root, box(Vector3(1.4, 7, 1.4)), wood, Vector3(x, 3.5, 5))
-	for i in 4: _pot(root, Vector3(-9 + i * 5.5, 7.6, 5.5), 0.55)
-	var fur := mat(Color("#9a7a54"), "coarse", 0.3, Vector3.ONE, 0.5)
-	for i in 3: mi(root, lumpy(sph(3.2, 10, 6), 0.4, 1300 + i, 0.5), fur, Vector3(-16 + i * 3, 2.4, -4 + i * 2), Vector3.ZERO, Vector3(1.3, 0.7, 1))
-	mi(root, lumpy(box(Vector3(6, 5, 5)), 0.3, 1310, 0.3), mat(Color("#c4a26a"), "coarse", 0.3), Vector3(16, 2.5, -3)) # a bundle
-	return root
-
-## The warehouse: a long timber storehouse raised on stilts over stone footings (dry and out
-## of the mice's reach), plank walls, a pitched thatch roof, a ramp to its door, and sacks
-## and jars stacked beside it.
-func _warehouse(snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var sn := 0.6 if snowy else 0.0
-	var wood := mat(Color("#6e4b2a"), "streak", 0.2, Vector3(1, 4, 1), 0.5, sn * 0.4)
-	var plank := mat(Color("#8a6238"), "streak", 0.22, Vector3(4, 1, 1), 0.5, sn * 0.3)
-	var stone := mat(Color("#7d776c"), "coarse", 0.25, Vector3.ONE, 0.5, sn)
-	for x in [-16.0, -5.5, 5.5, 16.0]: # stilts on footing stones
-		for z in [-8.0, 8.0]:
-			boulder(root, Vector3(x, 0.8, z), 2.0, stone, 1400 + int(x * 3 + z))
-			mi(root, cyl(1.0, 1.1, 6, 6), wood, Vector3(x, 3.5, z))
-	mi(root, box(Vector3(38, 1.4, 20)), plank, Vector3(0, 7, 0)) # the floor
-	mi(root, box(Vector3(36, 11, 18)), plank, Vector3(0, 13, 0)) # the walls
-	var post := mat(Color("#5a3a20"), "streak", 0.3, Vector3(1, 4, 1))
-	for x in [-18.0, 18.0]:
-		for z in [-9.0, 9.0]: mi(root, box(Vector3(1.6, 12, 1.6)), post, Vector3(x, 13, z))
-	var thatch := mat(Color("#a7703f"), "streak", 0.16, Vector3(1, 5, 1), 0.55, 0.85 if snowy else 0.0)
-	for side in [-1.0, 1.0]: # the pitched roof, eaves overhanging
-		mi(root, box(Vector3(42, 1.6, 14.5)), thatch, Vector3(0, 23.5, side * 5.6), Vector3(side * 38.0, 0, 0))
-	mi(root, box(Vector3(42, 1.2, 1.6)), mat(Color("#5a3a20"), "streak", 0.3, Vector3(4, 1, 1)), Vector3(0, 27.6, 0)) # the ridge
-	mi(root, box(Vector3(6, 8, 0.8)), mat(Color("#2a1a0e"), "fine"), Vector3(0, 12, 9.2)) # the door
-	segment(root, Vector3(-2.5, 0, 22), Vector3(-2.5, 7, 10), 0.5, wood) # the ramp
-	segment(root, Vector3(2.5, 0, 22), Vector3(2.5, 7, 10), 0.5, wood)
-	for i in 5: mi(root, box(Vector3(5.6, 0.5, 1.6)), plank, Vector3(0, 1.4 + i * 1.4, 20 - i * 2.4), Vector3(-30, 0, 0))
-	var sack := mat(Color("#c8b083"), "coarse", 0.3, Vector3.ONE, 0.5, sn * 0.5)
-	for i in 4: mi(root, lumpy(sph(2.6, 10, 6), 0.35, 1450 + i, 0.4), sack, Vector3(-14 + (i % 2) * 4.5, 2.0 + int(i / 2) * 3.2, 14 + (i % 2)), Vector3.ZERO, Vector3(1.2, 0.8, 1))
-	_pot(root, Vector3(12, 0, 14), 0.9)
-	_pot(root, Vector3(16, 0, 12), 0.7)
-	_pot(root, Vector3(14.5, 0, 16.5), 0.6)
-	root.scale = Vector3.ONE * 1.35 # (it holds five granaries' worth: it should look it)
-	var holder := Node3D.new()
-	holder.add_child(root)
-	return holder
-
 func _rack(snowy: bool) -> Node3D:
 	var root := Node3D.new()
 	var wood := mat(Color("#8a5a32"), "streak", 0.2, Vector3(1, 4, 1), 0.5, 0.6 if snowy else 0.0)
@@ -1478,23 +1257,6 @@ func _rack(snowy: bool) -> Node3D:
 	for i in 4:
 		mi(root, cyl(0.45, 0.45, 26, 5), mat(Color("#c8b48a"), "streak", 0.3, Vector3(1, 4, 1)), Vector3(-6 + i * 4, 13, 1.5), Vector3(-12, 0, 0))
 		mi(root, cyl(0.0, 1.0, 4, 5), mat(Color("#8d8d93"), "coarse", 0.4), Vector3(-6 + i * 4, 27.5, 4.2), Vector3(-12, 0, 0))
-	return root
-
-func _pen(snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var wood := mat(Color("#7a5530"), "streak", 0.2, Vector3(1, 4, 1), 0.5, 0.6 if snowy else 0.0)
-	for i in 18:
-		var a := i * TAU / 18
-		mi(root, cyl(0.8, 0.9, 9, 5), wood, Vector3(cos(a) * 30, 4.5, sin(a) * 30))
-	for h in [4.0, 7.5]:
-		for i in 18:
-			var a := (i + 0.5) * TAU / 18
-			mi(root, cyl(0.45, 0.45, 10.5, 4), wood, Vector3(cos(a) * 30, h, sin(a) * 30), Vector3(90, -rad_to_deg(a), 0))
-	for p in [Vector3(-8, 0, 4), Vector3(9, 0, -5)]:
-		var ox := _beast("aurochs", 30.0 + p.x * 9, 0.0, false)
-		ox.position = p
-		ox.scale = Vector3.ONE * 0.85
-		root.add_child(ox)
 	return root
 
 func _mound(den: bool, snowy: bool) -> Node3D:

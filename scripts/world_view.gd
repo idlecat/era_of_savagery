@@ -9,6 +9,7 @@ const D = preload("res://scripts/data.gd")
 const E = preload("res://scripts/entities.gd")
 const I = preload("res://scripts/i18n.gd")
 const ArtBaker = preload("res://scripts/art_baker.gd") # (its WALL_DIRS and YARD_PROPS)
+const ArtCivic = preload("res://scripts/art_civic.gd") # (the buildings baked by standing)
 
 signal selection_changed()
 signal structure_clicked(s) # a click on a building with something to show (the burial ground)
@@ -2004,6 +2005,7 @@ const SITE_SHAPES := {
 	"hut": ["round", 20], "large_hut": ["round", 26], "granary": ["round", 20], "smelter": ["round", 14],
 	"council_ring": ["round", 26], "totem_shrine": ["round", 14], "grand_altar": ["rect", 26],
 	"weapon_rack": ["round", 14], "aurochs_pen": ["round", 26], "bonfire": ["round", 14], "lookout_tower": ["round", 14], "smokehouse": ["round", 18], "longhouse": ["rect", 30], "temple": ["round", 18], "trading_post": ["round", 20],
+	"cookhouse": ["rect", 20], "warehouse": ["rect", 30], "tavern": ["rect", 20], "potters_yard": ["round", 20], "weavers_hall": ["rect", 30],
 }
 func _draw_site_stage(s, b: Vector2) -> bool:
 	if not SITE_SHAPES.has(_look(s)): return false
@@ -2042,8 +2044,8 @@ func _draw_structure(s) -> void:
 			var rod := iso(s.pos + Vector2(60 if west_dock else -60, -4 if west_dock else 4))
 			ci.draw_line(rod + Vector2(0, -20), rod + Vector2(-4, 6 + sin(t * 2) * 2), Color(1, 1, 1, 0.45), 1)
 			return
-	if s.built and _look(s) in ["granary", "smelter", "council_ring", "totem_shrine", "grand_altar", "weapon_rack", "aurochs_pen", "lookout_tower", "smokehouse", "cookhouse", "longhouse", "temple", "trading_post", "warehouse"]:
-		var key := _look(s) + ("_w%d" % _standing(s) if _look(s) == "longhouse" else "") + _snowy() # (the longhouse is a home: it shows its family's standing)
+	if s.built and (ArtCivic.BUILDINGS.has(_look(s)) or _look(s) == "longhouse"):
+		var key := "%s_w%d%s" % [_look(s), _standing(s), _snowy()] # (each at its standing: its family's, or the commons')
 		if spr_shadow.call(key, float(sim.struct_r(s))):
 			if _sprite(key, b):
 				if s.decor > 0: _decor(s, b, 18.0)
@@ -2052,7 +2054,9 @@ func _draw_structure(s) -> void:
 					"smelter": _smoke(b - Vector2(-4, 36), s.id)
 					"council_ring": _flame(b - Vector2(0, 2), 4, 11 * (1.0 + 0.15 * sin(t * 10 + s.id)), Color("#f8a531"))
 					"smokehouse": _smoke(iso(s.pos + Vector2(-7, -2)) - Vector2(0, 24), s.id)
-					"cookhouse": _smoke(iso(s.pos + Vector2(-6, -2)) - Vector2(0, 26), s.id)
+					"cookhouse": _smoke(iso(s.pos + Vector2(-7, -3)) - Vector2(0, 30), s.id)
+					"tavern": _smoke(iso(s.pos + Vector2(-9, -6)) - Vector2(0, 30), s.id)
+					"potters_yard": _smoke(iso(s.pos + Vector2(11, -6)) - Vector2(0, 14), s.id)
 			_era_dressing(s, b) # the tribe's growing pride shows at the great places
 			return
 	match _look(s):
@@ -2375,17 +2379,17 @@ func _tier_k(p: Vector2) -> int:
 
 ## A lived-in yard: as the settlement grows from camp to city, each home gathers up to three
 ## things before it (ArtBaker.YARD_PROPS: woodpile, pots, hide rack, baskets, chopping block),
-## and the things of its family's trade stand first by the door (society.gd home_look(), baked
-## as trade_<prop>). Picked and placed by its id at the spots of config/homes.json yard, on the
+## and the things of its family's trade stand first by the door (society.gd building_look(), baked
+## as trade_<prop>). Picked and placed by its id at the spots of config/looks.json yard, on the
 ## front side so they draw over the home (one canvas item), clear of the door and of a
 ## well-off home's own store.
 func _yard_props(s, r: float, style: int) -> void:
 	if not s.built: return
-	var look: Dictionary = sim.soc.home_look(s) if sim.soc.is_home(s.type) else {"standing": 1, "trade": ""}
+	var look: Dictionary = sim.soc.building_look(s)
 	var trade: String = look["trade"]
 	var n := mini(_tier_k(s.pos), 3) + (1 if trade != "" else 0)
 	if n == 0: return
-	var Y: Dictionary = sim.soc.HOMES["yard"]
+	var Y: Dictionary = sim.soc.LOOKS["yard"]
 	var door := 90.0 if style != 2 else 45.0 # (world degrees: where the door faces)
 	var spots: Array = Y["spots"]
 	var kinds: Array = ArtBaker.YARD_PROPS
@@ -2400,15 +2404,14 @@ func _yard_props(s, r: float, style: int) -> void:
 		else: _sprite("yard_%s%s" % [kinds[(s.id * 7 + placed * 3) % kinds.size()], _snowy()], iso(at))
 		placed += 1
 
-## The standing a home is drawn at (0 poor, 1 middling, 2 well-off: society.gd home_look()).
+## The standing a building is drawn at (0 poor, 1 middling, 2 well-off: society.gd building_look()).
 func _standing(s) -> int:
-	return int(sim.soc.home_look(s)["standing"]) if sim.soc.is_home(s.type) else 1
+	return int(sim.soc.building_look(s)["standing"])
 
 ## What a home's picture depends on beyond its building: its owner (the family cloth), the
 ## owner's standing and trade.
 func _home_sig(s) -> int:
-	if not sim.soc.is_home(s.type): return _owner_sig(s)
-	var look: Dictionary = sim.soc.home_look(s)
+	var look: Dictionary = sim.soc.building_look(s)
 	return [_owner_sig(s), look["standing"], look["trade"]].hash()
 
 ## A tall pole with a fluttering pennant: the cloth leans with the wind.
@@ -3682,7 +3685,7 @@ func _sync_items() -> void:
 		elif st.type != "farm_plot" or (st.built and art != null and art.has("farm_spring")):
 			var key := "s%d" % st.id
 			seen[key] = true
-			var anim: bool = st.type in ["bonfire", "fishing_dock", "aurochs_pen", "smelter", "council_ring"] or not st.built or st.reno \
+			var anim: bool = st.type in ["bonfire", "fishing_dock", "aurochs_pen", "smelter", "council_ring", "smokehouse", "cookhouse", "tavern", "potters_yard"] or not st.built or st.reno \
 				or (st.type in ["hut", "large_hut"] and sim.has_tech("fire")) \
 				or (st.type in ["totem_shrine", "temple", "grand_altar"] and sim.evo.era >= 3) # (era pennants flutter)
 			var it := _item(key, 1, st, iso(st.pos), anim)
