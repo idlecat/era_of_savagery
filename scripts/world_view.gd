@@ -394,6 +394,7 @@ func _process(delta: float) -> void:
 	view = Rect2(cam.get_screen_center_position() - vs / 2, vs).grow(140)
 	# Who moves, and which way they face, before the items are synced: a person's picture
 	# is drawn again when what it shows changes, and that is judged from these.
+	_frame_move_hold()
 	for u in sim.units:
 		if u.buried: continue # (a grave never moves: no need to track it every frame)
 		var uk := _ukey(u)
@@ -686,13 +687,28 @@ func _ukey(u) -> String:
 		_ukeys[u.id] = k
 	return k
 
+## Whether `key` walks, and which way it faces, from how far it moved since the last frame.
+## Someone out of danger steps only every few ticks (rules.json lod: `every`, `calm_every`),
+## and a frame runs a tick or more, so a walker stands still on some frames: they count as
+## walking until they have stood for as many frames as the slowest of those strides, or their
+## stride would stop and start (feet frozen while they glide) and, on the still frames, they
+## would turn to what they look at (`u.face`) and seem to walk backwards.
+var still_frames := {} # key -> frames since it last moved
+var _move_hold := 1 # (the frames a walker may stand and still walk: set once a frame)
+func _frame_move_hold() -> void:
+	var lod: Dictionary = sim.RULES["lod"]
+	_move_hold = maxi(int(lod["every"]), int(lod.get("calm_every", 1))) if sim.lod_on else 1
 func _track(key: String, p: Vector2) -> void:
 	var s := iso(p)
 	if last_pos.has(key):
 		var dv: Vector2 = s - last_pos[key]
-		moving[key] = dv.length() > 0.05
-		if absf(dv.x) > 0.05: facing[key] = 1 if dv.x > 0 else -1
-		if dv.length() > 0.05: heading[key] = dv.normalized()
+		if dv.length() > 0.05:
+			still_frames[key] = 0
+			if absf(dv.x) > 0.05: facing[key] = 1 if dv.x > 0 else -1
+			heading[key] = dv.normalized()
+		elif not sim.paused:
+			still_frames[key] = int(still_frames.get(key, 99)) + 1
+		moving[key] = int(still_frames.get(key, 99)) < _move_hold
 	last_pos[key] = s
 
 ## Pan keys we saw pressed *on the map*. Polling Input.is_key_pressed() is not safe: an
