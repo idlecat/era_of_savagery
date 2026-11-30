@@ -1085,7 +1085,7 @@ func _refresh_left_content() -> void:
 			var ul: Array = sim.ranks.unlocks(k, nr)
 			if not ul.is_empty(): s += tr("[color=#8a7a60]  then: %s[/color]\n") % "; ".join(ul.map(func(x): return tr(x).to_lower()))
 	if u.role != "child": s += _weapons_block(u)
-	s += tr("\n[color=#ffd36b]MEMORY ARCHIVE[/color] [color=#8a7a60](10 most impactful)[/color]\n")
+	s += tr("\n[color=#ffd36b]MEMORY ARCHIVE[/color] [color=#8a7a60](the %d most impactful)[/color]\n") % int(sim.RULES["memory"]["keep"])
 	var mem: Array = u.memory.duplicate()
 	mem.sort_custom(func(a, b): return a["day"] > b["day"])
 	for m in mem:
@@ -2076,7 +2076,7 @@ func open_graves(s) -> void:
 			var best: Dictionary = {}
 			var witnessed: String = tr("witnessed %s %s on Day %d").split("%s")[0] # someone else's death is no epitaph
 			for m in u.memory:
-				if m["day"] > 0 and not m["text"].begins_with(witnessed) and (best.is_empty() or m["impact"] > best["impact"]): best = m
+				if m["day"] > 0 and m.get("kind", "") != "loss" and not m["text"].begins_with(witnessed) and (best.is_empty() or m["impact"] > best["impact"]): best = m
 			if not best.is_empty(): t += "\n[color=#a89878][i]" + tr("Remembered: %s") % tr(best["text"]) + "[/i][/color]"
 		t += "\n\n"
 	body.text = t

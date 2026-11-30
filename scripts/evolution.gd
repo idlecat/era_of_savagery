@@ -179,7 +179,7 @@ func _lose(id: String, u: E.Unit) -> void:
 	insight[id] = t["cost"] * 0.35 # half-remembered: easier to rediscover
 	sim.add_log(tr("The secret of %s died with %s - no one else knew it. (Megalithic Totems or a Tribal Code would preserve knowledge.)") % [tr(t["name"]), tr(u.name)], "danger", [u])
 	sim.popup(u.pos + Vector2(0, -60), tr("%s is forgotten") % tr(t["name"]), Color("#ff8a8a"), true)
-	for o in sim.living(): sim.remember(o, tr("mourned the lost knowledge of %s on Day %d") % [tr(t["name"]), sim.day()], 5)
+	for o in sim.living(): sim.remember(o, tr("mourned the lost knowledge of %s on Day %d") % [tr(t["name"]), sim.day()], 5, "lost_lore")
 
 func update(dt: float) -> void:
 	spread_t -= dt

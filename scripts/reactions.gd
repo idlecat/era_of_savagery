@@ -227,7 +227,7 @@ func do_aid(u: E.Unit, j: Dictionary, dt: float) -> void:
 	if j["t"] >= float(r.get("time", 5)):
 		v.hp = minf(v.max_hp, v.hp + v.max_hp * float(r.get("heal", 0.2)) * sim.inv.heal_mult())
 		for k in r.get("xp", {}): sim.gain_xp(u, k, float(r["xp"][k]))
-		if r.has("remember"): sim.remember(v, tr(r["remember"]) % [tr(u.name), sim.day()], 4)
+		if r.has("remember"): sim.remember(v, tr(r["remember"]) % [tr(u.name), sim.day()], 4, "aid")
 		sim.end_errand(u)
 
 # ------------------------------------------------------------ flee

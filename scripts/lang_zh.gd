@@ -1090,7 +1090,7 @@ const STRINGS := {
 	"[color=#ffd36b]Mythic bloodline[/color]\n": "[color=#ffd36b]神话血脉[/color]\n",
 	"[color=#8a7a60]only the old ways[/color]": "[color=#8a7a60]只有古老的方法[/color]",
 	"[color=#ffd36b]SPECIALIZATIONS[/color]\n": "[color=#ffd36b]专长[/color]\n",
-	"\n[color=#ffd36b]MEMORY ARCHIVE[/color] [color=#8a7a60](10 most impactful)[/color]\n": "\n[color=#ffd36b]记忆档案[/color] [color=#8a7a60]（影响最深的 10 件事）[/color]\n",
+	"\n[color=#ffd36b]MEMORY ARCHIVE[/color] [color=#8a7a60](the %d most impactful)[/color]\n": "\n[color=#ffd36b]记忆档案[/color] [color=#8a7a60]（影响最深的 %d 件事）[/color]\n",
 	"mud & thatch": "泥墙茅草",
 	"timber & stone": "木石",
 	"[color=#8a7a60]None yet. Select a tribesperson and press 'Assign Task Contract'.[/color]": "[color=#8a7a60]暂无。选中一名族人，点击「委派任务契约」。[/color]",

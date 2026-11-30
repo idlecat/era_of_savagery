@@ -957,14 +957,28 @@ func gain_xp(u: E.Unit, skill: String, amt: float) -> void:
 	if s["lv"] >= top and s["lv"] < MAX_LV: s["xp"] = minf(s["xp"], xp_need(s["lv"])) # (it fills, and waits for the trial)
 	if reached and s["lv"] < MAX_LV: ranks.on_full(u, skill)
 
-## Memory stream: keep the ~10 most impactful events.
-func remember(u: E.Unit, text: String, impact: int) -> void:
+## Memory stream: the rules.json memory `keep` most impactful events, at most `per_kind` (or
+## `kinds`) of one kind, so that a run of the same happening (a raid's deaths) doesn't wash out
+## the rest. `kind` groups memories of the same sort ("loss", "kill", "winter"...); "" makes
+## the memory a kind of its own.
+func remember(u: E.Unit, text: String, impact: int, kind := "") -> void:
 	if u == null or u.memory.any(func(m): return m["text"] == text): return # (the same thing once)
-	u.memory.append({"day": day(), "text": text, "impact": impact, "t": time})
+	var M: Dictionary = RULES["memory"]
+	u.memory.append({"day": day(), "text": text, "impact": impact, "t": time, "kind": kind if kind != "" else text})
 	u.memory.sort_custom(func(a, b):
 		if a["impact"] != b["impact"]: return a["impact"] > b["impact"]
 		return a.get("t", -1e9) > b.get("t", -1e9))
-	if u.memory.size() > 10: u.memory.resize(10)
+	if kind != "": # (sorted, so of this kind the last ones give way)
+		var cap := int(M["kinds"].get(kind, M["per_kind"]))
+		var n := 0
+		for i in range(u.memory.size()):
+			if u.memory[i].get("kind", "") == kind: n += 1
+		for i in range(u.memory.size() - 1, -1, -1):
+			if n <= cap: break
+			if u.memory[i].get("kind", "") == kind:
+				u.memory.remove_at(i)
+				n -= 1
+	if u.memory.size() > int(M["keep"]): u.memory.resize(int(M["keep"]))
 
 # ------------------------------------------------------------------ movement
 ## The point someone actually walks to for a target: clamped to the map, and off deep
@@ -2259,7 +2273,7 @@ func _do_bury(u: E.Unit, j: Dictionary, dt: float) -> void:
 				b.carrier_id = -1
 				b.pos = j["slot"]
 				bg.graves.append({"id": b.id, "name": b.name, "day": day(), "lost": false, "pos": j["slot"]})
-				remember(u, tr("buried %s on Day %d") % [tr(b.name), day()], 6)
+				remember(u, tr("buried %s on Day %d") % [tr(b.name), day()], 6, "burial")
 				add_log(tr("%s is laid to rest in the burial ground.") % tr(b.name), "story", [b])
 				popup(bg.pos + Vector2(0, -40), tr("%s is laid to rest") % tr(b.name), Color("#d8d0e8"), true)
 				add_devotion(1.0)
@@ -2604,7 +2618,7 @@ func kill_unit(u: E.Unit, killer) -> void:
 	if not (killer is E.Predator and killer.clan != ""): # (a clan's killing is remembered by rivals.on_villager_killed)
 		for o in units:
 			if not o.dead and o != u and o.pos.distance_to(u.pos) < 300:
-				remember(o, tr("witnessed %s %s on Day %d") % [tr(u.name), cause, day()], 8)
+				remember(o, tr("witnessed %s %s on Day %d") % [tr(u.name), cause, day()], 8, "loss")
 	evo.on_death(u)
 	rivals.on_villager_killed(u, killer)
 	if killer: evo.drift("martial", 1.5)
@@ -2636,10 +2650,10 @@ func damage_pred(p: E.Predator, dmg: float, u: E.Unit, crit: bool) -> void:
 			arms.used(u, true)
 			ranks.deed(u, "slay_" + ("warrior" if p.clan != "" else p.kind))
 			if p.clan != "": # a person, not a beast
-				remember(u, tr("struck down a %s on Day %d") % [tr(p.name), day()], 8)
+				remember(u, tr("struck down a %s on Day %d") % [tr(p.name), day()], 8, "kill")
 				add_log(tr("%s struck down a %s!") % [tr(u.name), tr(p.name)], "combat", [u])
 			else:
-				remember(u, tr("slew a %s on Day %d") % [tr(p.name), day()], 8)
+				remember(u, tr("slew a %s on Day %d") % [tr(p.name), day()], 8, "slay")
 				add_log(tr("%s slew a %s!") % [tr(u.name), tr(p.name)], "combat", [u])
 				life.praise(u, "kill")
 				react.trigger("beast_slain", {"at": p.pos, "victim": u})

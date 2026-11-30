@@ -390,7 +390,7 @@ func do_trade(u: E.Unit, j: Dictionary, dt: float) -> void:
 				sim.hurt_unit(u, u.max_hp * 0.3, null)
 				j["get"] = {}
 				sim.alert(tr("The %s took our goods and drove %s off empty-handed.") % [tr(c["name"]), tr(u.name)], c["pos"], "danger", [u])
-				sim.remember(u, tr("was robbed by the %s when trading on Day %d") % [tr(c["name"]), sim.day()], 6)
+				sim.remember(u, tr("was robbed by the %s when trading on Day %d") % [tr(c["name"]), sim.day()], 6, "trade")
 				sim.gain_xp(u, "trade", 2.0) # a hard lesson
 			else:
 				j["get"] = quote(id, res, amt, u)
@@ -415,7 +415,7 @@ func do_trade(u: E.Unit, j: Dictionary, dt: float) -> void:
 				var res: String = j["give"].keys()[0]
 				var what := "%d %s" % [got.values()[0], tr(got.keys()[0])]
 				sim.add_log(tr("%s is back from the %s: %d %s traded for %s.") % [tr(u.name), tr(c["name"]), j["give"][res], tr(res), what], "story", [u])
-				sim.remember(u, tr("traded with the %s on Day %d") % [tr(c["name"]), sim.day()], 5)
+				sim.remember(u, tr("traded with the %s on Day %d") % [tr(c["name"]), sim.day()], 5, "trade")
 				sim.evo.practice(u, "trade", float(F["trade"]["practice"]))
 				lift(2.0)
 

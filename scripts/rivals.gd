@@ -346,7 +346,7 @@ func on_villager_killed(u, killer) -> void:
 	note(killer.clan, "killed_ours", [u.name])
 	for o in sim.living():
 		if o.pos.distance_to(u.pos) < 400 or o.home == u.home:
-			sim.remember(o, tr("saw %s killed by the %s on Day %d") % [tr(u.name), tr(c["name"]), sim.day()], 8)
+			sim.remember(o, tr("saw %s killed by the %s on Day %d") % [tr(u.name), tr(c["name"]), sim.day()], 8, "loss")
 
 ## Food stolen by a raider standing in an undefended village.
 func steal(p: E.Predator) -> void:
@@ -817,7 +817,7 @@ func envoy_arrived(u: E.Unit, id: String) -> void:
 	var cpl: Dictionary = C["parley"]
 	if stance(id) == "Blood feud" and randf() < float(cpl["blood_feud_beat"]): # no words for enemies of the blood
 		sim.hurt_unit(u, u.max_hp * float(cpl["beat_damage"]), null)
-		sim.remember(u, tr("was beaten and driven off by the %s when sent as envoy on Day %d") % [tr(c["name"]), sim.day()], 8)
+		sim.remember(u, tr("was beaten and driven off by the %s when sent as envoy on Day %d") % [tr(c["name"]), sim.day()], 8, "loss")
 		sim.alert(tr("The %s beat our envoy %s and drove them off. There is blood between us.") % [tr(c["name"]), tr(u.name)], c["pos"], "danger", [u])
 		end_parley(u, id)
 		return

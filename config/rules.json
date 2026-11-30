@@ -141,6 +141,12 @@
   "care_days": 1.5,
   "tend_time": 6
  },
+ "memory": {
+  "_doc": "A person's memory stream (sim.remember): the `keep` most impactful memories (the newest first among equals). A memory has a kind (the caller names it, else the memory is a kind of its own); of one kind at most `per_kind` are kept (the least impactful, then the oldest, give way), or `kinds` names another number, so a run of the same happening (a raid's deaths, the winters) doesn't wash out the rest of a life.",
+  "keep": 24,
+  "per_kind": 3,
+  "kinds": {"winter": 2, "friend": 4}
+ },
  "burial": {
   "range": 1500,
   "dig": 5

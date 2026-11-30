@@ -773,6 +773,18 @@ func test_witness_memory() -> void:
 	sim.remember(w, "saw the same thing", 3)
 	sim.remember(w, "saw the same thing", 3)
 	check(w.memory.filter(func(m): return m["text"] == "saw the same thing").size() == 1, "the same memory is kept once")
+	# A run of the same happening (a raid's deaths) doesn't wash out the rest of a life.
+	var M: Dictionary = sim.RULES["memory"]
+	for i in 8: sim.remember(w, "lived through day %d" % i, 5) # (a life: memories of their own)
+	for o in sim.living().filter(func(o): return o != w):
+		o.pos = w.pos + Vector2(20, 0)
+		sim.kill_unit(o, h)
+	var losses: Array = w.memory.filter(func(m): return m.get("kind", "") == "loss")
+	check(losses.size() == int(M["per_kind"]), "of many deaths, the newest %d are remembered (%d)" % [int(M["per_kind"]), losses.size()])
+	check(w.memory.filter(func(m): return str(m["text"]).begins_with("lived through")).size() == 8, "and the rest of their memories stay")
+	check(w.memory.size() <= int(M["keep"]), "within the memory's size (%d)" % w.memory.size())
+	for i in 40: sim.remember(w, "a great deed %d" % i, 9)
+	check(w.memory.size() == int(M["keep"]), "at most `keep` memories (%d)" % w.memory.size())
 
 func test_work_groups() -> void:
 	print("\n== The tribe list groups people by their work ==")

@@ -249,7 +249,7 @@ func _season_news() -> void:
 		3:
 			_winter_begins()
 			_herds_leave()
-			for u in sim.living(): sim.remember(u, tr("faced the winter of Year %d") % year(), 3)
+			for u in sim.living(): sim.remember(u, tr("faced the winter of Year %d") % year(), 3, "winter")
 
 ## Half the deer migrate away for the winter and come back in spring.
 func _herds_leave() -> void:
@@ -442,7 +442,7 @@ func _famine(dt: float) -> void:
 	if sim.stock["food"] < 1 and sim.living().any(func(u): return u.hunger < 15):
 		famine_t = 45.0
 		sim.alert(tr(C["famine"]["alert"]), Vector2.ZERO, "danger")
-		for u in sim.living(): sim.remember(u, tr(C["famine"]["remember"]) % year(), 5)
+		for u in sim.living(): sim.remember(u, tr(C["famine"]["remember"]) % year(), 5, "famine")
 		sim.react.trigger("famine", {"at": D.VILLAGE})
 	elif sim.stock["food"] < pop * 2:
 		famine_t = D.DAY_LEN * 0.75
