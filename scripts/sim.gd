@@ -3585,6 +3585,17 @@ func _reno_taken(s: E.Structure) -> bool:
 	return living().any(func(w): return w.job.get("type", "") == "build" and w.job.get("struct_id", -1) == s.id)
 
 # ------------------------------------------------------------------ milestone events
+## The first of rules.json state_dilemmas whose conditions on the state hold and whose time
+## has come (every_days since it last came, or never with once), "" for none.
+func _state_dilemma() -> String:
+	for e in RULES.get("state_dilemmas", {}).get("list", []):
+		var id := str(e.get("id", ""))
+		if not DILEMMAS.has(id): continue
+		var k := "state:" + id
+		if flags.has(k) and (bool(e.get("once", false)) or day() < int(flags[k]) + int(e.get("every_days", 10))): continue
+		if story.holds(e.get("when", {})): return id
+	return ""
+
 func check_events() -> void:
 	if pending_event != "": return
 	if legacy.pending != "": # endings come first
@@ -3604,6 +3615,10 @@ func check_events() -> void:
 		flags["era%d" % evo.pending_era] = true
 		_fire_event("era%d" % evo.pending_era)
 		evo.pending_era = 0
+	elif _state_dilemma() != "": # (a conflict in the society: rules.json state_dilemmas)
+		var sd := _state_dilemma()
+		flags["state:" + sd] = day()
+		_fire_event(sd)
 	elif not flags.has("chosen") and story.holds(RULES["triggers"]["chosen"]):
 		flags["chosen"] = true
 		_fire_event("chosen")
@@ -3757,7 +3772,10 @@ var DILEMMAS: Dictionary = preload("res://scripts/config.gd").load_cfg("dilemmas
 func _dilemma_vars(id: String) -> Dictionary:
 	var v := {}
 	if id == "autumn": v.merge(hz.autumn_vars())
-	if id == "dispute": v.merge(soc.dispute_vars())
+	if id in ["dispute", "strike", "land_dispute", "founding"]: v.merge(soc.dispute_vars())
+	if id == "strike":
+		v["keep"] = roundi(soc.keep_now() * 100.0)
+		v["civic"] = roundi(soc.civic_now() * 100.0)
 	if id == "last_stand":
 		var refuge: String = legacy.refuge()
 		v["clan"] = refuge

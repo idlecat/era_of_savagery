@@ -191,11 +191,16 @@
  },
  "research": {"_doc": "A research contract that finishes a tech the tribe already knows turns the work into this (contract_system.gd _complete_research).", "known_gives": {"lore": 15}},
  "ward": {"_doc": "The totem ward, a chieftain's answer to beasts attacking a contract crew (contract_system.gd): what it costs and how far it scares them.", "cost": {"lore": 10}, "radius": 600},
- "triggers": {
-  "_doc": "When the built-in dilemmas come up (conditions as in scenario scripts).",
+ "state_dilemmas": {"_doc": "Dilemmas the state raises (vision_plan phase 4: the conflicts in the society, not a fixed day or size): each `id` (config/dilemmas.json) comes when `when` holds (conditions as in scenario scripts, with those on the state: short, gini, keep_below, civic_below, policy, level), at most once every `every_days`, or only once with `once`.", "list": [
+   {"id": "strike", "when": {"keep_below": 0.45, "civic_below": 0.45, "pop": 35}, "every_days": 10},
+   {"id": "land_dispute", "when": {"tech": "plough", "policy": {"land": "common"}, "gini": 0.3}, "every_days": 12},
+   {"id": "founding", "when": {"gini": 0.35, "pop": 60}, "every_days": 15}]},
+  "triggers": {
+  "_doc": "When the built-in dilemmas come up (conditions as in scenario scripts): overpop once the tribe has grown and its food runs short (vision_plan phase 4: a condition on the state, not a size alone).",
   "overpop": {
    "pop": 12,
-   "day": 3
+   "day": 3,
+   "short": {"food": 0.2}
   },
   "last_stand": {
    "pop_below": 4,

@@ -142,7 +142,8 @@ it exists.
   wealth) without reading our size.
 - *Built 2026-11-29 (society.md §14.36): the day in `society_model.gd`, each clan an
   aggregate society on it, raids priced by `raid_plan()`; `per_our_pop`, `era_days` and the
-  coalition threshold deleted. Still open: trade by prices, a far settlement of ours aggregated.*
+  coalition threshold deleted. Trade by prices built 2026-11-30 (§14.37). Still open: a far
+  settlement of ours aggregated.*
 
 **Phase 4: the player as influence.**
 - The Council's policies grow with institutions: tribute and keep, land (common or
@@ -153,6 +154,10 @@ it exists.
   conditions on the state (the binding constraint, coverage, the Gini).
 - Direct control of people stays (Tier 1), but nothing in the society's course needs it.
 - Done when a game can be played to a city by policies and dilemmas alone.
+- *Begun 2026-11-30 (society.md §14.37): Land, Courts, Labour and Markets policies opened by
+  their methods; conditions on the state; the strike, the field dispute and the rich family's
+  offer as state dilemmas; overpopulation on food. Still open: succession and schism, the era
+  dilemmas' fixed texts, and the done test, which waits on the town's ceiling (about 215).*
 
 **Phase 5: measure emergence.**
 - A **divergence report** in `tools/metrics.gd`: games under different policy sets

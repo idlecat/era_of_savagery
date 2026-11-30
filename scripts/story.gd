@@ -80,6 +80,16 @@ func holds(w: Dictionary) -> bool:
 	if w.has("day") and sim.day() < int(w["day"]): return false
 	if w.has("pop") and sim.living().size() < int(w["pop"]): return false
 	if w.has("pop_below") and sim.living().size() >= int(w["pop_below"]): return false
+	if w.has("short"): # (how short each need is, at least: society.gd shortfalls, the binding constraint)
+		var sf: Dictionary = sim.soc.shortfalls()
+		for need in w["short"]:
+			if float(sf.get(need, 0.0)) < float(w["short"][need]): return false
+	if w.has("gini") and sim.soc.gini() < float(w["gini"]): return false # (the purses at least this far apart)
+	if w.has("keep_below") and sim.soc.keep_now() >= float(w["keep_below"]): return false # (households keep less than this share)
+	if w.has("civic_below") and sim.soc.civic_now() >= float(w["civic_below"]): return false # (care for the commons below this)
+	if w.has("policy"): # ({policy: choice}: the Council's choice in force)
+		for pid in w["policy"]:
+			if str(sim.policy.chosen.get(pid, sim.policy.defs().get(pid, {}).get("default", ""))) != str(w["policy"][pid]): return false
 	if w.has("level") and (not str(w["level"]) in sim.levels() or sim.tier_index(sim.soc.level()) < sim.tier_index(str(w["level"]))): return false # (the village at least at this level of society.json levels)
 	if w.has("oxen") and sim.oxen < int(w["oxen"]): return false
 	if w.has("friend_any") and bool(w["friend_any"]) != sim.rivals.clans.keys().any(func(id): return sim.rivals.clans[id]["met"] and sim.rivals.stance(id) in ["Friendly", "Trusted", "Allied", "Vassal"]): return false
@@ -160,7 +170,8 @@ const COND_TYPES := {"contract": "any", "time": "num", "day": "num", "pop": "num
 	"met": "str", "tech": "str", "invention": "str", "find": "str", "era": "num", "season": "str", "built": "str", "devotion": "num",
 	"mood": "num", "food_frac": "num", "homeless": "num", "village_full": "num", "beds_free_below": "any", "wood": "num", "fewer": "counts", "deaths": "num", "culture": "nums",
 	"after": "str", "told": "str", "joined": "str", "happened": "str", "oxen": "num", "friend_any": "bool", "outposts": "num", "pop_below": "num", "career": "str", "can_settle": "bool", "store_below": "any",
-	"standard": "num", "wealth": "num", "output": "num", "level": "str"}
+	"standard": "num", "wealth": "num", "output": "num", "level": "str",
+	"short": "nums", "gini": "num", "keep_below": "num", "civic_below": "num", "policy": "dict"}
 
 static func _num_ok(v) -> bool:
 	return (v is int or v is float) and not is_nan(float(v)) and absf(float(v)) <= 1e6

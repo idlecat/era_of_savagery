@@ -67,7 +67,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests
 	var only: Array = []
 	for a in OS.get_cmdline_user_args():
@@ -6757,6 +6757,43 @@ func test_necessity() -> void:
 	sim2.dispose()
 	# roads wait for the town (rules.json improvements: level), a condition a game master can use
 	check(not sim.story.holds({"level": "town"}) and sim.story.holds({"level": "band"}) and not sim.story.holds({"level": "nowhere"}), "a level condition reads the village's level")
+
+## Phase 4 (vision_plan): policies that open with institutions, and dilemmas raised by
+## conditions on the state rather than a fixed day or size.
+func test_state_dilemmas() -> void:
+	print("\n== Policies with institutions, dilemmas from the state ==")
+	var sim = _new_sim()
+	for pid in ["land", "courts", "labour", "markets"]: check(not pid in sim.policy.open_ids(), "%s waits for its method" % pid)
+	for t in ["plough", "law", "code", "money"]: sim.techs[t] = true
+	for pid in ["land", "courts", "labour", "markets"]: check(pid in sim.policy.open_ids(), "%s opens with its method" % pid)
+	var o0: float = sim.inv.mul("order_span")
+	check(sim.policy.set_choice("courts", "judges") == "" , "the Council can choose judges")
+	sim.policy._take_hold("courts", "judges")
+	check(sim.inv.mul("order_span") > o0 * 1.2, "a policy moves a parameter only (order's span x%.2f)" % (sim.inv.mul("order_span") / o0))
+	# conditions on the state
+	check(sim.story.holds({"policy": {"land": "common"}}) and not sim.story.holds({"policy": {"land": "household"}}), "a condition reads the Council's choice")
+	check(sim.story.holds({"short": {}}) and not sim.story.holds({"short": {"food": 2.0}}), "a condition reads what is short")
+	check(not sim.story.holds({"gini": 0.99}) and sim.story.holds({"keep_below": 2.0}) and sim.story.holds({"civic_below": 2.0}), "conditions read the purses, the keep and the care for the commons")
+	check(not sim.story.holds({"short": "junk"}) and not sim.story.holds({"gini": "x"}), "a malformed condition never holds")
+	# a strike when households keep little and care little for the commons
+	while sim.living().size() < 40: sim.folk.add_family(6)
+	var rl: Dictionary = sim.RULES.duplicate(true)
+	sim.RULES = rl
+	for e in rl["state_dilemmas"]["list"]:
+		if e["id"] == "strike": e["when"] = {"keep_below": 2.0, "civic_below": 2.0, "pop": 35}
+	check(sim._state_dilemma() == "strike", "the state raises a strike")
+	sim.pending_event = ""
+	sim.last_posed_t = -9999.0
+	sim.check_events()
+	check(sim.pending_event == "strike", "the strike is put to the chieftain")
+	var view: Dictionary = sim.event_def("strike")
+	check(str(view.get("text", "")).contains("%") == false and view["options"].size() == 3, "its text is filled in from the state")
+	sim.resolve_event("strike", 0)
+	check(sim.policy.pending.get("tribute", {}).get("choice", "") == "light" or sim.policy.chosen.get("tribute", "") == "light", "lightening the tribute is a policy change")
+	check(sim._state_dilemma() != "strike", "and it does not come again at once")
+	# overpopulation waits for the food to run short
+	check(sim.RULES["triggers"]["overpop"].has("short"), "overpopulation is a condition on the state, not a size alone")
+	sim.dispose()
 
 func homeless_id_for(sim, dwellers: Array):
 	return sim.living().filter(func(o): return o.role != "child" and not o in dwellers)[0]

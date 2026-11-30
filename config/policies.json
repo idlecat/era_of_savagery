@@ -635,6 +635,31 @@
     "light": {"label": "Light tribute", "desc": "Households keep half again as much: work pays the worker, and the commons has less to build with.", "unlock": {"pop": 35}, "effects": [{"stat": "keep", "mul": 1.5}], "culture": {"ranked": 0.3}, "liked_by": ["gluttonous", "lazy"], "disliked_by": ["devout"], "pro": "Let a hand that works keep what it makes, and it works.", "con": "Who builds the granary when every hand works for itself?"},
     "heavy": {"label": "Heavy tribute", "desc": "Households keep half as much: the commons is rich, and each works less for themselves.", "unlock": {"pop": 35}, "effects": [{"stat": "keep", "mul": 0.5}], "culture": {"settled": 0.2}, "liked_by": ["devout", "cautious"], "disliked_by": ["gluttonous"], "pro": "What we share keeps us all through the winter.", "con": "Why toil, when the fire takes the half of it?"}
    }
+  },
+  "land": {"title": "Land", "desc": "Who the fields belong to (land tenure, society.md \u00a715.11 H3): everyone's, worked by whoever the Steward sends, or each family's own plot.", "touches": [], "unlock": {"tech": "plough"}, "default": "common",
+   "choices": {
+    "common": {"label": "Common fields", "desc": "The fields are everyone's, as they always were.", "effects": [], "pro": "The land feeds us all; it belongs to us all.", "con": "Who tends a field that is no one's?"},
+    "household": {"label": "Family plots", "desc": "Each family works its own plot and keeps more of what it grows: fields yield more (x1.15) and households keep more (x1.1), and the purses drift apart.", "effects": [{"stat": "yield", "of": "farm_plot", "mul": 1.15}, {"stat": "keep", "mul": 1.1}], "culture": {"ranked": 0.3, "settled": 0.2}, "liked_by": ["gluttonous", "cautious"], "disliked_by": ["devout"], "pro": "A man tends his own field as no one tends the common.", "con": "Soon the strong will own the land and the weak will work it."}
+   }
+  },
+  "courts": {"title": "Courts", "desc": "How disputes are settled once the tribe has law: by the elders as custom has it, by judges, or by hard punishment.", "touches": [], "unlock": {"tech": "law"}, "default": "custom",
+   "choices": {
+    "custom": {"label": "The elders' word", "desc": "The elders settle quarrels as they always have.", "effects": [], "pro": "The elders know us all.", "con": "The elders cannot know a town."},
+    "judges": {"label": "Judges", "desc": "Judges hear disputes by the law: order reaches further (x1.25).", "effects": [{"stat": "order_span", "mul": 1.25}], "culture": {"ranked": 0.2}, "liked_by": ["cautious"], "disliked_by": ["belligerent"], "pro": "The same law for every family.", "con": "Strangers judging us by marks on clay."},
+    "harsh": {"label": "Harsh punishment", "desc": "Theft and quarrels are punished hard: order reaches much further (x1.5), and the people are afraid (mood -4).", "effects": [{"stat": "order_span", "mul": 1.5}, {"stat": "mood", "add": -4}], "culture": {"martial": 0.2, "ranked": 0.3}, "liked_by": ["belligerent"], "disliked_by": ["devout", "lazy"], "pro": "Fear keeps the peace where kindness fails.", "con": "A tribe ruled by fear is not a tribe."}
+   }
+  },
+  "labour": {"title": "Labour", "desc": "Whether the Council may call every household to work on the commons' buildings once the Code is kept.", "touches": [], "unlock": {"tech": "code"}, "default": "free",
+   "choices": {
+    "free": {"label": "Free hands", "desc": "Each household gives what work it chooses.", "effects": [], "pro": "Willing hands work best.", "con": "The granary waits while everyone is busy for themselves."},
+    "levy": {"label": "Labour levy", "desc": "Every household gives days of work to the commons: building goes faster (x1.3) and the people grumble (mood -3).", "effects": [{"stat": "build", "mul": 1.3}, {"stat": "mood", "add": -3}], "culture": {"settled": 0.2, "ranked": 0.2}, "liked_by": ["cautious", "devout"], "disliked_by": ["lazy"], "pro": "Walls are raised by many hands at once.", "con": "My own roof leaks while I raise theirs."}
+   }
+  },
+  "markets": {"title": "Markets", "desc": "How the tribe trades once it has money: by custom and gift, or in an open market.", "touches": [], "unlock": {"tech": "money"}, "default": "custom",
+   "choices": {
+    "custom": {"label": "Trade by custom", "desc": "Goods change hands as gifts and old bargains.", "effects": [], "pro": "A gift binds; a price does not.", "con": "We give away what others would pay for."},
+    "open": {"label": "Open market", "desc": "Prices are set by haggling, at home and with the clans: trade with the clans fetches more (x1.2) and ventures make more (x1.15), and the purses drift apart.", "effects": [{"stat": "trade", "mul": 1.2}, {"stat": "venture", "mul": 1.15}], "culture": {"ranked": 0.3}, "liked_by": ["gluttonous"], "disliked_by": ["devout"], "pro": "Let every good find the hand that wants it most.", "con": "The market makes some rich and many poor."}
+   }
   }
  }
 }

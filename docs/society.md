@@ -1687,6 +1687,33 @@ food a clan has near its fire (11 to 20 nodes), and `catch`. Not done yet: trade
 clans' prices differ (their traders still come by a clock), and a far settlement of ours run
 on the same day.
 
+### 14.37 Trade by prices; the player as influence (vision_plan.md phases 3 and 4, 2026-11-30)
+
+**Clans trade when prices differ** (`rivals.trade_gain()`): a clan prices a good at its trade
+value times 1 + its shortfall of the need the good serves (`traders.serves`), and its trader
+sets out only when what it wants over what it sells, at its prices, beats the same at our
+market prices by `traders.margin`; the deal meets halfway. A clan's society starts from the
+methods it is said to know (`knows`).
+
+**Policies that grow with institutions** (`config/policies.json`, each opened by its method,
+each moving parameters only): **Land** (the plough: common fields, or family plots: fields
+×1.15, keep ×1.1), **Courts** (law: the elders, judges: order's span ×1.25, or harsh
+punishment: ×1.5 and mood −4), **Labour** (the Code: free hands, or a levy: building ×1.3,
+mood −3), **Markets** (money: custom, or an open market: trade ×1.2, ventures ×1.15).
+
+**Dilemmas from the state** (`rules.json state_dilemmas`, `sim._state_dilemma()`): conditions on
+the society (new condition keys `short`, `gini`, `keep_below`, `civic_below`, `policy`, beside
+`level`) raise a **strike** (households keep little and care little for the commons), a **dispute
+over the fields** (the plough known, the fields common, the purses apart: one answer is the Land
+policy), a **rich family's offer** (the purses far apart in a large tribe); **overpopulation**
+now waits for the food to run short as well as for the size.
+
+Measured (8 seeds × 60 days, autopilot taking each dilemma's first option): 91 people at day 60,
+8.6 deaths; overpopulation came 8 times, the field dispute 8, the rich family's offer 12, the
+households' grumble 19, the strike none (households did not fall that low in 60 days). The
+merge of the walls and settlements work (1ab4219) had already moved raids from 23 to 38 and
+deaths from 4.4 to 6.1 in the same 8 games; left as measured.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

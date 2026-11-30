@@ -914,5 +914,21 @@
    {"label": "Raise the tribute", "desc": "Households keep less of what they make; the commons holds more.", "do": [{"policy": "tribute", "choice": "heavy"}], "result": "The Council raises the tribute. The rich grumble now; the poor wait to see."},
    {"label": "Hold to custom", "desc": "What a family earns is its own.", "do": [{"mood": -3}], "result": "The Council holds to custom. The poorer families walk away from the fire in silence."}
   ]
- }
+ },
+ "strike": {"_doc": "Raised by the state (rules.json state_dilemmas): the households keep little of their work and care little for the commons. Vars: keep and civic (shares, 0-100), rich, poor.", "title": "The Hands Down Tools",
+  "text": ["The households have left the fields and the work sites and sit by their own fires. They keep %d in a hundred of what they make, they say, and none of them would work for the commons as the old band did.", "keep"],
+  "options": [
+   {"label": "Lighten the tribute", "desc": "Households keep more of what they make; the commons has less to build with.", "do": [{"policy": "tribute", "choice": "light"}, {"mood": 2}], "result": "The Council lightens the tribute. By evening the work sites are busy again."},
+   {"label": "Pay them from the commons", "desc": "Open the commons' purse to the households this once.", "do": [{"share_out": 0.2}, {"mood": 3}], "result": "The commons' purse is shared out. The households go back to work, for now."},
+   {"label": "Order them back", "desc": "The work of the commons is everyone's duty.", "do": [{"mood": -5}], "result": "The Council orders the hands back to work. They go, slowly and sullenly."}]},
+ "land_dispute": {"_doc": "Raised by the state: the plough is known, the fields are common and the purses far apart. Vars: rich, poor, gini.", "title": "Whose Field?",
+  "text": ["%s's family has worked the same strip by the river three summers running and says it is theirs now. %s's family says the fields belong to everyone, as they always have.", "rich", "poor"],
+  "options": [
+   {"label": "Each family its own plot", "desc": "The fields are shared out as family plots (the Land policy).", "do": [{"policy": "land", "choice": "household"}], "result": "Stakes are driven between the furrows. Each family will work its own plot."},
+   {"label": "The fields stay common", "desc": "No family owns the land.", "do": [{"mood": -2}], "result": "The Council keeps the fields common. The richer families mutter."}]},
+ "founding": {"_doc": "Raised by the state: the purses are far apart in a large tribe. Vars: rich, poor, gini.", "title": "A Rich Family's Offer",
+  "text": ["%s's family has grown rich. They offer to raise a shrine for the whole tribe, if their name is carved on it for all to see.", "rich"],
+  "options": [
+   {"label": "Accept their gift", "desc": "A shrine is raised, and one family stands above the others.", "do": [{"lay_out": "totem_shrine", "reason": "a rich family raises a shrine for the tribe."}, {"culture": {"ranked": 3}}, {"mood": 2}], "result": "The shrine is laid out, and the family's name is carved on its post."},
+   {"label": "Refuse", "desc": "No family's name stands over the tribe's gods.", "do": [{"culture": {"ranked": -2}}, {"mood": -1}], "result": "The Council refuses. The family keeps its wealth, and its pride is wounded."}]}
 }
