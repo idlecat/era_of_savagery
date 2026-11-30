@@ -122,6 +122,13 @@
   "log": "%s has grown into a %s.",
   "named": "The people give their settlement a name: %s."
  },
+ "merge": {
+  "_doc": "Two of our settlements on the same land grow into one (sim.merge_settlements, every `every` s): when they stand closer than `within`, or their built-up ground meets (each one's spread: its furthest building from its centre, with the building's radius, and `gap` between them). The home village always stays; of two outposts, the one with more people (then more buildings, then the older). The other's families make the one that stays their home and its buildings count toward it; `log` tells the chronicle (the one taken in, the one it joins).",
+  "every": 10,
+  "within": 400,
+  "gap": 80,
+  "log": "'%s' has grown into '%s': they are one settlement now."
+ },
  "migration": {
   "_doc": "Families who come to live with the tribe (folk.add_family, the story action newcomers). Each day a family may move to us from an ally or a vassal (clan_chance) while we have free_beds and the clan keeps more than clan_keeps people. Wanderers: on a morning, with at least min_pop people, the mood at mood or better and free_beds beds free, with chance `chance`, count [min, max] wanderers ask to stay (dilemma 'wanderers'). Newcomers have skills up to skill_max and lift the mood by `mood`; at most most_at_once in one go.",
   "clan_chance": 0.35,

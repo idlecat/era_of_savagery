@@ -79,6 +79,8 @@ var was_rest_time := false
 var bury_t := 0.0
 var resettle_t := 4.0
 var fuel_warn_day := -1
+var merged := {} # "x,y" of an outpost grown into another settlement -> where that one is (merge_settlements)
+var merge_t := 0.0
 var places := {} # "x,y" of a settlement -> {"name": its own name ("" until it has one), "tier": tier id, "day": since}
 var tier_t := 0.0
 var rot_warn_day := 0
@@ -1762,7 +1764,7 @@ func settlements() -> Array:
 		return _cache_settle
 	var out: Array = [D.VILLAGE]
 	for c in contracts.list:
-		if c.kind == "settle" and c.status == "done": out.append(c.site)
+		if c.kind == "settle" and c.status == "done" and not merged.has(_place_key(c.site)): out.append(c.site)
 	if _lists_hold():
 		_cache_settle = out
 		_cache_settle_key = [_cache_serial, contracts.list.size(), contracts.list]
@@ -1922,6 +1924,65 @@ func _tiers(dt: float) -> void:
 			add_log(tr(tc["named"]) % tr(pl["name"]), "story")
 		add_log(tr(tc["log"]) % [tr(pl["name"]), tname], "story")
 		inv.feat("settlement", tr(tc["feat"]) % [tr(pl["name"]), tname], null, {"at": at})
+
+## How far the settlement at `at` has spread: its furthest building of ours from its centre,
+## with that building's radius (0 for a site with nothing built yet).
+func spread_of(at: Vector2) -> float:
+	var r := 0.0
+	for b in buildings_of(at): r = maxf(r, b.pos.distance_to(at) + struct_r(b))
+	return r
+
+## Every rules.json merge `every` s: two of our settlements on the same land that have grown
+## together become one (merge.within, or their spreads meet with merge.gap between). Returns
+## the site taken in, or Vector2.INF when none was.
+func merge_settlements(dt: float) -> Vector2:
+	var M: Dictionary = RULES["merge"]
+	merge_t -= dt
+	if merge_t > 0: return Vector2.INF
+	merge_t = float(M["every"])
+	var homes := settlements()
+	for i in homes.size():
+		for j in range(i + 1, homes.size()):
+			var a: Vector2 = homes[i]
+			var b: Vector2 = homes[j]
+			if not D.same_side(a, b): continue
+			var d := a.distance_to(b)
+			if d >= float(M["within"]) and d >= spread_of(a) + spread_of(b) + float(M["gap"]): continue
+			return merge_into(b, a) if _merge_keeps(a, b) else merge_into(a, b)
+	return Vector2.INF
+
+## Of two settlements, whether the one at a stays when they merge (the village always; else
+## more people, then more buildings, then the older: first in settlements()).
+func _merge_keeps(a: Vector2, b: Vector2) -> bool:
+	if a == D.VILLAGE or b == D.VILLAGE: return a == D.VILLAGE
+	var pa := people_of(a).size()
+	var pb := people_of(b).size()
+	if pa != pb: return pa > pb
+	var ba := buildings_of(a).size()
+	var bb := buildings_of(b).size()
+	if ba != bb: return ba > bb
+	return settlements().find(a) < settlements().find(b)
+
+## The outpost at `from` becomes part of the settlement at `to` (both from settlements(); the
+## home village is never taken in): its families make `to` their home, and its buildings count
+## toward it. For a game master. Returns `from`, or Vector2.INF if it can't be merged.
+func merge_into(from: Vector2, to: Vector2) -> Vector2:
+	var homes := settlements()
+	if from == to or from == D.VILLAGE or not from in homes or not to in homes: return Vector2.INF
+	var was := settlement_name(from)
+	var into := settlement_name(to)
+	for u in units:
+		if not u.dead and settlement_of(u.home) == from: u.home = to
+	var key := _place_key(from)
+	var pl: Dictionary = places.get(key, {})
+	var tpl: Dictionary = places.get(_place_key(to), {})
+	if not tpl.is_empty() and str(tpl.get("name", "")) == "" and str(pl.get("name", "")) != "": tpl["name"] = pl["name"] # (the name the people gave it lives on)
+	places.erase(key)
+	merged[key] = to
+	sites_changed()
+	homes_changed()
+	add_log(tr(RULES["merge"]["log"]) % [was, into], "story")
+	return from
 
 ## Our settlements for a game master and the personas: name, tier (its level's name) and
 ## level, people, beds, the constraint that binds at its level (society.md §7) and what the
@@ -2911,6 +2972,7 @@ func _tick(dt: float) -> void:
 	_burials(dt)
 	_herd(dt)
 	_resettle(dt)
+	merge_settlements(dt)
 	_tiers(dt)
 	_burn_fuel(dt)
 	_finds_tick(dt)

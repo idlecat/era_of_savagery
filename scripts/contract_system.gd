@@ -130,6 +130,16 @@ func next_site() -> Vector2:
 	if not free.is_empty(): return free[0]
 	var n := list.size()
 	var base: Vector2 = D.SITES[n % D.SITES.size()] if not D.SITES.is_empty() else D.VILLAGE + Vector2(1000, 0)
+	# beside it, but far enough from every settlement and claimed site that it isn't taken in at
+	# once (rules.json merge.within): rings further out until a spot on dry land is clear
+	var clear := float(sim.RULES["merge"]["within"]) + float(sim.RULES["merge"]["gap"])
+	var taken: Array = claimed.map(func(o): return o.site) + [D.VILLAGE]
+	for k in range(1, 6):
+		for a in 12:
+			var q: Vector2 = base + Vector2.from_angle((a + n) * TAU / 12.0) * clear * k
+			q = Vector2(clampf(q.x, 80, D.W - 80), clampf(q.y, 80, D.H - 80))
+			if D.is_water(q) or taken.any(func(t): return t.distance_to(q) < clear): continue
+			return q
 	var p := base + Vector2(0, 260 * (n % 3) * (1 if n % 2 == 0 else -1))
 	return D.shore(p, 60.0)
 

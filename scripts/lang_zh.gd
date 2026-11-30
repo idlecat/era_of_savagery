@@ -2942,6 +2942,7 @@ const STRINGS := {
 	"Deep Pool": "深潭",
 	"%s becomes a %s": "%s成为%s",
 	"%s has grown into a %s.": "%s已发展成%s。",
+	"'%s' has grown into '%s': they are one settlement now.": "「%s」已与「%s」连成一片：如今是同一个聚落了。",
 	"The people give their settlement a name: %s.": "人们为自己的聚落取了名字：%s。",
 	"%d people (has %d)": "%d 人（现有 %d）",
 	"%d beds (has %d)": "%d 个床位（现有 %d）",
