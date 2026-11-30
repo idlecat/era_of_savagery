@@ -157,7 +157,9 @@ it exists.
 - *Begun 2026-11-30 (society.md §14.37): Land, Courts, Labour and Markets policies opened by
   their methods; conditions on the state; the strike, the field dispute and the rich family's
   offer as state dilemmas; overpopulation on food. Still open: succession and schism, the era
-  dilemmas' fixed texts, and the done test, which waits on the town's ceiling (about 215).*
+  dilemmas' fixed texts, and the done test: the town's ceiling (215) was a mispriced site,
+  fixed 2026-11-30 (§14.38); seed 2 reaches 328 by day 200 (265 without the late methods),
+  still climbing, not yet a city.*
 
 **Phase 5: measure emergence.**
 - A **divergence report** in `tools/metrics.gd`: games under different policy sets

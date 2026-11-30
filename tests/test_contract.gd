@@ -5202,6 +5202,20 @@ func test_build_price() -> void:
 	if sh != null:
 		check(not sim.soc.plan_wants(shrine), "a shrine helps once: with one laid out, no second is wanted")
 
+	# a site is priced by what it adds, not counting itself (builders go to the dearest: sim.site_for)
+	var sp = _new_sim()
+	sp.techs["farming"] = true
+	var a = sp.add_structure("farm_plot", sp.dry_spot(D.VILLAGE + Vector2(300, 0)), false)
+	a.paid = true
+	var b2 = sp.add_structure("farm_plot", sp.dry_spot(D.VILLAGE + Vector2(380, 0)), false)
+	b2.paid = true
+	for u in sp.living().filter(func(o): return o.role == ""): sp.assign_gather(u, "food")
+	sp.stock["food"] = 0.0
+	check(sp.soc.site_price(a) > 0.0 and sp.soc.site_price(b2) > 0.0, "two field sites are each worth building while more hands gather food than the fields have places (%.2f)" % sp.soc.site_price(a))
+	var rd: Dictionary = {"road": "packed"}
+	check(sp.soc.site_price(a) > sp.soc.build_price(rd), "a field the tribe needs outbids a road")
+	sp.dispose()
+
 func test_wealth() -> void:
 	print("\n== Wealth, output per head, the standard as conditions (society.gd, model §10) ==")
 	var sim = _new_sim()

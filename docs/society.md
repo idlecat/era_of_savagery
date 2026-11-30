@@ -1714,6 +1714,30 @@ households' grumble 19, the strike none (households did not fall that low in 60 
 merge of the walls and settlements work (1ab4219) had already moved raids from 23 to 38 and
 deaths from 4.4 to 6.1 in the same 8 games; left as measured.
 
+### 14.38 The town's ceiling was a mispriced site (2026-11-30)
+
+The 200-day games stopped near 215 people with or without the late methods, fully short of
+food. The cause was §14.35's dearest-site-first: `site_price()` read `build_price()`, which is
+the planner's question (should another be laid out?) and returns 0 for a field while any field
+is a site and for a one-count building once one exists, the site itself included. Every needed
+site was priced 0: in the day-200 town a road (0.005) had 8 builders while two half-started
+fields and a granary had none, the planner could lay out nothing more while they waited, the
+39 field places stayed full and a hundred more hands gathered the wild. Fixed in the price:
+a site is priced by what it adds, not counting itself (`build_price(r, site)`), and a field (a
+dock) is worth building while the tribe puts more hands on food than all its fields and docks,
+built and being built, have places for (in place of "every place taken at this moment", never
+true at dawn).
+
+Measured: 8 seeds × 60 days 103 people (91). Seed 2 over 200 days:
+
+| | day 50 | day 100 | day 150 | day 200 | methods |
+|---|---|---|---|---|---|
+| all methods | 74 | 228 | 277 | 328 | 18 |
+| post-bronze forbidden | 62 | 125 | 197 | 265 | 8 |
+
+The methods now lift the curve (328 against 265), and both still climb at day 200 (about one
+person a day); neither is a city yet, and food is still what binds in both (its shortfall 1.0).
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

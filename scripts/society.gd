@@ -1753,12 +1753,13 @@ func plan_wants(r: Dictionary) -> bool:
 func site_price(s: E.Structure) -> float:
 	if s.type == "roadworks":
 		var lv: int = int(s.cells[0][1]) if not s.cells.is_empty() else 1
-		return build_price({"road": str(sim.roads.def_of(lv).get("id", ""))})
-	return build_price({"structure": s.upgrade if s.reno and s.upgrade != "" else s.type})
+		return build_price({"road": str(sim.roads.def_of(lv).get("id", ""))}, s)
+	return build_price({"structure": s.upgrade if s.reno and s.upgrade != "" else s.type}, s) # (not counting itself: a field site is not "a field already waiting")
 
 ## The price of raising what a plan entry builds (improve.gd sorts what it wants by it): the
 ## value of the need the building serves times how short that need is, 1 - B(coverage).
-func build_price(r: Dictionary) -> float:
+## `site`: a site of it being priced (site_price): what it adds, not counting itself.
+func build_price(r: Dictionary, site: E.Structure = null) -> float:
 	var b: Dictionary = S["build"]
 	if r.has("road"): # (the walk saved: labour's value times the share of the work spent walking, times the time a road saves on a trail (1 - its speed over the one below), on the traffic not yet on road)
 		var lv: int = sim.roads.index_of(str(r["road"]))
@@ -1767,7 +1768,7 @@ func build_price(r: Dictionary) -> float:
 	var t: String = str(r.get("structure", r.get("upgrade", "")))
 	var sd: Dictionary = D.STRUCTURES.get(t, {})
 	var n: float = maxf(1.0, sim.living().size())
-	if t in b["one_counts"] and sim.structures.any(func(s): return s.type == t and sim.ours(s)): return 0.0 # (helps once: a second adds nothing)
+	if t in b["one_counts"] and sim.structures.any(func(s): return s.type == t and sim.ours(s) and s != site): return 0.0 # (helps once: a second adds nothing)
 	if sd.has("effects") and sd["effects"].any(func(e): return e.get("stat", "") == "spoil"): # (the stores keep: food's value, the more so with a winter ahead)
 		return value("food_now") * 0.3 * (1.0 if 3 in horizon() else 0.5)
 	if int(sd.get("cap", 0)) > 0 and int(sd.get("store", 0)) == 0: # (beds for the people, and the room births need: a free bed each)
@@ -1779,14 +1780,14 @@ func build_price(r: Dictionary) -> float:
 		var fires := 0.0
 		for st in sim.serving("warmth"): fires += 1.0
 		return value("warmth") * (1.0 - M.benefit(fires * float(b["per_fire"]) / n))
-	if sd.has("worked"): # (fields: only while every place at the fields there are is taken, whatever the season)
+	if sd.has("worked"): # (fields and docks: while the tribe puts more hands on food than all of them have places for, those built and those being built, whatever the moment or the season)
 		var places := 0
-		var taken := 0
-		for f in sim.built_of(t):
-			places += int(sd["worked"]["hands"])
-			taken += sim.field_hands(f)
-		if sim.structures.any(func(s): return s.type == t and not s.built and sim.ours(s)): return 0.0
-		return 0.0 if taken < places else value("food_now") * (1.0 - M.benefit(clampf(float(sim.stock["food"]) / maxf(1.0, food_demand(sim.hz.season_idx()) * 3.0), 0.0, 1.0)))
+		for wt in sim.WORKED_TYPES:
+			var per := int(D.STRUCTURES[wt]["worked"]["hands"])
+			for f in sim.structures:
+				if f.type == wt and sim.ours(f) and f != site: places += per
+		if float(hands_now().get("food", 0)) < float(places): return 0.0
+		return value("food_now") * (1.0 - M.benefit(clampf(float(sim.stock["food"]) / maxf(1.0, food_demand(sim.hz.season_idx()) * 3.0), 0.0, 1.0)))
 	if t == "council_ring": return value("order") * (1.0 - M.benefit(order_coverage()))
 	if sd.has("cooks"): # (meals go further: food's value times the share of the people no cookhouse feeds yet)
 		var fed := 0.0
