@@ -10,6 +10,9 @@
 ##     of director.json: nothing on disk changes)
 ##     [--baseline=res://tests/balance_baseline.json [--write-baseline]] (G2, the balance canary: compare each
 ##     policy's summary with the baseline and warn where a metric moved past its tolerance, or write it anew)
+##     [--jobs=N] (games played at once, each in its own Godot process; default: the machine's cores.
+##     Every game starts from its own seed in a fresh process, so the numbers don't depend on N;
+##     --jobs=1 plays them one after another in this process)
 ##
 ## A policy is a game-master script, tests/policies/<id>.json, using only the operations a
 ## game master has (so the harness is also a smoke test of that surface):
@@ -61,17 +64,18 @@ func _initialize() -> void:
 	var runs := int(a.get("runs", "4"))
 	var seed0 := int(a.get("seed", "1"))
 	var pols: Array = str(a.get("policies", "steward,hoarder,feaster")).split(",", false)
-	var rows: Array = []
-	var t0 := Time.get_ticks_msec()
+	var games: Array = [] # [policy id, seed], in the report's order
 	for pid in pols:
-		var pol := _load_policy(pid)
-		if pol.is_empty():
+		if _load_policy(pid).is_empty():
 			push_error("no policy tests/policies/%s.json" % pid)
 			continue
-		for i in runs:
-			var r := _play(pol, seed0 + i)
-			rows.append(r)
-			print("  %s seed %d: %s" % [pid, seed0 + i, _short(r)])
+		for i in runs: games.append([pid, seed0 + i])
+	if a.has("worker"):
+		_work(games)
+		return
+	var t0 := Time.get_ticks_msec()
+	var jobs := mini(int(a.get("jobs", str(OS.get_processor_count()))), games.size())
+	var rows: Array = _play_parallel(games, jobs) if jobs > 1 else _play_here(games)
 	_report(rows, pols)
 	if a.has("out"):
 		var keys: Array = rows[0].keys().filter(func(k): return not k in ["forecasts", "causes", "challenges", "society"]) if not rows.is_empty() else []
@@ -80,8 +84,86 @@ func _initialize() -> void:
 		var f := FileAccess.open(a["out"], FileAccess.WRITE)
 		f.store_string(csv)
 		f.close()
-	print("metrics: %d runs in %.0fs" % [rows.size(), (Time.get_ticks_msec() - t0) / 1000.0])
+	print("metrics: %d runs in %.0fs%s" % [rows.size(), (Time.get_ticks_msec() - t0) / 1000.0, (", %d at a time" % jobs) if jobs > 1 else ""])
 	quit()
+
+## Plays the games one after another in this process.
+func _play_here(games: Array) -> Array:
+	var rows: Array = []
+	for g in games:
+		var r := _play(_load_policy(g[0]), g[1])
+		rows.append(r)
+		print("  %s seed %d: %s" % [g[0], g[1], _short(r)])
+	return rows
+
+## A worker (--worker=<file> --game=<index>): plays one game of the list and writes its row there.
+func _work(games: Array) -> void:
+	var i := int(a.get("game", "-1"))
+	if i < 0 or i >= games.size():
+		push_error("metrics worker: no game %d" % i)
+		quit(1)
+		return
+	var r := _play(_load_policy(games[i][0]), games[i][1])
+	var f := FileAccess.open(a["worker"], FileAccess.WRITE)
+	f.store_var(r) # (binary: keeps the dictionaries' key order and the numbers' types, which the report reads)
+	f.close()
+	quit()
+
+## Plays the games `jobs` at a time, each in its own headless Godot running this script as a
+## worker, and returns their rows in the games' order. A worker's output is shown only where
+## it says more than the engine's leak notes at exit; a game whose worker fails is left out.
+func _play_parallel(games: Array, jobs: int) -> Array:
+	var dir := OS.get_user_data_dir().path_join("metrics_jobs/%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(dir)
+	var pass_on: Array = Array(OS.get_cmdline_user_args()).filter(func(s): return not (s.begins_with("--jobs") or s.begins_with("--out") or s.begins_with("--baseline") or s.begins_with("--write-baseline")))
+	var base: Array = ["--headless", "--quiet", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/metrics.gd", "--"] + pass_on
+	var rows: Array = []
+	rows.resize(games.size())
+	var running := {} # game index -> {pid, stdio, stderr, log, file}
+	var next := 0
+	while next < games.size() or not running.is_empty():
+		while next < games.size() and running.size() < jobs:
+			var file := dir.path_join("game_%d.bin" % next)
+			var p := OS.execute_with_pipe(OS.get_executable_path(), base + ["--worker=" + file, "--game=%d" % next], false)
+			if p.is_empty():
+				push_error("metrics: could not start a worker for %s seed %d" % games[next])
+			else:
+				running[next] = {"pid": p["pid"], "stdio": p["stdio"], "stderr": p["stderr"], "log": PackedByteArray(), "file": file}
+			next += 1
+		OS.delay_msec(20)
+		for i in running.keys():
+			var w: Dictionary = running[i]
+			for pipe in [w["stdio"], w["stderr"]]: # (drained as it goes, so a chatty worker never blocks on a full pipe)
+				while true:
+					var b: PackedByteArray = pipe.get_buffer(65536)
+					if b.is_empty(): break
+					w["log"].append_array(b)
+			if OS.is_process_running(w["pid"]): continue
+			running.erase(i)
+			var said := _worker_log(w["log"].get_string_from_utf8())
+			if said != "": printerr("--- %s seed %d says:\n%s" % [games[i][0], games[i][1], said])
+			var r = null
+			var f := FileAccess.open(w["file"], FileAccess.READ)
+			if f:
+				r = f.get_var()
+				f.close()
+			DirAccess.remove_absolute(w["file"])
+			if r is Dictionary:
+				rows[i] = r
+				print("  %s seed %d: %s" % [games[i][0], games[i][1], _short(r)])
+			else: push_error("metrics: %s seed %d gave no result (its worker failed)" % games[i])
+	DirAccess.remove_absolute(dir)
+	return rows.filter(func(r): return r != null)
+
+## A worker's output without the engine's leak notes at exit (and the "at:" lines under them).
+func _worker_log(text: String) -> String:
+	var out: Array = []
+	var skip_at := false
+	for line in text.split("\n", false):
+		if skip_at and line.strip_edges().begins_with("at:"): continue
+		skip_at = "leaked at exit" in line or "still in use at exit" in line
+		if not skip_at: out.append(line)
+	return "\n".join(out)
 
 func _load_policy(id: String) -> Dictionary:
 	var path := "res://tests/policies/%s.json" % id
