@@ -1128,16 +1128,36 @@ func _traders(c: Dictionary, dt: float) -> void:
 	if sim.predators.any(func(p): return p.clan == c["id"] and p.kind == "trader" and not p.dead and not p.fled): return
 	c["trade_t"] -= dt
 	if c["trade_t"] > 0: return
-	c["trade_t"] = D.DAY_LEN * float(ctr["every_days"] if c["relation"] < float(ctr["trusted_at"]) else ctr["every_days_trusted"]) * Config.rand_in(ctr["jitter"]) * sim.struct_mul("trade_every") # (a trading post brings them sooner)
+	c["trade_t"] = D.DAY_LEN * float(ctr["every_days"] if c["relation"] < float(ctr["trusted_at"]) else ctr["every_days_trusted"]) * Config.rand_in(ctr["jitter"]) * sim.struct_mul("trade_every") # (how often they look: a trading post brings them sooner)
+	var g := trade_gain(c)
+	c["soc"]["trade"] = {"gain": snappedf(g, 0.01), "day": sim.day()} # (why they came or didn't: for a game master)
+	if g < 1.0 + float(ctr["margin"]): return # (our prices and theirs too alike: nothing worth the walk)
 	var tp := _spawn(c, "trader", D.VILLAGE + Vector2(randf_range(60, 120), randf_range(40, 90)))
 	tp.name = c["trader_name"]
 	tp.atk = float(C["people"]["trader"]["atk"])
 	sim.add_log(tr("A trader of the %s sets out for our village.") % tr(c["name"]), "info")
 
+## What a unit of res is worth to clan c: its trade value (rules.json folk.trade.value) times
+## 1 + the shortfall of the need it serves in the clan's society (rivals.json traders.serves).
+func clan_price(c: Dictionary, res: String) -> float:
+	var need := str(C["traders"]["serves"].get(res, ""))
+	return float(sim.soc.base_price(res)) * (1.0 + float(c["soc"].get("short", {}).get(need, 0.0)))
+
+## How much both sides gain from clan c's trade (it sells `sells`, wants `wants`): what it
+## wants over what it sells at its prices, against the same at ours (our market,
+## soc.price_of). Above 1 + traders.margin a trader sets out, and the deal meets halfway.
+func trade_gain(c: Dictionary) -> float:
+	var sells: String = c["sells"]
+	var wants: String = c["wants"]
+	var theirs := clan_price(c, wants) / maxf(1e-6, clan_price(c, sells))
+	var ours := float(sim.soc.price_of(wants)) / maxf(1e-6, float(sim.soc.price_of(sells)))
+	return theirs / maxf(1e-6, ours)
+
 func trader_arrived(p: E.Predator) -> void:
 	var c: Dictionary = clans[p.clan]
 	var ctr: Dictionary = C["traders"]
-	var rate: float = (1.0 + (float(ctr["trusted_bonus"]) if c["relation"] >= float(ctr["trusted_at"]) else 0.0)) * sim.folk.haggle(home_trader()) * sim.struct_mul("trade_rate") * sim.inv.mul("trade") # our best trader bargains; a trading post pays; money
+	var rate: float = (1.0 + (float(ctr["trusted_bonus"]) if c["relation"] >= float(ctr["trusted_at"]) else 0.0)) * sim.folk.haggle(home_trader()) * sim.struct_mul("trade_rate") * sim.inv.mul("trade") \
+		* clampf(sqrt(trade_gain(c)), float(ctr["gain_clamp"][0]), float(ctr["gain_clamp"][1])) # our best trader bargains; a trading post pays; money; and they meet us halfway between our prices and theirs
 	var sells: String = c["sells"]
 	var wants: String = c["wants"]
 	var offers: Array = [
@@ -1254,6 +1274,7 @@ func _new_society(c: Dictionary) -> Dictionary:
 	var methods := {}
 	for t in D.TECHS:
 		if int(t["era"]) < int(c["era"]) and t.get("finds", []).all(func(f): return finds.has(f)): methods[t["id"]] = true
+	for id in c.get("knows", []): methods[id] = true # (what the clan is said to know: what it can teach)
 	return {"n": float(c["pop"]), "pop": int(c["pop"]), "stores": 0.0, "day": 0, "land_k": clampf(float(food) / float(sc["food_ref"]), float(cl[0]), float(cl[1])),
 		"finds": finds, "methods": methods, "insight": {}, "level": "band", "short": {}, "cov": {}, "made": 0.0, "eaten": 0.0, "raid": {}}
 
@@ -1402,10 +1423,10 @@ func _band_of(c: Dictionary, n: int) -> Array:
 	return out
 
 ## A clan's society for a game master: its people, level, stores, what it made and ate today,
-## its land, the methods it knows, how short each need is, and its last look at a raid.
+## its land, the methods it knows, how short each need is, and its last looks at a raid and a trade.
 func society_summary(id: String) -> Dictionary:
 	if not clans.has(id): return {}
 	var so: Dictionary = clans[id].get("soc", {})
 	if so.is_empty(): return {}
 	return {"people": roundi(float(so["n"])), "level": so["level"], "stores": roundi(float(so["stores"])), "made": snappedf(float(so["made"]), 0.1), "eaten": snappedf(float(so["eaten"]), 0.1),
-		"land": snappedf(float(so["land_k"]), 0.01), "methods": so["methods"].keys(), "short": so["short"], "raid": so.get("raid", {})}
+		"land": snappedf(float(so["land_k"]), 0.01), "methods": so["methods"].keys(), "short": so["short"], "raid": so.get("raid", {}), "trade": so.get("trade", {})}

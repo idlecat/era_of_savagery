@@ -212,7 +212,7 @@
   },
   "plunder_wood": 15
  },
- "traders": {
+ "traders": {"margin": 0.1, "gain_clamp": [0.7, 1.6], "serves": {"food": "food", "wood": "warmth", "stone": "shelter", "goods": "comfort", "copper": "safety", "tin": "safety", "herbs": "health"}, 
   "min_relation": 15,
   "after_war_days": 5,
   "every_days": 2.5,

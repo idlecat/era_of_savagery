@@ -1061,9 +1061,15 @@ func test_war_and_trade() -> void:
 	heron["met"] = true
 	heron["relation"] = 40.0
 	heron["trade_t"] = 0.0
+	heron["soc"]["day"] = sim3.day() # (its day done: what it is short of stays as set)
+	heron["soc"]["short"] = {}
+	sim3.rivals.update(0.05)
+	check(not sim3.predators.any(func(p): return p.kind == "trader"), "a clan whose prices are ours has nothing to trade for (gain %.2f)" % float(heron["soc"]["trade"]["gain"]))
+	heron["soc"]["short"] = {str(sim3.rivals.C["traders"]["serves"][str(heron["wants"])]): 0.8} # (short of what it wants: it pays well for it)
+	heron["trade_t"] = 0.0
 	sim3.rivals.update(0.05)
 	var tr_ = sim3.predators.filter(func(p): return p.kind == "trader")
-	check(tr_.size() == 1 and tr_[0].clan == "heron", "a friendly clan sends a trader")
+	check(tr_.size() == 1 and tr_[0].clan == "heron", "a friendly clan short of what we have sends a trader (gain %.2f)" % float(heron["soc"]["trade"]["gain"]))
 	check(sim3.active_predators_near(tr_[0].pos, 100).is_empty(), "traders are not threats")
 	tr_[0].pos = tr_[0].goal + Vector2(5, 0)
 	tr_[0].path = []
@@ -5992,6 +5998,8 @@ func test_rival_growth() -> void:
 	check(sim.check_invariants().is_empty(), "invariants hold (%s)" % str(sim.check_invariants()))
 	# a clan's era is that of the methods it knows (its society, not the calendar)
 	var c2: Dictionary = R.clans[R.clans.keys()[1]]
+	c2["soc"]["methods"] = {}
+	R.set_era(c2["id"], 1)
 	var e0 := int(c2["era"])
 	sim.time = D.DAY_LEN * 60.0
 	for i in 3: R.develop(c2, D.DAY_LEN * float(G["every_days"]))
@@ -6021,6 +6029,11 @@ func test_rival_growth() -> void:
 	so["day"] = -1
 	R._society_day(c3)
 	check(float(so["insight"].values().reduce(func(a, b): return a + b, 0.0)) > ins0, "a clan learns by practice, as we do")
+	# trade when prices differ: a clan short of what it wants pays more for it
+	so["short"] = {}
+	var g0: float = R.trade_gain(c3)
+	so["short"][str(R.C["traders"]["serves"].get(str(c3["wants"]), "food"))] = 0.9
+	check(R.trade_gain(c3) > g0 * 1.5, "a clan short of what it wants gains more from a trade (%.2f -> %.2f)" % [g0, R.trade_gain(c3)])
 	var ss: Dictionary = R.society_summary(c3["id"])
 	check(ss.has("people") and ss.has("level") and ss.has("short") and ss.has("raid"), "a game master reads a clan's society (%s)" % str(ss.keys()))
 
