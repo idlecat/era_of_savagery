@@ -20,7 +20,7 @@ func _initialize() -> void:
 	if profiling: EngineDebugger.register_message_capture("eos", _captured)
 	for ps in str(a.get("pops", "50,200,500")).split(","):
 		var pop := int(ps)
-		var ms := measure(pop, float(a.get("secs", "10")))
+		var ms := measure(pop, float(a.get("secs", "10")), a.has("walls"))
 		print("pop %5d: %6.2f ms/tick" % [pop, ms])
 		if profiling: _hand_over(pop, ms)
 	quit()
@@ -41,7 +41,9 @@ func _hand_over(pop: int, ms: float) -> void:
 var last_ticks := 0
 
 ## Mean ms of a 0.05 s tick with `pop` people at work (a warm-up first).
-func measure(pop: int, secs: float) -> float:
+## The tick's cost with `pop` people (`walls`: a finished palisade round the town, with gates:
+## every errand out of it goes through them or round it, walls.gd).
+func measure(pop: int, secs: float, walls := false) -> float:
 	Scenarios.apply("the_ford")
 	seed(7)
 	var sim = Sim.new()
@@ -60,6 +62,7 @@ func measure(pop: int, secs: float) -> float:
 		sim.complete_structure(h, null)
 		i += 1
 	while sim.living().size() < pop: sim.folk.add_family(6)
+	if walls: sim.walls.around("palisade", D.VILLAGE, sim.buildings_of(D.VILLAGE), "village", true)
 	sim.time = D.DAY_LEN * 0.3
 	for k in 200: sim.tick(0.05) # (warm up: the Steward hands out work)
 	var t0 := Time.get_ticks_usec()

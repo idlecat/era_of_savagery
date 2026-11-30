@@ -513,13 +513,30 @@
    "never": [
     "burial_ground"
    ]
-  },
-  "ring": {
-   "_doc": "Walls (structures with \"ring\": the palisade) are laid out at a chosen radius, min-max in steps of step; their wood and work scale with it (the structure's own cost is for its own r).",
-   "min": 60,
-   "max": 300,
-   "step": 10
   }
+ },
+ "walls": {
+  "_doc": "Walls of any shape (walls.gd; structures with \"wall\": the palisade, the stone wall). A wall is a chain of straight pieces no longer than `piece`, each its own building with the type's `hp` (a gate `gate.hp` times as much); a line drawn is `min_len`-`max_len` long and its end snaps to a wall's end within `snap`, so shapes close. The type's wood, stone and work pay for `cost_len` of wall. A built piece blocks everyone within `thick` of it: only a gate opens, for its owner's people (ours: our people and the clans' traders; a clan's: its people and our envoys and traders); making a piece a gate costs `gate`. Who finds no way through (a detour is looked for again every `reroute` s) walks up to the wall: a war band at ours, or our war party at a clan's, hacks at it (a blow every `siege.cd` s, its attack times `siege.mult`), and a piece at 0 falls (`breach_ours` alert, `breach_theirs` log): a gap until it is paid for again (`repair_cost` of its price, looked at every `repair_every` s) and rebuilt; anyone else gives up after `give_up` s (`give_up_say`). Inside our walls (their inside_def, the weakest round) is where all `rays` ways out, `ray_len` long, cross one that stands. `around`: the Steward's and the clans' walls follow the outline of the buildings, `margin` beyond them and at least `min` from the fire, with a gate every `gate_every` of length (at least `gates_min`), the first toward the fields.",
+  "piece": 90,
+  "min_len": 30,
+  "max_len": 1500,
+  "snap": 28,
+  "cost_len": 628,
+  "thick": 10,
+  "reroute": 3,
+  "give_up": 6,
+  "give_up_say": "The way is walled off.",
+  "siege": {"cd": 1.4, "mult": 1.0},
+  "breach_ours": "The raiders have broken through the %s!",
+  "breach_theirs": "Our warriors break through the %s.",
+  "gate": {"wood": 6, "hp": 1.5},
+  "gate_log": "A gate is made in the %s.",
+  "ungate_log": "A gate in the %s is walled up.",
+  "repair_every": 5,
+  "repair_cost": 0.5,
+  "rays": 8,
+  "ray_len": 2400,
+  "around": {"margin": 40, "min": 120, "gate_every": 450, "gates_min": 2}
  },
  "work_groups": {
   "_doc": "How the tribe list groups the people at home by what they work at (hud roster, sim.work_group()). A job is matched as type:resource for gathering, then by its type; the first group listing it wins. Jobs in 'set_aside' (a meal, an idle act, warming up, a glance round) and pastimes taken up idly don't count: the work set aside for them does. Anyone left over is in 'idle'.",

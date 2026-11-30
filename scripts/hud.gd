@@ -1192,7 +1192,7 @@ func _refresh_right() -> void:
 		bb.text = "%s\n%s" % [tr(sd["name"]), why if why != "" else _cost_long(sd)]
 		bb.disabled = why != ""
 		bb.tooltip_text = (why + "\n" if why != "" else "") + tr("Costs %s") % _cost_long(sd) + "\n" + tr(sd.get("desc", "")) \
-			+ ("\n" + tr("Click its middle, then click again (or drag) to set its size. A bigger ring costs more.") if sd.get("ring", false) else "")
+			+ ("\n" + tr("Click where it begins, then where it ends: a straight wall, and the next starts at its end (right-click to stop). Its ends join walls near them, so it can close in any shape. A longer wall costs more; make a gate in it from a piece's panel.") if sd.get("wall", false) else "")
 	# the Road tool: the best road the tribe can build (trails need no building: feet make them)
 	var R = sim.roads
 	var rl: int = R.best_buildable()
@@ -1354,7 +1354,10 @@ func _refresh_building(s) -> void:
 	elif s.reno and s.upgrade != "": t += tr("Becoming a %s: %d%%") % [tr(D.STRUCTURES[s.upgrade]["name"]), roundi(100.0 * s.reno_progress / sim.reno_need(s))] + "\n"
 	elif s.reno: t += tr("Being renovated: %d%%") % roundi(100.0 * s.reno_progress / sim.reno_need(s)) + "\n"
 	if s.type in D.STYLED and s.built: t += tr("Style: %s") % tr(STYLE_WORDS[clampi(s.style, 1, 3)]) + "\n"
-	if sd.get("ring", false): t += tr("Radius: %d") % roundi(sim.struct_r(s)) + "\n"
+	if s.a != s.b: # (a piece of a wall: walls.gd)
+		t += tr("A piece of wall, %d paces long") % roundi(s.size) + (("  ·  " + tr("a gate: our people pass, nobody else")) if s.gate else "") + "\n"
+		if s.built: t += tr("Strength: %d/%d") % [roundi(s.hp), roundi(s.max_hp)] + "\n"
+		elif s.breached: t += "[color=#ff9b8a]%s[/color]\n" % (tr("Broken through: rebuilt once the stores can pay for it") if not s.paid else tr("Broken through: the builders are putting it back"))
 	if sd.has("cap") and ours:
 		var who: Array = sim.living().filter(func(u): return u.bed_id == s.id).map(func(u): return tr(u.name))
 		t += tr("Beds: %d") % sd["cap"] + ("  ·  " + tr("Sleeping here: %s") % ", ".join(who) if not who.is_empty() else "") + "\n"
@@ -1373,6 +1376,10 @@ func _refresh_building(s) -> void:
 			acts.append(["reno", tr("Renovate in %s style (%dw%s)") % [tr(STYLE_WORDS[sim.evo.era]), rc["wood"], (tr(" %ds") % rc["stone"]) if rc["stone"] > 0 else ""], short])
 		for o in sim.upgrades_for(s):
 			acts.append(["up:" + o["to"], tr("Upgrade to %s (%dw%s)") % [tr(D.STRUCTURES[o["to"]]["name"]), o["wood"], (tr(" %ds") % o["stone"]) if o["stone"] > 0 else ""], o["why"]])
+		if s.a != s.b: # (a wall piece: a gate in it, or walled up again)
+			var gw := int(sim.walls.C["gate"]["wood"])
+			if s.gate: acts.append(["ungate", tr("Wall up the gate"), ""])
+			else: acts.append(["gate", tr("Make a gate here (%dw)") % gw, tr("Short of %s") % _shortfall(gw, 0) if _shortfall(gw, 0) != "" else ""])
 	if ours and sim.demolish_block(s) == "":
 		var conf: bool = bld_confirm == s.id
 		acts.append(["demolish", tr("Really pull it down?") if conf else (tr("Demolish") if s.built else tr("Cancel this building site")), ""])
@@ -1397,6 +1404,8 @@ func _building_action(id: int, what: String) -> void:
 	if what == "reno": err = sim.renovate_one(id, helpers)
 	elif what.begins_with("up:"): err = sim.upgrade(id, what.trim_prefix("up:"), helpers)
 	elif what == "graves": open_graves(s)
+	elif what == "gate": err = sim.walls.make_gate(id, true)
+	elif what == "ungate": err = sim.walls.make_gate(id, false)
 	elif what == "demolish":
 		if bld_confirm != id:
 			bld_confirm = id

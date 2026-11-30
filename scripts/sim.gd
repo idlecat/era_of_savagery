@@ -20,6 +20,7 @@ const Director = preload("res://scripts/director.gd")
 const Names = preload("res://scripts/names.gd")
 const Lands = preload("res://scripts/lands.gd")
 const Roads = preload("res://scripts/roads.gd")
+const Walls = preload("res://scripts/walls.gd")
 const Story = preload("res://scripts/story.gd")
 const Inventions = preload("res://scripts/inventions.gd")
 const Culture = preload("res://scripts/culture.gd")
@@ -119,6 +120,7 @@ var policy: Policy # the Council's standing policies (policy.gd)
 var crisis: Crisis # emergency mode: the chieftain's direct command in a crisis (crisis.gd)
 var director: Director # paces the hardships (director.gd)
 var roads: Roads # trails that emerge from feet, and the roads the tribe builds (roads.gd)
+var walls: Walls # walls of any shape that block everyone but at their gates (walls.gd)
 var story: Story # the scenario's scripted events (none on a random map)
 var inv: Inventions # everyday inventions and the tribe's achievements
 var cult: Culture # the culture's events, tales and legendary people (culture.gd)
@@ -154,6 +156,7 @@ func _init() -> void:
 	crisis = Crisis.new(self)
 	director = Director.new(self)
 	roads = Roads.new(self)
+	walls = Walls.new(self)
 	Names.install() # (built names are translation keys: a loaded game needs them too)
 	story = Story.new(self)
 	inv = Inventions.new(self)
@@ -673,7 +676,6 @@ func built_of(type: String) -> Array:
 ## is finished (structs_changed(): nothing stale within the tick, as the scans were exact).
 ## Read-only.
 var _cache_ours: Array = []
-var _cache_rings: Array = [] # of those, the walls and rings (structures.json "ring")
 var _cache_ours_key: Array = [] # [tick, structures, size, _cache_structs_n] when they were listed
 var _cache_structs_n := 0 # bumped whenever a building is added, removed, rises or falls
 func structs_changed() -> void:
@@ -686,11 +688,9 @@ func structures_rev() -> int: return _cache_structs_n
 func our_built() -> Array:
 	if not (_lists_hold() and _cache_ours_key.size() == 4 and _cache_ours_key[0] == _cache_serial and is_same(_cache_ours_key[1], structures) and _cache_ours_key[2] == structures.size() and _cache_ours_key[3] == _cache_structs_n):
 		_cache_ours = []
-		_cache_rings = []
 		for s in structures:
 			if not s.built or not ours(s): continue
 			_cache_ours.append(s)
-			if D.STRUCTURES[s.type].get("ring", false): _cache_rings.append(s)
 		_cache_ours_key = [_cache_serial, structures, structures.size(), _cache_structs_n]
 		_cache_sgrid = {}
 	return _cache_ours
@@ -804,44 +804,26 @@ func near_warmth(u: E.Unit) -> bool:
 		if th > 0.0 and s.pos.distance_squared_to(u.pos) < th * th: return true # (the reach now: it doubles with fire)
 	return false
 
-## A building's radius: a wall's chosen one, else its type's.
+## A building's radius: a wall piece's half length, else its type's.
 func struct_r(s: E.Structure) -> float:
-	return s.size if s.size > 0.0 else float(D.STRUCTURES[s.type]["r"])
+	if s.a != s.b: return s.size * 0.5
+	return float(D.STRUCTURES[s.type]["r"])
 
-## A wall's radius clamped and snapped to the allowed ones (config "buildings.ring"); 0 = default.
-func ring_radius(type: String, want: float) -> float:
-	var sd: Dictionary = D.STRUCTURES[type]
-	if not sd.get("ring", false) or want <= 0.0: return float(sd["r"])
-	var rc: Dictionary = BLD["ring"]
-	return clampf(snappedf(want, float(rc["step"])), float(rc["min"]), float(rc["max"]))
-
-## What laying out `type` costs (a wall's cost and work scale with its radius).
+## What laying out `type` costs (a wall's: by its length `size`, walls.cost_of; 0 = a ring of
+## the type's own radius round a point).
 func place_cost(type: String, size := 0.0) -> Dictionary:
 	var sd: Dictionary = D.STRUCTURES[type]
-	var k := ring_radius(type, size) / float(sd["r"]) if sd.get("ring", false) else 1.0
-	return {"wood": ceili(sd["wood"] * k), "stone": ceili(sd.get("stone", 0) * k), "work": float(sd["work"]) * k}
+	if sd.get("wall", false): return walls.cost_of(type, size if size > 0.0 else TAU * float(sd["r"]))
+	return {"wood": ceili(sd["wood"]), "stone": ceili(sd.get("stone", 0)), "work": float(sd["work"])}
 
-## Inside one of our walls (people there fight better).
+## Inside our walls: every way out crosses one that stands (people there fight better).
 func inside_wall(p: Vector2) -> bool:
-	return _wall_at(p) != null
+	return walls.inside_def(p) > 0.0
 
-## The DEF a wall gives the people inside it (config/structures.json "inside_def"; the
-## strongest wall around p, 0 outside every wall).
+## The DEF our walls give the people inside them (config/structures.json "inside_def"; the
+## weakest of the walls round p, 0 outside: walls.inside_def).
 func wall_def(p: Vector2) -> float:
-	var best := 0.0
-	for s in _rings():
-		if s.pos.distance_to(p) < struct_r(s) + 15.0:
-			best = maxf(best, float(D.STRUCTURES[s.type].get("inside_def", 0)))
-	return best
-
-func _rings() -> Array:
-	our_built()
-	return _cache_rings
-
-func _wall_at(p: Vector2) -> E.Structure:
-	for s in _rings():
-		if s.pos.distance_to(p) < struct_r(s) + 15.0: return s
-	return null
+	return walls.inside_def(p)
 
 ## Whether `hazard` (lightning, wildfire, flood, quake) can knock building s down
 ## (config/structures.json "hazards").
@@ -999,15 +981,34 @@ func go_to(u: E.Unit, t: Vector2) -> void:
 	if u.dest == null or u.path.is_empty() or (u.dest as Vector2).distance_to(walk_target(t)) > 14:
 		set_dest(u, t)
 
-## Moves an entity along its path. Returns true once the path is finished.
+## Moves an entity along its path. Returns true once the path is finished. Walls block
+## everyone (walls.gd): the way to each waypoint goes round them and through the gates
+## open to the mover (walls.leg), and no step crosses one that stands.
 func step_move(e, dt: float, spd: float) -> bool:
 	if e.path.is_empty(): return true
 	var wp: Vector2 = e.path[0]
+	var by_wall := not (e is E.Guardian) and walls.active() # (Yinglong flies)
+	if by_wall:
+		var to = walls.leg(e, wp, dt)
+		if to == null: return false # (shut out: at the wall, hacking at it or waiting)
+		if to != wp: # (on the way round a wall: toward the next point of it)
+			var dd: float = e.pos.distance_to(to)
+			var st := spd * (0.55 if D.in_river(e.pos) else 1.0) * dt
+			var q: Vector2 = to if dd <= st else e.pos + (to - e.pos) / dd * st
+			if walls.crossing(e.pos, q, e) != null:
+				walls.stuck(e)
+				return false
+			if e is E.Unit: e.walked += minf(dd, st) * (1.5 if e.carry_amt > 0 else 1.0)
+			e.pos = q
+			return false
 	var sp := spd * (0.55 if D.in_river(e.pos) else 1.0)
 	var d: float = e.pos.distance_to(wp)
 	var step := sp * dt
 	if d <= step:
 		if e is E.Unit and weigh.hold_at_flood(e, wp): return false
+		if by_wall and walls.crossing(e.pos, wp, e) != null:
+			walls.stuck(e)
+			return false
 		if e is E.Unit: e.walked += d * (1.5 if e.carry_amt > 0 else 1.0)
 		e.pos = wp
 		e.path.pop_front()
@@ -1018,6 +1019,9 @@ func step_move(e, dt: float, spd: float) -> bool:
 		var sh := D.shore(np, 1.0)
 		var info := D.river_info(e.pos)
 		np = sh if info["d"] >= D.RIVER_HALF else e.pos
+	if by_wall and walls.crossing(e.pos, np, e) != null:
+		walls.stuck(e)
+		return false
 	if e is E.Unit: e.walked += step * (1.5 if e.carry_amt > 0 else 1.0) # a load is heavier going
 	e.pos = np
 	if e is E.Unit and wear_w > 0:
@@ -1229,9 +1233,14 @@ func update_unit(u: E.Unit, dt: float) -> void:
 				set_job(u, {})
 				return
 			var sd: Dictionary = D.STRUCTURES[s.type]
-			var ring: bool = sd.get("ring", false)
-			var tgt: Vector2 = s.pos + Vector2(cos(u.id), sin(u.id)) * struct_r(s) if ring else s.pos
-			var near: float = 18.0 if ring else sd["r"] + 10.0
+			var wall: bool = s.a != s.b
+			var tgt: Vector2 = s.pos
+			var near: float = sd["r"] + 10.0
+			if wall: # (a wall piece: work beside it, on their own side of it)
+				var on: Vector2 = Geometry2D.get_closest_point_to_segment(u.pos, s.a, s.b)
+				var side: Vector2 = (u.pos - on).normalized() if u.pos.distance_to(on) > 1.0 else (s.b - s.a).normalized().orthogonal()
+				tgt = on + side * (float(walls.C["thick"]) + 4.0)
+				near = 8.0
 			if s.type == "roadworks": # (a road: work along it, stretch by stretch)
 				tgt = roads.next_cell_pos(s) + Vector2(cos(u.id), sin(u.id)) * 8.0
 				near = 14.0
@@ -1564,6 +1573,15 @@ func complete_structure(s: E.Structure, u: E.Unit) -> void:
 	s.progress = s.work
 	s.style = evo.era
 	var drift: Dictionary = D.STRUCTURES[s.type].get("drift", {})
+	var share := 1.0
+	if s.a != s.b: # (a wall piece: its share of a wall, and the wall is done when its last piece is)
+		walls.on_built(s)
+		share = s.size / float(walls.C["cost_len"])
+		for v in drift: evo.drift(v, float(drift[v]) * share)
+		if structures.any(func(o): return o.a != o.b and o.type == s.type and not o.built and o.owner == s.owner and not o.breached): return
+		add_log(tr("%s completed%s.") % [tr(D.STRUCTURES[s.type]["name"]), (tr(" by %s's crew") % tr(u.name)) if u else ""], "build", [u] if u else [])
+		if ours(s): react.trigger("built", {"at": s.pos})
+		return
 	for v in drift: evo.drift(v, float(drift[v]))
 	var ob: Dictionary = D.STRUCTURES[s.type].get("on_built", {}) if ours(s) else {} # (structures.json on_built: named verbs)
 	if ob.get("tame_ox", false):
@@ -2244,7 +2262,7 @@ func _found_burial_ground() -> E.Structure:
 		for k in 16:
 			var p: Vector2 = D.VILLAGE + Vector2.from_angle(2.4 + k * TAU / 16) * r
 			if D.in_river(p) or not D.home_side(p) or p.x < 80 or p.y < 80 or p.y > D.H - 80: continue
-			if structures.any(func(s): return s.pos.distance_to(p) < (D.STRUCTURES[s.type]["r"] + 60 if not D.STRUCTURES[s.type].get("ring", false) else 0.0)): continue
+			if structures.any(func(s): return (walls.dist(s, p) < 60.0) if s.a != s.b else s.pos.distance_to(p) < D.STRUCTURES[s.type]["r"] + 60): continue
 			if nodes.any(func(n): return n.kind in ["tree", "boulder", "bush"] and n.pos.distance_to(p) < 85): continue
 			spot = p
 			found = true
@@ -2772,6 +2790,7 @@ func update_predator(p: E.Predator, dt: float) -> void:
 		var d: float = u.pos.distance_to(p.pos)
 		if p.kind == "wolf" and not _wolf_target(u): continue
 		if d < best and D.same_side(u.pos, p.pos) and (p.den == null or p.raid or u.pos.distance_to(p.den) < 380):
+			if walls.active() and walls.crossing(p.pos, u.pos, p) != null: continue # (behind a wall: out of reach, though not out of sight)
 			best = d
 			prey = u
 	if prey == null and guardian and not guardian.dead and guardian.pos.distance_to(p.pos) < 280:
@@ -2963,7 +2982,8 @@ func _tick(dt: float) -> void:
 						n.vel = Vector2.from_angle(randf() * TAU) * 14
 				var np: Vector2 = n.pos + n.vel * dt
 				var dry: bool = fleeing or half <= D.RIVER_HALF or D.river_dist(np) >= half + 15.0
-				if dry and not D.in_river(np) and D.region_at(np) == n.bank and np.x > 20 and np.x < D.W - 20 and np.y > 20 and np.y < D.H - 20 and np.distance_to(D.VILLAGE) > (0.0 if fleeing else 150.0):
+				if dry and not D.in_river(np) and D.region_at(np) == n.bank and np.x > 20 and np.x < D.W - 20 and np.y > 20 and np.y < D.H - 20 and np.distance_to(D.VILLAGE) > (0.0 if fleeing else 150.0) \
+					and (not walls.active() or walls.crossing_cls(n.pos, np, "wild") == null): # (a wall turns a deer back too)
 					n.pos = np
 				else:
 					n.vel = -n.vel
@@ -2972,6 +2992,7 @@ func _tick(dt: float) -> void:
 	_burials(dt)
 	_herd(dt)
 	_resettle(dt)
+	walls.repairs(dt)
 	merge_settlements(dt)
 	_tiers(dt)
 	_burn_fuel(dt)
@@ -3325,17 +3346,22 @@ func _update_vice(dt: float) -> void:
 		if not sent.is_empty(): add_log(tr("War Chief %s rallies warriors against the beast!") % tr(chief.name), "vice", [chief])
 
 # ------------------------------------------------------------------ village building (Tier 1)
+## Why `type` can't be laid out at p ("" if it can). A wall here is a ring round p (`size`
+## its radius); a wall of any shape is a line: walls.line_block().
 func can_place(type: String, p: Vector2, size := 0.0) -> String:
 	var sd: Dictionary = D.STRUCTURES[type]
-	var cost := place_cost(type, size)
+	var cost := place_cost(type, TAU * size if sd.get("wall", false) and size > 0.0 else 0.0)
 	if struct_block(type) != "": return struct_block(type)
 	if stock["wood"] < cost["wood"]: return "Not enough wood"
 	if stock["stone"] < cost["stone"]: return "Not enough stone"
 	if D.river_dist(p) < D.RIVER_HALF + 15: return "Too close to the river"
-	if not sd.get("ring", false) and type != "roadworks": # footprints may not overlap (walls ring around them)
+	if not sd.get("wall", false) and type != "roadworks": # footprints may not overlap, nor stand on a wall's line
 		var r: float = float(sd["r"])
 		for o in structures:
-			if o.type == "roadworks" or D.STRUCTURES[o.type].get("ring", false): continue
+			if o.type == "roadworks": continue
+			if o.a != o.b:
+				if walls.dist(o, p) < r + float(walls.C["thick"]): return "On a wall's line"
+				continue
 			if o.pos.distance_to(p) < r + struct_r(o) - 4.0: return "Too close to another building"
 	return ""
 
@@ -3374,12 +3400,14 @@ func give(amounts: Dictionary) -> Dictionary:
 ## Lay out a building site (`size`: a wall's radius, 0 = the default one).
 func place_structure(type: String, p: Vector2, size := 0.0) -> E.Structure:
 	if can_place(type, p, size) != "": return null
-	var cost := place_cost(type, size)
+	var cost := place_cost(type, TAU * size if D.STRUCTURES[type].get("wall", false) and size > 0.0 else size)
 	if not spend({"wood": cost["wood"], "stone": cost["stone"]}): return null
+	if D.STRUCTURES[type].get("wall", false): # (a wall round a point: a ring of pieces, `size` its radius; walls.place_line for any shape)
+		var made: Array = walls.ring(type, p, size if size > 0.0 else float(D.STRUCTURES[type]["r"]), "village", false, true, 2)
+		for w in made: rivals.on_structure_placed(w)
+		add_log(tr("Construction site laid out: %s.") % tr(D.STRUCTURES[type]["name"]), "build")
+		return made[0] if not made.is_empty() else null
 	var s := add_structure(type, p, false, "village", true)
-	if D.STRUCTURES[type].get("ring", false):
-		s.size = ring_radius(type, size)
-		s.work = cost["work"]
 	rivals.on_structure_placed(s)
 	add_log(tr("Construction site laid out: %s.") % tr(D.STRUCTURES[type]["name"]), "build")
 	return s
@@ -3423,7 +3451,7 @@ func upgrades_for(s: E.Structure) -> Array:
 		if not D.STRUCTURES.has(to): continue
 		var a: Dictionary = D.STRUCTURES[s.type]
 		var b: Dictionary = D.STRUCTURES[to]
-		var k := float(BLD.get("upgrade_cost", 1.0)) * (struct_r(s) / float(a["r"]) if a.get("ring", false) else 1.0) # (a wall costs by its size)
+		var k := float(BLD.get("upgrade_cost", 1.0)) * (s.size / float(walls.C["cost_len"]) if s.a != s.b else 1.0) # (a wall piece costs by its length)
 		var w := maxi(int(BLD.get("min_wood", 0)), ceili((b["wood"] - a["wood"]) * k))
 		var st := maxi(0, ceili((b.get("stone", 0) - a.get("stone", 0)) * k))
 		var why := ""

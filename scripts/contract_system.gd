@@ -1177,10 +1177,15 @@ func _run_step(c: E.Contract, dt: float) -> void:
 			if step["done"] >= step["target_amount"]: _next_step(c)
 		"build":
 			if step["ids"].is_empty():
-				for k in step["count"]:
-					var s = sim.add_structure(step["structure"], _slot_for(c, step["structure"]), false, "contract:%d" % c.id)
-					step["ids"].append(s.id)
-					c.struct_ids.append(s.id)
+				if D.STRUCTURES[step["structure"]].get("wall", false): # (a wall: a ring of pieces round the site, each paid from the crew's timber)
+					for w in sim.walls.ring(step["structure"], c.site, float(D.STRUCTURES[step["structure"]]["r"]), "contract:%d" % c.id, false, false, 2, D.VILLAGE - c.site):
+						step["ids"].append(w.id)
+						c.struct_ids.append(w.id)
+				else:
+					for k in step["count"]:
+						var s = sim.add_structure(step["structure"], _slot_for(c, step["structure"]), false, "contract:%d" % c.id)
+						step["ids"].append(s.id)
+						c.struct_ids.append(s.id)
 			var target = null
 			for id in step["ids"]:
 				var s = sim.struct_by_id(id)

@@ -24,16 +24,16 @@ var heading := {} # "u12" -> last screen-space movement direction
 var attacking := {} # predator keys currently biting someone (attack animation)
 var sprite_dirs: Array = [] # screen direction each of the 8 baked facings looks along
 var selected: Array = [] # unit ids
-const PALISADE_GAP := 8.0 # clearance between a wall's stakes and a building on its line
+const POST_GAP := 9.8 # a wall's stakes stand this far apart along it
+const GATE_OPEN := 0.3 # a gate's opening: the middle of its piece, from this share of it to 1 - this
 var selected_struct := -1 # a building picked for the building panel (units unselected)
 var hover_unit := -1 # unit under the cursor: a faint white ring invites a click
 var hover_struct := -1 # building under the cursor, likewise
 var zoom_target := 1.25 # eased zoom: _zoom_by moves the target, _zoom_step glides there
 var zoom_last := 1.25 # the zoom _zoom_step last set: anything else was set from outside
 var build_type := ""
-var build_size := 0.0 # radius for a wall being laid out
 var road_start: Variant = null # the Road tool: where the road begins, once clicked
-var wall_center: Variant = null # a wall's middle, once picked: the cursor then sets its radius
+var wall_start: Variant = null # where the wall being drawn begins, once picked: the cursor is its end (walls.place_line)
 const WALL_DRAG := 12.0 # (screen px) a press moved this far before release lays the wall out on release
 var drag_start: Variant = null # screen-space
 var mid_drag := false
@@ -900,21 +900,22 @@ func draw_ground_fx() -> void:
 				var c: Vector2 = sim.roads.cell_pos(k)
 				ci.draw_rect(Rect2(c - Vector2(12, 12), Vector2(24, 24)), Color(0.85, 0.7, 0.4, 0.45))
 		ci.draw_circle(ghost_m, 10, Color(0.9, 0.75, 0.45, 0.6))
-	elif build_type == "" or not D.STRUCTURES[build_type].get("ring", false): wall_center = null
+	elif build_type == "" or not D.STRUCTURES[build_type].get("wall", false): wall_start = null
 	if build_type != "" and build_type != "road":
 		ghost_m = uniso(get_global_mouse_position())
-		var ring: bool = D.STRUCTURES[build_type].get("ring", false)
-		if ring: # first the middle, then the cursor's distance from it is the radius
-			if wall_center != null:
-				build_size = sim.ring_radius(build_type, ghost_m.distance_to(wall_center))
-				ghost_m = wall_center
-			else: build_size = sim.ring_radius(build_type, 0.0)
-		ghost_why = sim.can_place(build_type, ghost_m, build_size if ring else 0.0)
+		var wall: bool = D.STRUCTURES[build_type].get("wall", false)
+		if wall: # first where it begins, then the cursor is its end; ends snap to walls' ends
+			ghost_m = sim.walls.snap(ghost_m)
+			ghost_why = sim.walls.line_block(build_type, wall_start, ghost_m) if wall_start != null else ""
+		else: ghost_why = sim.can_place(build_type, ghost_m)
 		var col := Color(0.4, 1, 0.4, 0.45) if ghost_why == "" else Color(1, 0.3, 0.3, 0.45)
-		var r: float = build_size if ring else D.STRUCTURES[build_type]["r"]
-		if ring:
-			ci.draw_circle(ghost_m, minf(r, 30), col)
-			ci.draw_arc(ghost_m, r, 0, TAU, 64, col, 6)
+		var r: float = D.STRUCTURES[build_type]["r"]
+		if wall:
+			ci.draw_circle(ghost_m, 8, col)
+			if wall_start != null:
+				ci.draw_circle(wall_start, 8, col)
+				ci.draw_line(wall_start, ghost_m, col, float(sim.walls.C["thick"]) * 1.2)
+				for q in sim.walls.cut_line(wall_start, ghost_m): ci.draw_circle(q, 3, Color(col, 0.9)) # (where its pieces join)
 		else: # (the building itself is drawn above, by the Ghost layer: here only its footprint)
 			ci.draw_circle(ghost_m, r, Color(col, 0.22))
 			ci.draw_arc(ghost_m, r, 0, TAU, 48, Color(col, 0.7), 2)
@@ -946,7 +947,7 @@ func _halo(c: Vector2, r: float, a: float) -> void:
 ## The building being placed, as it will look when finished (AoE-style), at the cursor:
 ## tinted green where it can go, red where it can't. Walls keep their ring outline.
 func draw_ghost() -> void:
-	if build_type == "" or build_type == "road" or not D.STRUCTURES.has(build_type) or D.STRUCTURES[build_type].get("ring", false): return
+	if build_type == "" or build_type == "road" or not D.STRUCTURES.has(build_type) or D.STRUCTURES[build_type].get("wall", false): return
 	if _ghost_s == null: _ghost_s = E.Structure.new()
 	var g = _ghost_s
 	g.id = -1
@@ -1059,7 +1060,7 @@ func draw_overlay() -> void:
 		later.sort_custom(func(x, y): return x.pos.distance_squared_to(m) < y.pos.distance_squared_to(m))
 		later.resize(NAME_CAP)
 	for u in later: _draw_unit_name(u, false)
-	if drag_start != null and wall_center == null: # (a box select, not a wall being sized)
+	if drag_start != null and wall_start == null: # (a box select, not a wall being drawn)
 		var m := get_global_mouse_position()
 		var r := Rect2(drag_start, m - drag_start).abs()
 		ci.draw_rect(r, Color(1, 1, 0.6, 0.12))
@@ -1075,9 +1076,11 @@ func draw_overlay() -> void:
 		_draw_label(iso(ghost_m) + Vector2(0, -30), lbl, 14, Color.WHITE, true)
 	elif build_type != "":
 		var gname: String = tr(D.STRUCTURES[build_type]["name"])
-		if D.STRUCTURES[build_type].get("ring", false):
-			if wall_center == null: gname += "  " + tr("click the middle")
-			else: gname += "  " + tr("radius %d · %d wood · click to build") % [roundi(build_size), sim.place_cost(build_type, build_size)["wood"]]
+		if D.STRUCTURES[build_type].get("wall", false):
+			if wall_start == null: gname += "  " + tr("click where it begins")
+			else:
+				var wc: Dictionary = sim.walls.cost_of(build_type, (wall_start as Vector2).distance_to(ghost_m))
+				gname += "  " + tr("%d paces · %d wood%s · click where it ends (right-click: stop)") % [roundi((wall_start as Vector2).distance_to(ghost_m)), wc["wood"], (tr(" · %d stone") % wc["stone"]) if wc["stone"] > 0 else ""]
 		_draw_label(iso(ghost_m) + Vector2(0, -44), gname + ("" if ghost_why == "" else " - " + tr(ghost_why)), 14, Color.WHITE, true)
 
 # ------------------------------------------------------------ seasons & weather
@@ -1709,6 +1712,18 @@ func _round_house(b: Vector2, r: float, wall_h: float, roof_h: float, wall: Colo
 	_ell_line(top, orx, ory, roof.darkened(0.45), 1.5, 0, PI)
 	ci.draw_line(apex, apex + Vector2(-3, -5), Color("#5a3d22"), 2)
 	ci.draw_line(apex, apex + Vector2(3, -5), Color("#5a3d22"), 2)
+
+## A gate's lintel over its opening between its two posts (obj: [one post, the other, stone, style]).
+func _draw_lintel(obj: Array) -> void:
+	var a := iso(obj[0])
+	var b := iso(obj[1])
+	var h := 34.0 if obj[2] else 26.0 + 3.0 * int(obj[3])
+	var col := Color("#8f8b82") if obj[2] else Color("#6b4524")
+	ci.draw_line(a - Vector2(0, h), b - Vector2(0, h), col.darkened(0.3), 6.0)
+	ci.draw_line(a - Vector2(0, h + 1), b - Vector2(0, h + 1), col, 4.0)
+	for k in [0.2, 0.8]: # (the leaves of the gate, swung open)
+		var q := a.lerp(b, k)
+		ci.draw_line(q - Vector2(0, h - 4), q, col.darkened(0.15), 2.0)
 
 func _draw_post(b: Vector2, shown: bool, built: bool, style := 2, stone := false, tower := false, dir := 0) -> void:
 	if not shown:
@@ -2364,8 +2379,9 @@ func _draw_structure_overlay(s) -> void:
 		_bar(Vector2(rb.x, rb.y + 10), 38, s.reno_progress / sim.reno_need(s), Color("#9fd0ff") if s.upgrade != "" else Color("#ffd36b"))
 		return
 	if s.built: return
+	if s.a != s.b: return # (a piece of wall: its stakes show how far it has got)
 	var sd: Dictionary = D.STRUCTURES[s.type]
-	var b := iso(s.pos) if not sd.get("ring", false) else iso(s.pos + Vector2.ONE * sim.struct_r(s) * 0.707)
+	var b := iso(s.pos)
 	var by: float = b.y + 10
 	_bar(Vector2(b.x, by), 38, s.progress / s.work, Color("#b6f28a"))
 	if not s.paid: _draw_label(Vector2(b.x, by + 17), tr("awaiting wood"), 11, Color(1, 0.8, 0.6), true)
@@ -2407,12 +2423,7 @@ func _update_hover() -> void:
 	if hover_unit >= 0: return
 	for s in sim.structures:
 		if not sim.is_explored(s.pos) or not _in_view(s.pos) or s.type == "burial_ground": continue
-		var r: float = sim.struct_r(s)
-		if D.STRUCTURES[s.type].get("ring", false):
-			if absf(s.pos.distance_to(m) - r) < 14:
-				hover_struct = s.id
-				return
-		elif s.pos.distance_to(m) < r + 10:
+		if _struct_hit(s, m, 10.0):
 			hover_struct = s.id
 			return
 
@@ -3140,7 +3151,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		var sm := get_global_mouse_position() # screen-space (iso)
 		var m := uniso(sm) # world-space
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			var ring: bool = build_type != "" and build_type != "road" and D.STRUCTURES[build_type].get("ring", false)
+			var wall: bool = build_type != "" and build_type != "road" and D.STRUCTURES[build_type].get("wall", false)
 			if mb.pressed and build_type == "road": # a road: its start, then its end
 				if road_start == null: road_start = m
 				else:
@@ -3149,25 +3160,27 @@ func _unhandled_input(ev: InputEvent) -> void:
 					road_start = null
 					if err == "" and not Input.is_key_pressed(KEY_SHIFT): build_type = ""
 			elif mb.pressed:
-				if ring and wall_center == null: # a wall: first its middle...
-					wall_center = m
+				if wall and wall_start == null: # a wall: first where it begins...
+					wall_start = sim.walls.snap(m)
 					drag_start = sm
-				elif ring: # ...then a second click at the radius
-					_place(wall_center)
+				elif wall: # ...then a second click where it ends (and the next one begins there)
+					_place_wall(sim.walls.snap(m))
 					drag_start = null
 				elif build_type != "":
 					_place(m)
 				else:
 					drag_start = sm
-			elif ring and wall_center != null and drag_start != null: # (or press, drag and let go)
-				if (drag_start as Vector2).distance_to(sm) >= WALL_DRAG: _place(wall_center)
+			elif wall and wall_start != null and drag_start != null: # (or press, drag and let go)
+				if (drag_start as Vector2).distance_to(sm) >= WALL_DRAG: _place_wall(sim.walls.snap(m))
 				drag_start = null
 			elif drag_start != null:
 				if (drag_start as Vector2).distance_to(sm) < 6 / cam.zoom.x: _click_select(sm, mb.shift_pressed)
 				else: _box_select(Rect2(drag_start, sm - drag_start).abs(), mb.shift_pressed)
 				drag_start = null
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
-			if wall_center != null: wall_center = null # (back to picking the middle)
+			if wall_start != null: # (the wall is done: back to the map)
+				wall_start = null
+				build_type = ""
 			elif road_start != null: road_start = null # (back to picking the start)
 			elif build_type != "": build_type = ""
 			else: _command(sm)
@@ -3225,19 +3238,19 @@ func _click_select(sm: Vector2, add: bool) -> void:
 		else: selected.append(best.id)
 	selection_changed.emit()
 
-## The building at world point m (walls only near their ring), or null.
+## Whether world point m is on building s: near a wall piece's line, else within its radius and `pad`.
+func _struct_hit(s, m: Vector2, pad: float) -> bool:
+	if s.a != s.b: return sim.walls.dist(s, m) < pad + 4.0
+	return s.pos.distance_to(m) < sim.struct_r(s) + pad
+
+## The building at world point m (walls only near their line), or null.
 func structure_at(m: Vector2):
 	var best = null
 	var bd := INF
 	for s in sim.structures:
-		if not sim.is_explored(s.pos): continue
-		var r: float = sim.struct_r(s)
-		var d: float = s.pos.distance_to(m)
-		if D.STRUCTURES[s.type].get("ring", false):
-			d = absf(d - r)
-			r = 14.0
-		elif d > r + 8.0: continue
-		if d < r + 8.0 and d < bd:
+		if not sim.is_explored(s.pos) or not _struct_hit(s, m, 8.0): continue
+		var d: float = sim.walls.dist(s, m) if s.a != s.b else s.pos.distance_to(m)
+		if d < bd:
 			bd = d
 			best = s
 	return best
@@ -3264,12 +3277,21 @@ func scout_selected() -> void:
 func command_at(world_pos: Vector2) -> void:
 	_command(iso(world_pos))
 
+## A wall from wall_start to m (walls.place_line): its pieces are sites for the selected to
+## build, and the next wall begins at its end, until a right-click.
+func _place_wall(m: Vector2) -> void:
+	var made: Array = sim.walls.place_line(build_type, wall_start, m)
+	if made.is_empty():
+		sim.popup(m, tr(sim.walls.line_block(build_type, wall_start, m)), Color("#ff8080"))
+		return
+	for u in selected_units():
+		if u.role != "contract": sim.assign_build(u, made[0])
+	wall_start = m
+
 func _place(m: Vector2) -> void:
-	var size: float = build_size if D.STRUCTURES[build_type].get("ring", false) else 0.0
-	wall_center = null
-	var s = sim.place_structure(build_type, m, size)
+	var s = sim.place_structure(build_type, m)
 	if s == null:
-		sim.popup(m, tr(sim.can_place(build_type, m, size)), Color("#ff8080"))
+		sim.popup(m, tr(sim.can_place(build_type, m)), Color("#ff8080"))
 		return
 	for u in selected_units():
 		if u.role != "contract": sim.assign_build(u, s)
@@ -3302,9 +3324,7 @@ func _command(sm: Vector2) -> void:
 		for u in free: sim.assign_gather(u, node.res, {"node_id": node.id, "bank": D.region_at(node.pos)})
 		return
 	for s in sim.structures:
-		var r: float = sim.struct_r(s)
-		var hit: bool = absf(s.pos.distance_to(m) - r) < 16 if D.STRUCTURES[s.type].get("ring", false) else s.pos.distance_to(m) < r + 12
-		if not s.built and hit:
+		if not s.built and _struct_hit(s, m, 12.0):
 			for u in free: sim.assign_build(u, s)
 			cmd_marker["c"] = Color("#b6f28a")
 			return
@@ -3340,9 +3360,7 @@ func hover_info() -> Array:
 		var r: float = sim.struct_r(s)
 		if s.pos.distance_squared_to(m) > (r + 80.0) * (r + 80.0): continue
 		if not sim.is_explored(s.pos): continue
-		var sd: Dictionary = D.STRUCTURES[s.type]
-		var hit: bool = absf(s.pos.distance_to(m) - r) < 14 if sd.get("ring", false) else s.pos.distance_to(m) < r + 10
-		if hit: return _struct_info(s)
+		if _struct_hit(s, m, 10.0): return _struct_info(s)
 	for lm in sim.landmarks:
 		if sim.is_explored(lm["pos"]) and lm["pos"].distance_to(m) < 70:
 			return [tr(lm["name"]), tr("Visited by the tribe.") if lm["found"] else tr("Not yet visited: send someone there to see what it holds.")]
@@ -3472,6 +3490,7 @@ func draw_item(kind: int, obj) -> void:
 			for d in obj: _draw_decor(d)
 		8:
 			_sprite("outcrop_%d%s" % [obj["v"], _snowy()], iso(obj["p"]))
+		9: _draw_lintel(obj)
 
 func _item(key: String, kind: int, obj, pos: Vector2, dynamic: bool, parent: Node2D = null) -> Item:
 	var it: Item = items.get(key)
@@ -3502,7 +3521,6 @@ const NODE_FULL_EVERY := 6
 var _node_frame := 0
 var _moving_nodes: Array = []
 var _static_n := -1 # the items not looked for between full passes (decor chunks, and nodes): counted when the tidy-up runs
-var _wall_rev := -1 # _cache_structs_n when the walls' gates were last worked out
 var _wall_cache := {} # wall id -> what stays the same between building changes (keys, places, gates)
 
 func _sync_items() -> void:
@@ -3543,56 +3561,50 @@ func _sync_items() -> void:
 		_touch(it, 0)
 	for st in sim.structures:
 		var exp: bool = sim.is_explored(st.pos)
-		if D.STRUCTURES[st.type].get("ring", false):
-			var srev: int = sim.structures_rev()
-			if srev != _wall_rev: # (a building was raised or lost: the gates may have moved)
-				_wall_rev = srev
-				_wall_cache.clear()
+		if st.a != st.b: # a piece of wall (walls.gd): its stakes or blocks along it, a gate's posts and lintel
 			var rec: Dictionary = _wall_cache.get(st.id, {})
 			var fresh: bool = rec.is_empty() or rec["progress"] != st.progress or rec["built"] != st.built or rec["style"] != st.style \
-				or rec["type"] != st.type or rec["size"] != st.size or rec["pos"] != st.pos
+				or rec["type"] != st.type or rec["gate"] != st.gate or rec["a"] != st.a or rec["b"] != st.b
 			if fresh:
 				var sdr: Dictionary = D.STRUCTURES[st.type]
-				var r: float = sim.struct_r(st)
-				var cnt := maxi(16, roundi(64.0 * r / float(sdr["r"]))) # (stakes as close as ever)
-				var shown: int = cnt if st.built else int(cnt * st.progress / st.work)
-				# buildings standing on the wall's line make gates in it (no stakes through a hut)
-				var in_way: Array = sim.structures.filter(func(o): return o != st and not D.STRUCTURES[o.type].get("ring", false) \
-					and absf(o.pos.distance_to(st.pos) - r) < D.STRUCTURES[o.type]["r"] + PALISADE_GAP)
+				var cnt := maxi(2, ceili(st.size / POST_GAP))
+				var shown: int = cnt if st.built else int(cnt * st.progress / maxf(0.001, st.work))
+				var stone: bool = sdr.get("stakes", "") == "stone"
+				var tang: float = (st.b - st.a).angle()
+				var dir := posmod(roundi(fposmod(-tang, PI) / (PI / ArtBaker.WALL_DIRS)), ArtBaker.WALL_DIRS)
 				var keys: Array = []
-				var pps: Array = []
-				var hidden: Array = []
+				var objs: Array = []
 				for i in cnt:
-					var pp: Vector2 = st.pos + Vector2.from_angle(float(i) / cnt * TAU) * r
+					var k: float = (float(i) + 0.5) / cnt
+					if st.gate and k > GATE_OPEN and k < 1.0 - GATE_OPEN: continue # (the gate's opening)
+					var post: bool = st.gate and (absf(k - GATE_OPEN) < 1.0 / cnt or absf(k - (1.0 - GATE_OPEN)) < 1.0 / cnt)
 					keys.append("s%d_%d" % [st.id, i])
-					pps.append(pp)
-					hidden.append(in_way.any(func(o): return o.pos.distance_to(pp) < D.STRUCTURES[o.type]["r"] + PALISADE_GAP))
-				rec = {"progress": st.progress, "built": st.built, "style": st.style, "type": st.type, "size": st.size, "pos": st.pos,
-					"keys": keys, "pps": pps, "hidden": hidden,
-					"cnt": cnt, "shown": shown, "stone": sdr.get("stakes", "") == "stone", "tower": int(sdr.get("tower_every", 0))}
+					objs.append([st.a.lerp(st.b, k), i < shown, st.built, st.style, stone, post or (stone and i == 0 and int(sdr.get("tower_every", 0)) > 0), dir])
+				if st.gate and st.built:
+					keys.append("s%d_gate" % st.id)
+					objs.append([st.a.lerp(st.b, GATE_OPEN), st.a.lerp(st.b, 1.0 - GATE_OPEN), stone, st.style])
+				for k in rec.get("keys", []): # (a piece that changed shape: its old stakes go)
+					if not k in keys and items.has(k):
+						items[k].queue_free()
+						items.erase(k)
+				rec = {"progress": st.progress, "built": st.built, "style": st.style, "type": st.type, "gate": st.gate, "a": st.a, "b": st.b, "keys": keys, "objs": objs}
 				_wall_cache[st.id] = rec
 			var keys: Array = rec["keys"]
-			var pps: Array = rec["pps"]
-			var hidden: Array = rec["hidden"]
-			var cnt: int = rec["cnt"]
-			var shown: int = rec["shown"]
-			var stone: bool = rec["stone"]
-			var tower_every: int = rec["tower"]
-			for i in cnt:
+			var objs: Array = rec["objs"]
+			for i in keys.size():
 				var key: String = keys[i]
 				seen[key] = true
-				# a stone block turned along the ring: its tangent's world angle, as one of the baked turns
-				var tang := float(i) / cnt * TAU + PI / 2.0
-				var dir := posmod(roundi(fposmod(-tang, PI) / (PI / ArtBaker.WALL_DIRS)), ArtBaker.WALL_DIRS)
+				var o: Array = objs[i]
+				var lintel: bool = key.ends_with("_gate")
+				var at: Vector2 = (o[0] + o[1]) * 0.5 if lintel else o[0]
 				var it: Item = items.get(key)
 				if it == null:
-					it = _item(key, 5, [pps[i], i < shown, st.built, st.style, stone, tower_every > 0 and i % tower_every == 0, dir], iso(pps[i]), false)
-					_touch(it, (2 if i < shown else 0) + (1 if st.built else 0) + st.style * 10)
+					it = _item(key, 9 if lintel else 5, o, iso(at) + (Vector2(0, 2) if lintel else Vector2.ZERO), false)
+					_touch(it, 1 if lintel else (2 if o[1] else 0) + (1 if o[2] else 0) + int(o[3]) * 10)
 				elif fresh:
-					it.obj = [pps[i], i < shown, st.built, st.style, stone, tower_every > 0 and i % tower_every == 0, dir]
-					_touch(it, (2 if i < shown else 0) + (1 if st.built else 0) + st.style * 10)
-				var vis: bool = exp and not hidden[i]
-				if it.visible != vis: it.visible = vis
+					it.obj = o
+					_touch(it, (1 if lintel else (2 if o[1] else 0) + (1 if o[2] else 0)) + int(o[3]) * 10 + (1000 if o[5] else 0))
+				if it.visible != exp: it.visible = exp
 				it.modulate = _pick_glow(st)
 		elif st.type == "roadworks": pass # (drawn on the ground: _draw_ground_part)
 		elif st.type != "farm_plot" or (st.built and art != null and art.has("farm_spring")):

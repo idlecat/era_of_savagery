@@ -1706,7 +1706,7 @@ func build_price(r: Dictionary) -> float:
 			if ck != null: fed += float(ck["hands"]) * float(ck["serves"]) * sim.built_of(tt).size()
 		return value("food_now") * (1.0 - float(S["work"]["cook"]["hunger"])) * (1.0 - M.benefit(fed / n))
 	if sd.has("ritual_mult") or sd.has("lore"): return value("spirit") * (1.0 - M.benefit(spirit_coverage()))
-	if sd.has("ring") or sd.has("inside_def") or sd.get("lookout", false) or t == "weapon_rack": return value("safety") * (1.0 - M.benefit(safety_coverage()))
+	if sd.has("wall") or sd.has("inside_def") or sd.get("lookout", false) or t == "weapon_rack": return value("safety") * (1.0 - M.benefit(safety_coverage()))
 	return float(b["other"])
 
 # ------------------------------------------------------------------ wealth (model §10)

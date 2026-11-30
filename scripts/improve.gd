@@ -119,8 +119,8 @@ func wanted() -> Array:
 			continue
 		var st: String = r.get("structure", "")
 		if not D.STRUCTURES.has(st) or not st in D.VILLAGE_BUILDS: continue
-		var ring: bool = D.STRUCTURES[st].get("ring", false) # (a wall: round the village's fire, sized to its homes)
-		var pc: Dictionary = sim.place_cost(st, wall_size() if ring else 0.0)
+		var ring: bool = D.STRUCTURES[st].get("wall", false) # (a wall: round the village's buildings, along their outline)
+		var pc: Dictionary = sim.place_cost(st, wall_len() if ring else 0.0)
 		if not sim.soc.is_private(st) and sim.soc.cost_value(pc) > sim.soc.public_purse: continue # (a public work waits until the public purse can pay for it: households stage 3)
 		if sim.struct_block(st) != "": continue
 		if str(r.get("at", "village")) == "village" and sim.obsolete(st): continue # (outdated: outposts still get theirs)
@@ -170,7 +170,10 @@ func room_to_grow(s: E.Structure, to: String) -> bool:
 	if int(D.STRUCTURES[to].get("cap", 0)) > 0 and D.river_dist(s.pos) < maxf(sim.wet_reach(), sim.nat.flood_band()) + r: return false
 	var gap := float(C.get("gap", 14))
 	for o in sim.structures:
-		if o == s or D.STRUCTURES[o.type].get("ring", false): continue
+		if o == s: continue
+		if o.a != o.b:
+			if sim.walls.dist(o, s.pos) < r + float(sim.walls.C["thick"]) + gap * 0.5: return false # (a wall's line)
+			continue
 		if o.pos.distance_to(s.pos) < r + sim.struct_r(o) + gap * 0.5: return false
 	return true
 
@@ -259,24 +262,33 @@ func _build(r: Dictionary, speech: String, by: String) -> void:
 		sites.append(t.id)
 		_note(st, str(r.get("reason", "")), speech, by, r["upgrade"])
 		return
-	if D.STRUCTURES[st].get("ring", false): # (a wall round the village's fire, sized to enclose its homes)
-		var size := wall_size()
-		if sim.can_place(st, D.VILLAGE, size) != "": return
-		_place(st, D.VILLAGE, str(r.get("reason", "")), speech, by, size)
+	if D.STRUCTURES[st].get("wall", false): # (a wall round the village's buildings, along their outline, with gates)
+		_place_wall(st, str(r.get("reason", "")), speech, by)
 		return
 	var p := site_for(r)
 	if p == Vector2.INF or sim.can_place(st, p) != "": return
 	_place(st, p, str(r.get("reason", "")), speech, by)
 
-## The radius a wall round the village needs: beyond its farthest home or other building
-## (fields and walls aside), within rules.json buildings.ring's limits.
-func wall_size() -> float:
-	var far := 0.0
-	for s in sim.buildings_of(D.VILLAGE):
-		var sd: Dictionary = D.STRUCTURES[s.type]
-		if sd.get("ring", false) or sd.has("worked") or s.type == "roadworks": continue
-		far = maxf(far, s.pos.distance_to(D.VILLAGE) + sim.struct_r(s))
-	return far + 20.0
+## How long a wall round the village would be: the outline of its buildings (fields and
+## walls aside), rules.json walls.around.margin beyond them (walls.hull_round).
+func wall_len() -> float:
+	return sim.walls.perimeter(sim.walls.hull_round(D.VILLAGE, sim.buildings_of(D.VILLAGE)))
+
+## Lay out a wall of `st` round the village's buildings, with gates (the first toward the
+## fields): paid from the stores, the public purse its share, as sites for the builders.
+func _place_wall(st: String, reason: String, speech: String, by: String) -> void:
+	var W = sim.walls
+	var pts: Array = W.hull_round(D.VILLAGE, sim.buildings_of(D.VILLAGE))
+	var cost: Dictionary = W.cost_of(st, W.perimeter(pts))
+	if sim.struct_block(st) != "" or not sim.spend({"wood": cost["wood"], "stone": cost["stone"]}): return
+	var made: Array = W.lay(st, pts, true, "village", false, true, W.gate_spots(D.VILLAGE, pts, Vector2.from_angle(fields_dir(D.VILLAGE))))
+	if made.is_empty(): return
+	sim.soc.fund_build(made[0], {"wood": cost["wood"], "stone": cost["stone"]}) # (a public work: the public purse pays)
+	for w in made:
+		sim.rivals.on_structure_placed(w)
+		sites.append(w.id)
+	sim.add_log(sim.tr("Construction site laid out: %s.") % sim.tr(D.STRUCTURES[st]["name"]), "build")
+	_note(st, reason, speech, by)
 
 func _place(st: String, p: Vector2, reason: String, speech: String, by: String, size := 0.0) -> void:
 	var cost: Dictionary = sim.place_cost(st, size)
@@ -493,8 +505,8 @@ func is_free(p: Vector2, r: float, structs: Array, obstacles: Array, dry := 0.0,
 	for s in structs:
 		var sr: float = sim.struct_r(s)
 		var dist: float = s.pos.distance_to(p)
-		if D.STRUCTURES[s.type].get("ring", false):
-			if absf(dist - sr) < r + gap: return false # (inside the ring is fine, not on it)
+		if s.a != s.b:
+			if sim.walls.dist(s, p) < r + gap + float(sim.walls.C["thick"]): return false # (inside a wall is fine, not on it)
 		elif dist < sr + r + gap: return false
 	for n in obstacles:
 		if n.pos.distance_to(p) < r + 10: return false

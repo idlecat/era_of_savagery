@@ -308,7 +308,7 @@ func _house_fires(dt: float) -> void:
 		if src == null: continue
 		var p: float = float(hf["chance"]) * (float(hf["wet_mult"]) if sim.hz.wet() or sim.hz.winter() else 1.0) * (float(hf["drought_mult"]) if sim.hz.dry() else 1.0)
 		for o in sim.structures:
-			if o == src or not o.built or not sim.ours(o) or not sim.hit_by(o, "wildfire") or D.STRUCTURES[o.type].get("ring", false): continue
+			if o == src or not o.built or not sim.ours(o) or not sim.hit_by(o, "wildfire"): continue
 			if o.pos.distance_to(src.pos) - sim.struct_r(o) - sim.struct_r(src) > float(hf["gap"]): continue
 			if randf() < p: set_alight(o, float(hf["left"]), tr(hf["leap_alert"]) % tr(D.STRUCTURES[o.type]["name"]))
 

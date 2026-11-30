@@ -148,15 +148,15 @@ func _place(c: Dictionary, type: String, obstacles: Array, outer := false) -> bo
 	var G: Dictionary = C["growth"]
 	var owner: String = "rival:" + c["id"]
 	var center: Vector2 = c["pos"]
-	if D.STRUCTURES[type].get("ring", false):
-		sim.add_structure(type, center, true, owner).style = c["era"]
-		_fit_walls(c)
+	if D.STRUCTURES[type].get("wall", false): # (a wall round the village's buildings, along their outline: _fit_walls)
+		c["wall_type"] = type
+		_fit_walls(c, true)
 		return true
 	var hr: Array = G["home_ring"]
 	var r := float(D.STRUCTURES[type]["r"])
 	var step := float(hr[1])
 	var far := float(hr[2]) + (200.0 if outer else 0.0)
-	var structs: Array = sim.structures.filter(func(s): return s.pos.distance_to(center) < far + 200.0 and (outer or not D.STRUCTURES[s.type].get("ring", false)))
+	var structs: Array = sim.structures.filter(func(s): return s.pos.distance_to(center) < far + 200.0 and (outer or not D.STRUCTURES[s.type].get("wall", false)))
 	var d := float(hr[0])
 	if outer: d = maxf(d, _reach(c, true) + float(G["outer_gap"]) + r)
 	var region = D.region_at(center)
@@ -179,16 +179,36 @@ func _reach(c: Dictionary, walls := false) -> float:
 	var out := 0.0
 	for s in sim.structures:
 		if s.owner != "rival:" + c["id"] or s.type in outer_types: continue
-		if D.STRUCTURES[s.type].get("ring", false):
-			if walls: out = maxf(out, sim.struct_r(s))
+		if D.STRUCTURES[s.type].get("wall", false):
+			if walls: out = maxf(out, maxf(s.a.distance_to(c["pos"]), s.b.distance_to(c["pos"])))
 		else: out = maxf(out, s.pos.distance_to(c["pos"]) + sim.struct_r(s))
 	return out
 
-## The clan's walls enclose all its homes.
-func _fit_walls(c: Dictionary) -> void:
-	var need := _reach(c) + float(C["growth"]["wall_gap"])
-	for s in sim.structures:
-		if s.owner == "rival:" + c["id"] and D.STRUCTURES[s.type].get("ring", false): s.size = sim.ring_radius(s.type, need)
+## The clan's walls enclose all its buildings (but those laid out beyond them): laid again
+## along the outline when the village has grown past them (`force`: now), with gates, a
+## breach mended. The wall type is c.wall_type (the last one it put up).
+func _fit_walls(c: Dictionary, force := false) -> void:
+	var owner: String = "rival:" + c["id"]
+	var type: String = str(c.get("wall_type", ""))
+	var old: Array = sim.structures.filter(func(s): return s.owner == owner and D.STRUCTURES[s.type].get("wall", false))
+	if type == "" and old.is_empty(): return
+	if type == "": type = old[0].type
+	var outer_types: Array = C["growth"]["buildings"].filter(func(b): return b.get("outer", false)).map(func(b): return b["type"])
+	var inner: Array = sim.structures.filter(func(s): return s.owner == owner and not D.STRUCTURES[s.type].get("wall", false) and not s.type in outer_types)
+	var W = sim.walls
+	var pts: Array = W.hull_round(c["pos"], inner)
+	if not force and not old.is_empty():
+		var poly := PackedVector2Array(old.map(func(s): return s.a))
+		var hull := Geometry2D.convex_hull(poly)
+		if inner.all(func(s): return Geometry2D.is_point_in_polygon(s.pos, hull)):
+			for s in old: # (it still encloses them: only mend a breach)
+				if s.breached:
+					s.built = true
+					W.on_built(s)
+					sim.buildings_changed()
+			return
+	W.clear_round(owner, c["pos"], 1e9)
+	for w in W.lay(type, pts, true, owner, true, true, W.gate_spots(c["pos"], pts, D.VILLAGE - c["pos"])): w.style = c["era"]
 
 ## A clan member walking out of the village: a peaceful hunter or a warrior.
 func _spawn(c: Dictionary, kind: String, goal: Variant = null) -> E.Predator:

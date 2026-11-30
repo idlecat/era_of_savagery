@@ -80,6 +80,7 @@ func _ready() -> void:
 	sim.set_storyteller(bool(st)) # (a loaded game's own flags come back with it below)
 	if not data.is_empty():
 		SaveGame.decode_into(sim, data["sim"])
+		sim.walls.migrate() # (an older save's ring walls become walls of pieces)
 		sim.paused = true
 	autosave_day = sim.day()
 	randomize()
@@ -686,10 +687,10 @@ func _debug_shot(args: Dictionary) -> void:
 				sim.tick(STEP)
 				if sim.pending_event != "": sim.resolve_event(sim.pending_event, 0)
 				sim.paused = false
-			if args.has("wall"): # (--wall=R: a finished stone wall of radius R round the village)
-				var w = sim.add_structure("stone_wall", sim.D.VILLAGE)
-				w.size = float(args["wall"])
-				sim.complete_structure(w, null)
+			if args.has("wall"): # (--wall=R: a finished stone wall, a ring of radius R round the village; --wall=hull: round its buildings, with gates)
+				var made: Array = sim.walls.around("stone_wall", sim.D.VILLAGE, sim.buildings_of(sim.D.VILLAGE), "village", true) if args["wall"] == "hull" \
+					else sim.walls.ring("stone_wall", sim.D.VILLAGE, float(args["wall"]), "village", true, true, 3)
+				for w in made: w.style = 3
 			sim.tier_t = 0.0
 			for i in int(float(args.get("secs", "6")) / STEP):
 				sim.tick(STEP)

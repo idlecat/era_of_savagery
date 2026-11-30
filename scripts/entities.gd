@@ -23,6 +23,12 @@ class Unit:
 	var job: Dictionary = {} # empty = idle
 	var job_key: String = ""
 	var path: Array = [] # Array[Vector2]
+	var detour: Array = [] # the way round a wall to path[0] (walls.leg)
+	var detour_to: Vector2 = Vector2(-1e9, -1e9) # the waypoint the detour was found for
+	var detour_t: float = -1e9 # when it was found
+	var siege_id: int = -1 # the wall piece that shuts them out (walls.at_wall), -1 none
+	var wall_wait: float = 0.0 # how long they have stood at a wall with no way through
+	var wall_cd: float = 0.0 # a raider's next blow at a wall
 	var dest: Variant = null
 	var carry_type: String = ""
 	var carry_amt: int = 0
@@ -110,6 +116,12 @@ class Predator:
 	var spd: float = 70.0
 	var cd: float = 0.0
 	var path: Array = []
+	var detour: Array = [] # the way round a wall to path[0] (walls.leg)
+	var detour_to: Vector2 = Vector2(-1e9, -1e9) # the waypoint the detour was found for
+	var detour_t: float = -1e9 # when it was found
+	var siege_id: int = -1 # the wall piece that shuts them out (walls.at_wall), -1 none
+	var wall_wait: float = 0.0 # how long they have stood at a wall with no way through
+	var wall_cd: float = 0.0 # a raider's next blow at a wall
 	var goal: Variant = null
 	var dead: bool = false
 	var fled: bool = false
@@ -158,7 +170,13 @@ class Structure:
 	var reno: bool = false # being renovated to the current era's style
 	var reno_progress: float = 0.0
 	var upgrade: String = "" # being rebuilt into this structure type (with reno = true)
-	var size: float = 0.0 # a wall's chosen radius (0 = the type's own r)
+	var size: float = 0.0 # a wall piece's length (walls.gd)
+	var a: Vector2 = Vector2.ZERO # a wall piece's ends (walls.gd; a == b: not a wall piece)
+	var b: Vector2 = Vector2.ZERO
+	var gate: bool = false # a wall piece that is a gate: it opens for its owner's people (walls.gate_open)
+	var hp: float = 0.0 # a wall piece's strength: raiders hack it down (walls.at_wall), and it falls at 0
+	var max_hp: float = 0.0
+	var breached: bool = false # a wall piece hacked down: a gap until it is paid for and rebuilt (walls.repairs)
 	var cells: Array = [] # road works: [[wear cell, road level]...] in building order (roads.gd)
 	var decor: int = 0 # painted decorations, 0..3
 	var graves: Array = [] # burial ground: [{name, day, lost, pos}]

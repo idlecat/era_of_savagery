@@ -67,7 +67,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests
 	var only: Array = []
 	for a in OS.get_cmdline_user_args():
@@ -449,15 +449,18 @@ func test_exploration() -> void:
 	sim.assign_explore(u)
 	var lore0: float = sim.stock["lore"]
 	var t := 0.0
-	while t < D.DAY_LEN:
+	var day_pct := 0.0
+	while t < D.DAY_LEN * 2.0: # (a scout's first day may cross empty land: where the nearest unknown lies depends on the seed's game)
 		sim.tick(0.05)
 		if sim.paused:
 			if sim.pending_event != "": sim.resolve_event(sim.pending_event, 2)
 			sim.paused = false
 		t += 0.05
+		if day_pct == 0.0 and t >= D.DAY_LEN: day_pct = sim.explored_pct()
+		if t >= D.DAY_LEN and sim.landmarks.any(func(l): return l["found"]): break
 	var found: Array = sim.landmarks.filter(func(l): return l["found"])
-	print("   after 1 day: explored %d%%, found %s" % [sim.explored_pct(), found.map(func(l): return l["name"])])
-	check(sim.explored_pct() > start + 5, "a scout pushes the map open (%d%%)" % sim.explored_pct())
+	print("   after %.1f days: explored %d%%, found %s" % [t / D.DAY_LEN, sim.explored_pct(), found.map(func(l): return l["name"])])
+	check(day_pct > start + 5, "a scout pushes the map open in a day (%d%%)" % day_pct)
 	check(not found.is_empty(), "scouting discovers landmarks")
 	check(sim.stock["lore"] > lore0, "discoveries pay out")
 	check(u.memory.any(func(m): return "found" in m["text"]), "discovery archived in the scout's memory")
@@ -2549,30 +2552,121 @@ func test_building_panel() -> void:
 	s3.improve.update(100.0)
 	check(s3.structures.any(func(s): return (s.type == wants[0] and not s.built) or s.upgrade == wants[0]), "and the Steward lays out the want priced highest first (%s of %s)" % [wants[0], str(wants)])
 
-func test_wall_radius() -> void:
-	print("\n== A palisade of the size you choose ==")
+func test_walls() -> void:
+	print("\n== Walls of any shape, that block everyone but at their gates ==")
 	var sim = _new_sim()
-	sim.stock["wood"] = 200
+	for p in sim.predators: p.fled = true
+	sim.stock["wood"] = 2000
+	sim.stock["stone"] = 2000
+	var W = sim.walls
+	var C: Dictionary = W.C
 	var base: Dictionary = D.STRUCTURES["palisade"]
-	check(sim.ring_radius("palisade", 0.0) == base["r"] and sim.ring_radius("palisade", 1000.0) == 300.0 and sim.ring_radius("palisade", 7.0) == 60.0 and sim.ring_radius("palisade", 173.0) == 170.0, "radii are clamped and snapped (config buildings.ring)")
+	# a square of land far from the village, on its side of the water
+	var c := Vector2.INF
+	for k in range(14, 4, -1):
+		for a in 16:
+			var q: Vector2 = D.VILLAGE + Vector2.from_angle(a * TAU / 16) * 150.0 * k
+			var ok := q.x > 400 and q.y > 400 and q.x < D.W - 400 and q.y < D.H - 400 and D.same_side(q, D.VILLAGE) and q.distance_to(D.VILLAGE) > 900
+			for i in 24: if ok and (D.is_water(q + Vector2.from_angle(i * TAU / 24) * 260.0) or D.river_dist(q + Vector2.from_angle(i * TAU / 24) * 260.0) < 60): ok = false
+			if ok and not sim.structures.any(func(s): return s.pos.distance_to(q) < 400):
+				c = q
+				break
+		if c != Vector2.INF: break
+	check(c != Vector2.INF, "found open land for a walled square")
+	var u = sim.living().filter(func(o): return o.role == "")[0]
+	# round the end of a wall that doesn't close
+	var bar: Array = W.place_line("palisade", c + Vector2(-120, 0), c + Vector2(120, 0))
+	for s in bar: sim.complete_structure(s, null)
+	u.pos = c + Vector2(0, -60)
+	var cross_bar := false
+	u.path = [c + Vector2(0, 60)]
+	for i in 400:
+		sim.time += 0.05
+		var before: Vector2 = u.pos
+		if sim.step_move(u, 0.05, 60.0): break
+		if absf(u.pos.x - c.x) < 120 and signf(u.pos.y - c.y) != signf(before.y - c.y) and before.y != c.y: cross_bar = true
+	check(not bar.is_empty() and u.pos.distance_to(c + Vector2(0, 60)) < 2.0 and not cross_bar, "a wall that doesn't close is walked round (%d pieces, %s from the goal)" % [bar.size(), u.pos.distance_to(c + Vector2(0, 60))])
+	for s in bar: sim.structures.erase(s)
+	sim.buildings_changed()
+	var h := 150.0
+	var corners: Array = [c + Vector2(-h, -h), c + Vector2(h, -h), c + Vector2(h, h), c + Vector2(-h, h)]
+	var mine := func() -> Array: return W.pieces().filter(func(s): return s.pos.distance_to(c) < h * 1.6) # (the square's: the clans' villages have walls of their own)
+	# laying out: a line costs by its length, cut into pieces
 	var w0: float = sim.stock["wood"]
-	var p = sim.place_structure("palisade", D.VILLAGE, 200.0)
-	check(p != null and p.size == 200.0, "a wall is laid out at the chosen radius")
-	check(is_equal_approx(w0 - sim.stock["wood"], base["wood"] * 2) and is_equal_approx(p.work, base["work"] * 2), "twice the ring, twice the wood and work")
-	check(sim.place_structure("palisade", D.VILLAGE, 300.0) == null or sim.stock["wood"] >= 0, "and it must be affordable")
-	p.built = true
-	var u = sim.living()[0]
-	u.pos = D.VILLAGE + Vector2(190, 0)
-	check(sim.inside_wall(u.pos), "someone 190 from the middle is inside a 200 ring")
+	var line: Array = W.place_line("palisade", corners[0], corners[1])
+	var L := 2.0 * h
+	check(not line.is_empty() and line.all(func(s): return s.size <= float(C["piece"]) + 0.01 and not s.built and s.paid), "a line is laid out as paid sites, no piece longer than walls.piece (%d pieces)" % line.size())
+	check(is_equal_approx(w0 - sim.stock["wood"], ceilf(float(base["wood"]) * L / float(C["cost_len"]))), "its wood is by its length (%d)" % (w0 - sim.stock["wood"]))
+	check(W.line_block("palisade", c, c + Vector2(5, 0)) == "Too short", "a line too short is refused")
+	var hut = sim.add_structure("hut", c + Vector2(0, 400), true)
+	check(W.line_block("palisade", c + Vector2(-100, 400), c + Vector2(100, 400)) == "Through a building", "nor through a building")
+	sim.structures.erase(hut)
+	sim.buildings_changed()
+	check(W.snap(corners[1] + Vector2(10, 6)) == corners[1], "a line's end snaps to a wall's end near it")
+	W.place_line("palisade", W.snap(corners[1] + Vector2(5, 5)), corners[2])
+	W.place_line("palisade", corners[2], corners[3])
+	var last: Array = W.place_line("palisade", corners[3], W.snap(corners[0] + Vector2(-4, 8)))
+	check(not last.is_empty() and last[last.size() - 1].b == corners[0], "four lines close the square")
+	check(not sim.inside_wall(c), "a wall still being built shuts nobody in")
+	for s in mine.call(): sim.complete_structure(s, null)
+	check(mine.call().size() >= 4 and mine.call().all(func(s): return s.built and s.hp == float(base["hp"])), "finished pieces stand at the type's strength")
+	check(sim.inside_wall(c) and not sim.inside_wall(c + Vector2(h + 60, 0)), "inside the square is inside the wall, outside is not")
+	u.pos = c
 	var d_in: float = sim.unit_def(u)
-	u.pos = D.VILLAGE + Vector2(260, 0)
-	check(not sim.inside_wall(u.pos) and sim.unit_def(u) < d_in, "and outside it loses the wall's defence")
-	var small = sim.place_structure("palisade", D.VILLAGE + Vector2(600, 0))
-	check(small and small.size == base["r"], "without a choice it is the usual size")
+	u.pos = c + Vector2(h + 60, 0)
+	check(sim.unit_def(u) < d_in, "and inside, people fight better (+%d)" % roundi(d_in - sim.unit_def(u)))
+	# nobody crosses: shut in, one of ours walks to the wall and gives up
+	var walk := func(e, to: Vector2, secs: float) -> bool: # (true if it never crossed the square's edge)
+		e.path = [to]
+		var was: bool = absf(e.pos.x - c.x) < h and absf(e.pos.y - c.y) < h
+		var kept := true
+		for i in int(secs / 0.05):
+			sim.time += 0.05
+			if sim.step_move(e, 0.05, 60.0): break
+			var now: bool = absf(e.pos.x - c.x) < h and absf(e.pos.y - c.y) < h
+			if now != was: kept = false
+		return kept
+	u.pos = c
+	sim.set_job(u, {"type": "gather", "res": "wood"})
+	var out_there: Vector2 = c + Vector2(h + 200, 0)
+	check(walk.call(u, out_there, float(C["give_up"]) + 8.0), "shut in with no gate, nobody crosses the wall")
+	check(u.pos.distance_to(out_there) > h and u.job.is_empty(), "they give up the errand at the wall")
+	# a gate opens for us, and not for a wolf
+	var east: Array = mine.call().filter(func(s): return s.a.x > c.x + h - 1 and s.b.x > c.x + h - 1)
+	var g = east[east.size() / 2]
+	var gerr: String = W.make_gate(g.id)
+	check(gerr == "" and g.gate, "a piece of it is made a gate (%s, %d east pieces)" % [gerr, east.size()])
+	u.pos = c
+	u.siege_id = -1
+	walk.call(u, out_there, 30.0)
+	check(u.pos.distance_to(out_there) < 2.0, "our people walk out through the gate")
+	var wolf = sim.spawn_predator(c + Vector2(h + 100, 30), null)
+	wolf.kind = "wolf"
+	check(walk.call(wolf, c, float(C["give_up"]) + 8.0) and absf(wolf.pos.x - c.x) > h, "a wolf finds the gate shut")
+	check(wolf.fleeing, "and gives up")
+	# a war band hacks its way in; the breach is mended
+	var raider = sim.spawn_predator(c + Vector2(-h - 60, 0), null)
+	raider.kind = "warrior"
+	raider.clan = "ochre"
+	raider.atk = 40.0
+	walk.call(raider, c, 60.0)
+	var gap: Array = mine.call().filter(func(s): return s.breached)
+	check(gap.size() >= 1 and raider.pos.distance_to(c) < 2.0, "a war band breaks through and gets in (%d down)" % gap.size())
+	check(not sim.inside_wall(c), "a breach opens the wall")
+	W.repairs(100.0)
+	check(gap.all(func(s): return s.paid), "the breach is paid for again from the stores")
+	for s in gap: sim.complete_structure(s, null)
+	check(sim.inside_wall(c) and gap.all(func(s): return not s.breached and s.hp > 0.0), "and rebuilt, it closes the wall again")
+	# saved; an old save's ring becomes pieces
 	var data: Dictionary = preload("res://scripts/save_game.gd").encode(sim)
 	var s2 = _new_sim()
 	preload("res://scripts/save_game.gd").decode_into(s2, data)
-	check(s2.struct_by_id(p.id).size == 200.0, "the chosen size is saved")
+	var g2 = s2.struct_by_id(g.id)
+	check(g2 != null and g2.gate and g2.a == g.a and g2.b == g.b, "the pieces, their ends and gates are saved")
+	var old = s2.add_structure("palisade", D.VILLAGE + Vector2(1000, 0), true)
+	old.size = 120.0
+	check(s2.walls.migrate() == 1 and s2.struct_by_id(old.id) == null and s2.walls.pieces().filter(func(s): return s.pos.distance_to(D.VILLAGE + Vector2(1000, 0)) < 130).size() >= 8, "an old ring wall becomes a ring of pieces")
+	check(sim.check_invariants().is_empty(), "nothing is broken (%s)" % str(sim.check_invariants()))
 
 func test_structures_config() -> void:
 	print("\n== Buildings are data (config/structures.json) ==")
@@ -2590,7 +2684,7 @@ func test_structures_config() -> void:
 	check(hz_bad.is_empty(), "every hazard and culture drift a building names exists %s" % [hz_bad])
 	var sim = _new_sim()
 	var hut = sim.add_structure("hut", D.VILLAGE + Vector2(300, 0), true)
-	var wall = sim.add_structure("palisade", D.VILLAGE, true)
+	var wall = sim.walls.ring("palisade", D.VILLAGE, 200.0, "village", true)[0]
 	var fire = sim.add_structure("bonfire", D.VILLAGE + Vector2(0, 300), true)
 	check(sim.hit_by(hut, "lightning") and sim.hit_by(hut, "quake") and sim.hit_by(hut, "flood") and sim.hit_by(hut, "wildfire"), "a hut can be struck, shaken, flooded and burned")
 	check(sim.hit_by(wall, "wildfire") and not sim.hit_by(wall, "flood") and not sim.hit_by(wall, "quake") and not sim.hit_by(wall, "lightning"), "a palisade only burns: floods and quakes don't bring it down")
@@ -3285,16 +3379,17 @@ func test_era3_buildings() -> void:
 	var sim = _new_sim()
 	sim.stock["wood"] = 800.0
 	sim.stock["stone"] = 400.0
-	var pal = sim.add_structure("palisade", D.VILLAGE, true)
-	pal.size = sim.ring_radius("palisade", 200.0)
+	var ring: Array = sim.walls.ring("palisade", D.VILLAGE, 200.0, "village", true)
+	var pal = ring[0]
 	var ups: Array = sim.upgrades_for(pal)
 	check(ups.size() == 1 and ups[0]["to"] == "stone_wall" and ups[0]["why"] != "", "a palisade can become a stone wall, from the third age (%s)" % str(ups))
 	sim.evo.era = 3
 	ups = sim.upgrades_for(pal)
-	var small = sim.add_structure("palisade", D.VILLAGE + Vector2(1500, 0), true)
+	var small = sim.walls.lay("palisade", [D.VILLAGE + Vector2(1500, 0), D.VILLAGE + Vector2(1530, 0)], false, "village", true)[0]
 	var su: Array = sim.upgrades_for(small)
-	check(ups[0]["why"] == "" and ups[0]["stone"] > su[0]["stone"], "in the third age; a bigger ring costs more stone (%d vs %d)" % [ups[0]["stone"], su[0]["stone"]])
-	pal.type = "stone_wall"
+	check(ups[0]["why"] == "" and ups[0]["stone"] > su[0]["stone"], "in the third age; a longer piece of wall costs more stone (%d vs %d)" % [ups[0]["stone"], su[0]["stone"]])
+	for w in ring: w.type = "stone_wall"
+	sim.buildings_changed()
 	check(sim.wall_def(D.VILLAGE + Vector2(20, 0)) == 6.0 and not sim.hit_by(pal, "wildfire"), "inside the stone wall +6 DEF, and it does not burn")
 	# trading post
 	check(sim.struct_mul("trade_rate") == 1.0, "no trading post, the usual prices")
@@ -5241,7 +5336,7 @@ func test_outside_first() -> void:
 	for k in 20:
 		if sim.rivals.outside_target(c) != null: none_without_wall = false
 	check(none_without_wall, "an open camp is raided at its heart")
-	var wall = sim.add_structure("palisade", D.VILLAGE, true)
+	sim.walls.ring("palisade", D.VILLAGE, 200.0, "village", true)
 	check(sim.inside_wall(D.VILLAGE) and not sim.inside_wall(plot.pos), "the wall rings the village, the field lies outside")
 	var aimed := false
 	for k in 40:
@@ -5870,8 +5965,9 @@ func test_rival_growth() -> void:
 		check(own.all(func(s): return not D.is_water(s.pos)), "%s build on dry land" % cid)
 		if cl["culture"] == "martial":
 			var wall: Array = own.filter(func(s): return s.type == "palisade")
-			var far: float = own.filter(func(s): return s.type in ["hut", "large_hut"]).map(func(s): return s.pos.distance_to(cl["pos"]) + sim.struct_r(s)).max()
-			check(wall.size() == 1 and sim.struct_r(wall[0]) >= far, "%s's palisade encloses its homes" % cid)
+			var outline := Geometry2D.convex_hull(PackedVector2Array(wall.map(func(s): return s.a)))
+			var homes_in: bool = own.filter(func(s): return s.type in ["hut", "large_hut"]).all(func(s): return Geometry2D.is_point_in_polygon(s.pos, outline))
+			check(wall.size() >= 8 and wall.all(func(s): return s.built and s.a != s.b) and wall.filter(func(s): return s.gate).size() >= 2 and homes_in, "%s's palisade encloses its homes, with gates (%d pieces)" % [cid, wall.size()])
 	var id: String = R.clans.keys()[0]
 	var c: Dictionary = R.clans[id]
 	var n0: int = sim.structures.filter(func(s): return s.owner == "rival:" + id).size()
@@ -6251,8 +6347,8 @@ func test_walls_by_price() -> void:
 	var p0: float = sim.soc.build_price(r)
 	check(c0 < 1.0 and p0 > 0.0, "a palisade is priced by safety while it is short (%.3f at coverage %.2f)" % [p0, c0])
 	sim.stock["wood"] = 2000.0
-	var size: float = sim.improve.wall_size()
-	check(size > 60.0, "a wall is sized to enclose the homes (%d)" % size)
+	var size: float = sim.improve.wall_len()
+	check(size > 400.0, "a wall goes round the village's buildings (%d long)" % size)
 	sim.soc.public_purse = 0.0
 	check(not sim.improve.wanted().any(func(w): return w.get("structure", "") == "palisade"), "a public work waits for the public purse")
 	sim.soc.public_purse = 1e6
@@ -6261,9 +6357,11 @@ func test_walls_by_price() -> void:
 		check(sim.improve.wanted().any(func(w): return w.get("structure", "") == "palisade"), "with a purse to pay it, the planner wants the wall")
 		var n0: int = sim.structures.size()
 		sim.improve._build({"structure": "palisade", "reason": "test"}, "", "")
-		var w = sim.structures.back()
-		check(sim.structures.size() == n0 + 1 and w.type == "palisade" and w.pos == D.VILLAGE and absf(sim.struct_r(w) - sim.ring_radius("palisade", size)) < 1.0, "laid round the village's fire, enclosing its homes (r %d)" % sim.struct_r(w))
-		sim.complete_structure(w, null)
+		var made: Array = sim.structures.slice(n0)
+		var inner: Array = sim.buildings_of(D.VILLAGE).filter(func(b): return b.a == b.b and not D.STRUCTURES[b.type].has("worked") and b.type != "roadworks")
+		check(made.size() > 3 and made.all(func(w): return w.type == "palisade" and w.a != w.b) and made.filter(func(w): return w.gate).size() >= int(sim.walls.C["around"]["gates_min"]), "laid round the village as pieces, with gates (%d pieces)" % made.size())
+		for w in made: sim.complete_structure(w, null)
+		check(inner.all(func(b): return sim.inside_wall(b.pos)), "enclosing all its buildings (%d of %d inside)" % [inner.filter(func(b): return sim.inside_wall(b.pos)).size(), inner.size()])
 		sim.soc._cache_safety_t = -100.0
 		check(sim.soc.safety_coverage() > c0, "and once it stands, safety is better covered (%.2f -> %.2f)" % [c0, sim.soc.safety_coverage()])
 		check(sim.soc.build_price(r) == 0.0, "a second wall adds nothing")
