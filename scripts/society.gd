@@ -697,6 +697,10 @@ func cost_value(cost: Dictionary) -> float:
 func is_private(type: String) -> bool:
 	return type in S["households"]["private"]["types"]
 
+## Whether a building of this type is a family's home: private, with beds, and not a venture.
+func is_home(type: String) -> bool:
+	return is_private(type) and int(D.STRUCTURES[type].get("cap", 0)) > 0 and not type in S["households"]["private"]["ventures"]["types"]
+
 ## How many live in each home (u.home_id), by its id.
 func residents() -> Dictionary:
 	var out := {}
@@ -764,6 +768,90 @@ func household_builds(dt: float) -> E.Unit:
 			h.household = u.id
 			sim.add_log(sim.tr("%s's family enlarges their home into a %s.") % [sim.tr(u.name), sim.tr(D.STRUCTURES[o["to"]]["name"])], "build", [u])
 			return u
+	return null
+
+## Homes are a family's at every level (households.private.claim): a home of ours nobody owns
+## is held by the family that lives in it, and a building whose owner is dead passes on (see
+## inherit()). Every claim.every s. Returns how many buildings changed hands.
+var _claim_t := 0.0
+func keep_homes(dt: float) -> int:
+	var cc: Dictionary = S["households"]["private"].get("claim", {})
+	_claim_t += dt
+	if _claim_t < float(cc.get("every", 5)): return 0
+	_claim_t = 0.0
+	var n := 0
+	var owns := {} # person id -> they own a home (one home a family)
+	for s in sim.our_built():
+		if s.household >= 0 and is_home(s.type): owns[s.household] = true
+	var lives := {} # home id -> who has it as their home, by id
+	for u in sim.living():
+		if u.home_id >= 0:
+			if lives.has(u.home_id): lives[u.home_id].append(u)
+			else: lives[u.home_id] = [u]
+	for s in sim.our_built():
+		if not is_private(s.type): continue
+		var o = sim.unit_by_id(s.household) if s.household >= 0 else null
+		if o != null and not o.dead: continue
+		if o != null: # (dead or gone: it passes on)
+			if inherit(s, lives.get(s.id, []), owns) != null or s.household == -1: n += 1
+		elif cc.get("on", true) and is_home(s.type): # (nobody's: the family that lives in it holds it)
+			for u in lives.get(s.id, []):
+				if u.role == "child" or owns.has(u.id): continue
+				s.household = u.id
+				owns[u.id] = true
+				n += 1
+				break
+	return n
+
+## A building whose owner is dead goes to their heir: of a home, their kin who live in it,
+## else their kin without a home of their own, else another family that lives there; of a
+## venture, their kin. With no heir it is the commons' again (household -1). `lives`: who has
+## it as their home; `owns`: who owns a home already. Returns the heir, or null.
+func inherit(s: E.Structure, lives: Array, owns: Dictionary) -> E.Unit:
+	var o = sim.unit_by_id(s.household)
+	var home: bool = is_home(s.type)
+	var heir: E.Unit = null
+	var kin: Array = sim.life.kin_of(o) if o != null else []
+	kin = kin.filter(func(k): return k.role != "child" and not k.dead)
+	kin.sort_custom(func(a, b): return a.id < b.id)
+	if home:
+		for k in kin:
+			if k in lives:
+				heir = k
+				break
+		if heir == null:
+			for k in kin:
+				if not owns.has(k.id):
+					heir = k
+					break
+		if heir == null:
+			for u in lives:
+				if u.role != "child" and not owns.has(u.id):
+					heir = u
+					break
+	elif not kin.is_empty(): heir = kin[0]
+	var what: String = sim.tr(D.STRUCTURES[s.type]["name"]).to_lower()
+	if heir != null:
+		s.household = heir.id
+		if home: owns[heir.id] = true
+		sim.add_log(sim.tr("%s's %s passes to %s.") % [sim.tr(o.name), what, sim.tr(heir.name)], "story", [heir])
+	else:
+		s.household = -1
+		sim.add_log(sim.tr("%s's %s has no heir: it is the tribe's again.") % [sim.tr(o.name), what], "story", [])
+	return heir
+
+## The family that owns s (null: the commons').
+func owner_of(s: E.Structure) -> E.Unit:
+	if s.household < 0: return null
+	var o = sim.unit_by_id(s.household)
+	return o if o != null and not o.dead else null
+
+## The home u's family owns (null: none).
+func home_owned(u: E.Unit) -> E.Structure:
+	for t in S["households"]["private"]["types"]:
+		if not is_home(t): continue
+		for s in sim.built_of(t):
+			if s.household == u.id: return s
 	return null
 
 ## The Gini of the purses and their mean, kept for a second (life asks for every person).
@@ -1174,6 +1262,7 @@ func tick(dt: float) -> void:
 		round_start(_round_t)
 		_round_t = 0.0
 	household_builds(dt)
+	keep_homes(dt)
 	_brew(dt)
 	_ventures(dt)
 	_disputes(dt)

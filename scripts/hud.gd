@@ -1065,6 +1065,7 @@ func _refresh_left_content() -> void:
 	for g in u.goods:
 		if float(u.goods[g]) > 0.05: owns.append("%s %.1f" % [tr(str(g).capitalize()), float(u.goods[g])])
 	if not owns.is_empty(): s += tr("[color=#b8a888]Owns:[/color] %s\n") % ", ".join(owns)
+	if not u.dead: s += _home_line(u)
 	if u.role != "child" and (u.purse >= 0.5 or sim.soc.keep_now() > 0.0): s += tr("[color=#b8a888]Purse:[/color] %d   [color=#8a7a60]keeps %d%% of the worth of their work, cares %d%% for the commons[/color]\n") % [roundi(u.purse), roundi(sim.soc.keep_now() * 100.0), roundi(sim.soc.civic_of(u) * 100.0)]
 	var knows: Array = sim.evo.known_by(u).map(func(id): return tr(sim.evo.tech_def(id)["name"]))
 	s += tr("[color=#b8a888]Knows:[/color] %s\n\n") % (", ".join(knows) if not knows.is_empty() else tr("[color=#8a7a60]only the old ways[/color]"))
@@ -1321,6 +1322,17 @@ func _selected_building():
 	if s == null: world.selected_struct = -1
 	return s
 
+## A person's home on their sheet: the one their family owns, or whose home they live in.
+func _home_line(u) -> String:
+	var own = sim.soc.home_owned(u)
+	var h = own if own != null else (sim.struct_by_id(u.home_id) if u.home_id >= 0 else null)
+	if h == null: return tr("[color=#b8a888]Home:[/color] none: they sleep by the fire or in the open\n")
+	var what: String = tr(D.STRUCTURES[h.type]["name"])
+	if own != null: return tr("[color=#b8a888]Home:[/color] [color=#%s]■[/color] their family's own %s\n") % [Color(u.color).to_html(false), what]
+	var o = sim.soc.owner_of(h)
+	if o != null: return tr("[color=#b8a888]Home:[/color] lodges in %s's %s\n") % [tr(o.name), what]
+	return tr("[color=#b8a888]Home:[/color] a %s of the tribe's\n") % what
+
 const STYLE_WORDS := ["", "hide", "mud & thatch", "timber & stone"]
 
 ## What a building is and does, and what can be done with it (the same operations a game
@@ -1331,6 +1343,9 @@ func _refresh_building(s) -> void:
 	left_title.text = tr("BUILDING")
 	var t := "[font_size=20][color=#ffd36b]%s[/color][/font_size]\n" % tr(sd["name"])
 	if ours: t += "[color=#b8a888]%s[/color]\n" % (tr("In %s") % sim.settlement_name(sim.settlement_of(s.pos)))
+	var fam = sim.soc.owner_of(s) if ours else null
+	if fam != null: t += "[color=#%s]■[/color] [color=#ffe9a0]%s[/color]\n" % [Color(fam.color).to_html(false), tr("Belongs to %s's family") % tr(fam.name)]
+	elif ours and sim.soc.is_private(s.type) and s.built: t += "[color=#8a7a60]%s[/color]\n" % tr("Nobody's own: the tribe's")
 	else:
 		var cl: Dictionary = sim.rivals.clans.get(s.owner.trim_prefix("rival:"), {})
 		t += "[color=#ff9b8a]%s[/color]\n" % (tr("Of the %s") % tr(cl.get("name", "")))
@@ -1343,6 +1358,8 @@ func _refresh_building(s) -> void:
 	if sd.has("cap") and ours:
 		var who: Array = sim.living().filter(func(u): return u.bed_id == s.id).map(func(u): return tr(u.name))
 		t += tr("Beds: %d") % sd["cap"] + ("  ·  " + tr("Sleeping here: %s") % ", ".join(who) if not who.is_empty() else "") + "\n"
+		var home_of: Array = sim.living().filter(func(u): return u.home_id == s.id).map(func(u): return tr(u.name))
+		if not home_of.is_empty() and sim.soc.is_home(s.type): t += tr("Home of: %s") % ", ".join(home_of) + "\n"
 	if s.decor > 0: t += tr("Painted decorations: %d") % s.decor + "\n"
 	var workers: Array = sim.living().filter(func(u): return u.job.get("struct_id", -1) == s.id).map(func(u): return tr(u.name))
 	if not workers.is_empty(): t += tr("At work: %s") % ", ".join(workers) + "\n"

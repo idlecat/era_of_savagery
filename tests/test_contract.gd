@@ -67,7 +67,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_consequences, test_necessity]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_wall_radius, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_consequences, test_necessity]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests
 	var only: Array = []
 	for a in OS.get_cmdline_user_args():
@@ -6344,6 +6344,38 @@ func test_market() -> void:
 
 ## Goods owned by households (stage 4, society.md §14.31): handed out from the store to
 ## those with least, paid for by the share a household keeps; their effects are each owner's.
+func test_home_ownership() -> void:
+	print("\n== Homes are a family's: held by who lives there, passed to kin ==")
+	var sim = _new_sim()
+	var hut = sim.structures.filter(func(s): return s.type == "hut" and s.built and sim.ours(s))[0]
+	hut.household = -1
+	var grown: Array = sim.living().filter(func(u): return u.role != "child")
+	var a = grown[0]
+	var b = grown[1]
+	var c = grown[2]
+	for u in sim.living(): if u.home_id == hut.id: u.home_id = -1
+	a.home_id = hut.id
+	c.home_id = hut.id
+	b.parent_id = a.id # (b's line came from a's)
+	b.home_id = -1 # (and has no home of their own)
+	sim.soc.keep_homes(100.0)
+	check(hut.household == a.id, "a home nobody owns is held by the family that lives in it (%d, %d)" % [hut.household, a.id])
+	check(sim.soc.owner_of(hut) == a and sim.soc.home_owned(a) == hut, "owner_of and home_owned agree")
+	sim.soc.keep_homes(100.0)
+	check(hut.household == a.id, "and it stays theirs")
+	sim.kill_unit(a, null)
+	check(sim.soc.owner_of(hut) == null, "a dead owner owns nothing")
+	sim.soc.keep_homes(100.0)
+	check(hut.household == b.id, "it passes to their kin, though they live elsewhere (%d)" % hut.household)
+	sim.kill_unit(b, null)
+	sim.soc.keep_homes(100.0)
+	check(hut.household == c.id, "with no kin left, to another family that lives there (%d)" % hut.household)
+	c.home_id = -1
+	sim.kill_unit(c, null)
+	sim.soc.keep_homes(100.0)
+	check(hut.household == -1, "with nobody, it is the tribe's again (%d)" % hut.household)
+	check(sim.log_lines.any(func(l): return "passes to" in str(l["text"])), "the chronicle tells it")
+
 func test_owned_goods() -> void:
 	print("\n== Owned goods ==")
 	var sim = _new_sim()

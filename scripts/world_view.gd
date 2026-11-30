@@ -2333,6 +2333,28 @@ func _pennant(b: Vector2, h: float, seed_id: int) -> void:
 	var tip := b - Vector2(0, h - 8)
 	ci.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(14 + sway, -3), tip + Vector2(12 + sway, 5)]), Color("#c0392b"))
 
+## A family's own building shows it: a post by the door hung with a cloth of the family's
+## colour (the colour of their clothes, u.color), so whose home is whose reads at a glance.
+## Still, so the building's picture is drawn again only when it changes hands (_owner_sig).
+func _family_cloth(s) -> void:
+	if not s.built or not sim.ours(s): return
+	var o = sim.soc.owner_of(s)
+	if o == null: return
+	var r: float = sim.struct_r(s)
+	var b := iso(s.pos + Vector2(r * 0.55, r * 0.75)) # (beside the door, on the side toward the viewer)
+	_ell(b + Vector2(1, 0), 4, 1.6, SHADOW)
+	ci.draw_line(b, b - Vector2(0, 22), Color("#5a3a1e"), 2.0)
+	ci.draw_line(b - Vector2(4, 21), b - Vector2(-4, 21), Color("#5a3a1e"), 1.5)
+	var col := Color(o.color)
+	var top := b - Vector2(0, 20)
+	ci.draw_colored_polygon(PackedVector2Array([top + Vector2(-3.5, 0), top + Vector2(3.5, 0), top + Vector2(3.5, 10), top + Vector2(0, 8), top + Vector2(-3.5, 10)]), col)
+	ci.draw_polyline(PackedVector2Array([top + Vector2(-3.5, 0), top + Vector2(-3.5, 10), top + Vector2(0, 8), top + Vector2(3.5, 10), top + Vector2(3.5, 0)]), col.darkened(0.45), 1.0)
+
+## What a building's family cloth depends on: who owns it (0: nobody).
+func _owner_sig(s) -> int:
+	var o = sim.soc.owner_of(s)
+	return 0 if o == null else (o.id + 1) * 10000000000
+
 func _draw_structure_overlay(s) -> void:
 	if s.type == "burial_ground":
 		_draw_label(iso(s.pos) + Vector2(0, 40), tr("Burial Ground") + (" (%d)" % s.graves.size() if not s.graves.is_empty() else ""), 12, Color(0.85, 0.82, 0.9, 0.75), true)
@@ -3362,8 +3384,8 @@ func _struct_info(s) -> Array:
 	if s.type == "burial_ground" and not s.graves.is_empty():
 		body += "\n" + tr("Here lie: %s") % ", ".join(s.graves.map(func(g): return tr(g["name"])))
 	if s.type == "aurochs_pen": body += "\n" + tr("Oxen %d/%d") % [sim.oxen, sim.ox_cap()]
-	var fam = sim.unit_by_id(s.household) if s.household >= 0 else null
-	if fam != null: body += "\n" + tr("Belongs to %s's family.") % tr(fam.name) # (a household's: households stage 3)
+	var fam = sim.soc.owner_of(s)
+	if fam != null: body += "\n" + tr("Belongs to %s's family.") % tr(fam.name) # (a household's: households stage 3, or the family that lives in it)
 	return [title, body]
 
 # ------------------------------------------------------------ cached, y-sorted canvas items
@@ -3438,7 +3460,9 @@ class Overlay extends Node2D:
 func draw_item(kind: int, obj) -> void:
 	match kind:
 		0: _draw_node(obj)
-		1: _draw_structure(obj)
+		1:
+			_draw_structure(obj)
+			_family_cloth(obj)
 		2: _draw_unit(obj)
 		3: _draw_pred(obj)
 		4: _draw_guardian(obj)
@@ -3581,7 +3605,7 @@ func _sync_items() -> void:
 			if it.dynamic != anim: it.dynamic = anim
 			it.visible = exp
 			it.modulate = _pick_glow(st)
-			_touch(it, (1 if st.built else 0) + st.style * 10 + st.graves.size() * 10000 + st.decor * 1000000 + (10000000 if sim.knows_find("ochre") else 0) + (sim.hz.season_idx() * 100 if st.type == "farm_plot" else 0) + (1000 if sim.hz.snow > 0.5 else 0) + (_tier_k(st.pos) * 100000000 if st.type in ["hut", "large_hut"] else 0))
+			_touch(it, (1 if st.built else 0) + st.style * 10 + st.graves.size() * 10000 + st.decor * 1000000 + (10000000 if sim.knows_find("ochre") else 0) + (sim.hz.season_idx() * 100 if st.type == "farm_plot" else 0) + (1000 if sim.hz.snow > 0.5 else 0) + (_tier_k(st.pos) * 100000000 if st.type in ["hut", "large_hut"] else 0) + _owner_sig(st))
 	var judge := _node_frame % 2 == 0 # (a person's picture is judged every other frame: a sprite changes no faster than 11 times a second)
 	_frame_bronze = sim.has_bronze() # (asked for every one of a town's people: once a frame)
 	for u in sim.units:
