@@ -57,7 +57,7 @@ func update(dt: float) -> void:
 	var emerge := float(C.get("emerge_wear", 0.5))
 	var keep := float(C.get("keep_wear", 0.12))
 	var fade := 1.0 / maxf(1.0, float(C.get("fade_days", 4)) * D.DAY_LEN)
-	for k in level.size():
+	for k in sim.worn_cells(): # (elsewhere the ground is untouched: no trail to make or fade)
 		var w: float = sim.wear[k]
 		if w >= emerge:
 			if level[k] == 0: level[k] = 1

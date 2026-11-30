@@ -140,6 +140,28 @@ var wear_w := 0
 var wear_h := 0
 var wear := PackedFloat32Array()
 var wear_t := 0.0
+var _cache_sight := {} # (reveal_fixed: a building's place and sight -> the fog cells it sees)
+var _cache_worn := PackedInt32Array() # the wear cells feet have touched or a trail lies on: the once-a-second passes visit only these, not the whole grid
+var _cache_worn_at := PackedByteArray() # (1 for a cell in _cache_worn; empty: counted afresh at the next use)
+
+## The wear cells ever walked on or under a trail: the only ones whose wear fades or where a
+## trail may emerge or fade (roads.update()). Made afresh from the grid when it is out of
+## date (a new game, a load, wear_changed()), then kept as feet touch new cells.
+func worn_cells() -> PackedInt32Array:
+	if _cache_worn_at.size() != wear.size():
+		_cache_worn = PackedInt32Array()
+		_cache_worn_at.resize(wear.size())
+		_cache_worn_at.fill(0)
+		var lv: PackedByteArray = roads.level
+		for k in wear.size():
+			if wear[k] > 0.0 or (k < lv.size() and lv[k] == 1):
+				_cache_worn_at[k] = 1
+				_cache_worn.append(k)
+	return _cache_worn
+
+## Call after writing `wear` or `roads.level` by hand (a test, a game master): the worn cells
+## are counted afresh.
+func wear_changed() -> void: _cache_worn_at = PackedByteArray()
 
 func _init() -> void:
 	contracts = ContractSystem.new(self)
@@ -172,6 +194,11 @@ func _init() -> void:
 
 ## Let go of this world (on Restart or Load): the sub-systems point back at the sim, a
 ## cycle that would otherwise keep the whole old game in memory. The sim is unusable after.
+## Called by save_game.decode_into() once a saved game is read in: the lookups that aren't
+## saved and don't notice the change by themselves are made afresh.
+func loaded() -> void:
+	wear_changed()
+
 func dispose() -> void:
 	for prop in get_property_list():
 		var v = get(prop["name"])
@@ -1027,6 +1054,9 @@ func step_move(e, dt: float, spd: float) -> bool:
 	if e is E.Unit and wear_w > 0:
 		var wi := clampi(int(np.x / WEAR_CELL), 0, wear_w - 1) + clampi(int(np.y / WEAR_CELL), 0, wear_h - 1) * wear_w
 		wear[wi] = minf(1.0, wear[wi] + dt * 0.18)
+		if _cache_worn_at.size() == wear.size() and _cache_worn_at[wi] == 0:
+			_cache_worn_at[wi] = 1
+			_cache_worn.append(wi)
 	return false
 
 func approach(u: E.Unit, t: Vector2, near: float, dt: float) -> bool:
@@ -2954,9 +2984,10 @@ func _tick(dt: float) -> void:
 		_cache_live_t = 1.0
 		_cache_live = nodes.filter(func(n): return n.kind != "tree" and n.kind != "boulder")
 	var winter: bool = hz.winter()
+	var half: float = nat.flood_half() # (the spring flood swells the river: the same for every deer this tick)
 	for n in _cache_live:
-		var fd: Dictionary = D.FINDS.get(n.kind, {})
-		if not fd.is_empty(): # any find, the base game's or a culture's, grows back by its own "regrow"
+		var fd = D.FINDS.get(n.kind) # (null for what isn't a find: no empty dictionary made per node)
+		if fd != null and not fd.is_empty(): # any find, the base game's or a culture's, grows back by its own "regrow"
 			if float(fd["regrow"]) > 0.0 and (fd["winter"] or not winter): n.amount = minf(n.max_amount, n.amount + float(fd["regrow"]) * dt)
 			continue
 		match n.kind:
@@ -2969,7 +3000,6 @@ func _tick(dt: float) -> void:
 					n.kind = "tree"
 					n.amount = n.max_amount
 			"deer":
-				var half: float = nat.flood_half() # (the spring flood swells the river)
 				var info: Dictionary = D.river_info(n.pos) if half > D.RIVER_HALF else {}
 				var fleeing: bool = not info.is_empty() and info["d"] < half + 15.0
 				if fleeing: # the water is rising around it: bound away from the river
@@ -3028,7 +3058,7 @@ func _tick(dt: float) -> void:
 	wear_t -= dt
 	if wear_t <= 0:
 		wear_t = 1.0
-		for k in wear.size():
+		for k in worn_cells():
 			if wear[k] > 0.0: wear[k] *= 0.996
 	_update_vice(dt)
 	improve.update(dt)
@@ -3876,6 +3906,7 @@ func _fog_init() -> void:
 	explored.resize(fog_w * fog_h)
 	explored.fill(0)
 	_cache_cell_region = PackedInt32Array()
+	_cache_sight = {} # (the map may be another)
 	visible.resize(fog_w * fog_h)
 	visible.fill(0)
 	land_cells = 0
@@ -3904,20 +3935,61 @@ func explored_pct() -> float:
 func sight(u: E.Unit) -> float:
 	return (D.SIGHT_UNIT + 12.0 * u.lv("forage") + (D.SIGHT_SCOUT_BONUS if u.job.get("type", "") == "explore" else 0.0) + (40.0 if evo.has_trad("wayfinders") else 0.0) + inv.add("sight")) * hz.sight_mult() * nat.sight_mult()
 
+## Marks the fog cells within r of p seen now, and explored.
 func reveal(p: Vector2, r: float) -> void:
-	var i0 := clampi(int((p.x - r) / D.FOG_CELL), 0, fog_w - 1)
-	var i1 := clampi(int((p.x + r) / D.FOG_CELL), 0, fog_w - 1)
-	var j0 := clampi(int((p.y - r) / D.FOG_CELL), 0, fog_h - 1)
-	var j1 := clampi(int((p.y + r) / D.FOG_CELL), 0, fog_h - 1)
+	var fc := D.FOG_CELL
+	var i0 := clampi(int((p.x - r) / fc), 0, fog_w - 1)
+	var i1 := clampi(int((p.x + r) / fc), 0, fog_w - 1)
+	var j0 := clampi(int((p.y - r) / fc), 0, fog_h - 1)
+	var j1 := clampi(int((p.y + r) / fc), 0, fog_h - 1)
 	var r2 := r * r
 	for j in range(j0, j1 + 1):
+		var cy := (j + 0.5) * fc
 		for i in range(i0, i1 + 1):
-			if _cell_center(i, j).distance_squared_to(p) > r2: continue
+			var c := Vector2((i + 0.5) * fc, cy)
+			if c.distance_squared_to(p) > r2: continue
 			var k := j * fog_w + i
 			visible[k] = 1
 			if explored[k] == 0:
 				explored[k] = 1
-				if not D.is_water(_cell_center(i, j)): explored_cells += 1
+				if not D.is_water(c): explored_cells += 1
+
+## The same for what stands still (our buildings, seen every fog_update()): its cells are
+## worked out once and kept.
+func reveal_fixed(p: Vector2, r: float) -> void:
+	var key := Vector3(p.x, p.y, r)
+	var cells = _cache_sight.get(key)
+	if cells == null:
+		if _cache_sight.size() > 4096: _cache_sight.clear() # (buildings long gone)
+		cells = _sight_cells(p, r)
+		_cache_sight[key] = cells
+	_see(cells)
+
+## The fog cells within r of p, each as cell * 2 + 1 if it is land (+ 0 if water).
+func _sight_cells(p: Vector2, r: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if fog_w == 0: return out
+	var fc := D.FOG_CELL
+	var i0 := clampi(int((p.x - r) / fc), 0, fog_w - 1)
+	var i1 := clampi(int((p.x + r) / fc), 0, fog_w - 1)
+	var j0 := clampi(int((p.y - r) / fc), 0, fog_h - 1)
+	var j1 := clampi(int((p.y + r) / fc), 0, fog_h - 1)
+	var r2 := r * r
+	for j in range(j0, j1 + 1):
+		var cy := (j + 0.5) * fc
+		for i in range(i0, i1 + 1):
+			var c := Vector2((i + 0.5) * fc, cy)
+			if c.distance_squared_to(p) > r2: continue
+			out.append((j * fog_w + i) * 2 + (0 if D.is_water(c) else 1))
+	return out
+
+func _see(cells: PackedInt32Array) -> void:
+	for kk in cells:
+		var k := kk >> 1
+		visible[k] = 1
+		if explored[k] == 0:
+			explored[k] = 1
+			if kk & 1: explored_cells += 1
 
 func fog_update() -> void:
 	if fog_w == 0: return
@@ -3930,7 +4002,7 @@ func fog_update() -> void:
 		if seen.has(key): continue
 		seen[key] = true
 		reveal(u.pos, sr)
-	for s in our_built(): reveal(s.pos, float(D.STRUCTURES[s.type].get("sight", D.SIGHT_STRUCT)))
+	for s in our_built(): reveal_fixed(s.pos, float(D.STRUCTURES[s.type].get("sight", D.SIGHT_STRUCT)))
 	_lookouts()
 	if guardian and not guardian.dead: reveal(guardian.pos, 260)
 	for lm in landmarks:

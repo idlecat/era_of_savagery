@@ -3883,6 +3883,7 @@ func test_roads() -> void:
 	var p: Vector2 = D.VILLAGE + Vector2(200, 0)
 	var k: int = R.cell(p)
 	sim.wear[k] = 0.7
+	sim.wear_changed()
 	R._t = 0.0
 	R.update(0.1)
 	check(R.level[k] == 1 and R.speed_at(p) > 1.0, "where people walk again and again, a trail appears (x%.2f speed)" % R.speed_at(p))
@@ -3907,6 +3908,7 @@ func test_roads() -> void:
 	var cells: Array = R.plan(a, b, 2)
 	var full: Dictionary = R.cost(cells, 2)
 	for c in cells.slice(0, cells.size() / 2): R.level[c] = 1
+	sim.wear_changed()
 	check(R.cost(cells, 2)["wood"] < full["wood"], "over a trail a road costs less (%d vs %d wood)" % [R.cost(cells, 2)["wood"], full["wood"]])
 	sim.stock["wood"] = 200
 	var w0: float = sim.stock["wood"]
@@ -3928,6 +3930,7 @@ func test_roads() -> void:
 		var kk: int = s2.roads.cell(D.VILLAGE + Vector2(80 + i * 25, 120))
 		s2.roads.level[kk] = 1
 		s2.wear[kk] = 0.9
+	s2.wear_changed()
 	s2.appoint(s2.living()[0], "steward")
 	var road_rule := {}
 	for r in s2.improve.C["list"]:

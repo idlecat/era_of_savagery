@@ -145,6 +145,7 @@ static func _enc(v, ctx: Dictionary):
 static func decode_into(root: Object, data: Dictionary) -> void:
 	var ctx := {"objs": {}, "classes": _classes()}
 	_dec(data, root, ctx)
+	if root.has_method("loaded"): root.loaded()
 
 static func _dec(v, existing, ctx: Dictionary):
 	if v is Dictionary:
