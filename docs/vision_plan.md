@@ -140,6 +140,9 @@ it exists.
 - Done when rivals differ from game to game for reasons a game master can read in
   `rivals.summary()`, and threat still grows with wealth (society.md §6: safety scales on
   wealth) without reading our size.
+- *Built 2026-11-29 (society.md §14.36): the day in `society_model.gd`, each clan an
+  aggregate society on it, raids priced by `raid_plan()`; `per_our_pop`, `era_days` and the
+  coalition threshold deleted. Still open: trade by prices, a far settlement of ours aggregated.*
 
 **Phase 4: the player as influence.**
 - The Council's policies grow with institutions: tribute and keep, land (common or

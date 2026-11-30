@@ -25,6 +25,10 @@ const Config = preload("res://scripts/config.gd")
 
 ## Every number and text of the clans' behaviour: config/rivals.json.
 var C: Dictionary = Config.load_cfg("rivals")
+const M = preload("res://scripts/society_model.gd")
+var SOC: Dictionary = Config.load_cfg("society") # (the model each clan's society runs on: vision_plan phase 3)
+var RULES_C: Dictionary = Config.load_cfg("rules")
+var EVENTS_C: Dictionary = Config.load_cfg("events")
 
 func _init(s) -> void:
 	sim = s
@@ -72,6 +76,7 @@ func setup() -> void:
 		c["call_target"] = ""
 		c["share_day"] = 0
 		clans[c["id"]] = c
+		c["soc"] = _new_society(c)
 		_build_village(c)
 		for i in int(C["people"]["hunters"]): _spawn(c, "hunter")
 
@@ -83,18 +88,15 @@ func _build_village(c: Dictionary) -> void:
 		if not _grow_one(c, obstacles): break
 
 # ------------------------------------------------------------ the village grows (config "growth")
-## A clan's village keeps pace with the clan: every `every_days` its era may rise (by the
-## day, or toward ours) and it puts up one building it lacks (homes for its people first).
+## A clan's village keeps pace with the clan: every `every_days` it takes the era of the
+## methods it knows and puts up one building it lacks (homes for its people first).
 func develop(c: Dictionary, dt: float) -> void:
 	var G: Dictionary = C["growth"]
 	c["grow_t"] = float(c.get("grow_t", 0.0)) + dt
 	if c["grow_t"] < D.DAY_LEN * float(G["every_days"]): return
 	c["grow_t"] = 0.0
-	var by_day := 1
-	for k in G["era_days"]:
-		if sim.day() >= int(G["era_days"][k]): by_day = maxi(by_day, int(k))
-	if int(c["era"]) < 3 and (by_day > int(c["era"]) or (sim.evo.era > int(c["era"]) and randf() < float(G["catch_up_chance"]))):
-		set_era(c["id"], int(c["era"]) + 1)
+	var e := society_era(c)
+	if e > int(c["era"]): set_era(c["id"], e) # (the era of the methods it has learned: _society_day)
 	_grow_one(c, _obstacles(c))
 
 ## A clan enters era `e` (1..3): its buildings take the era's style. For a game master too.
@@ -217,12 +219,13 @@ func stance(id: String) -> String:
 	return "Trusted"
 
 ## No raids, no demands: a peace pact, an alliance, or they are our vassals.
-## How many people a clan grows to (rivals.json people.max_pop: a number, or {base,
-## per_our_pop}: clans grow as we do, so a raid on a town is not a raid on a camp).
+## The people of the largest clan still standing (each grows to its own land's ceiling: its
+## society, rivals.json society).
 func max_pop() -> int:
-	var m = C["people"]["max_pop"]
-	if m is Dictionary: return int(float(m.get("base", 14)) + float(m.get("per_our_pop", 0.0)) * sim.living().size())
-	return int(m)
+	var m := 0
+	for id in clans:
+		if not gone(id): m = maxi(m, int(clans[id]["pop"]))
+	return m
 
 func at_peace(id: String) -> bool:
 	return has_treaty(id, "peace") or has_treaty(id, "alliance") or clans[id]["vassal"] > 0 or gone(id)
@@ -298,7 +301,8 @@ func summary() -> Array:
 			"their_ways": tr(c["desc"]), "wrongs_remembered": c["grudges"].slice(-3), "treaties": treaty_text(id),
 			"chief_temper": tr(temper(id).get("word", "")), "remembers": ledger_lines(id, 3),
 			"nemesis": c.get("nemesis", false), "feud_over": c.get("feud_over", false),
-			"era": tr(D.ERA_NAMES.get(int(c["era"]), "")), "buildings": sim.structures.filter(func(s): return s.owner == "rival:" + id).size()})
+			"era": tr(D.ERA_NAMES.get(int(c["era"]), "")), "buildings": sim.structures.filter(func(s): return s.owner == "rival:" + id).size(),
+			"society": society_summary(id)})
 	return out
 
 func change(id: String, amount: float, reason := "") -> void:
@@ -369,6 +373,7 @@ func update(dt: float) -> void:
 		var c: Dictionary = clans[id]
 		if c.get("gone", false): continue
 		_ensure_chief(c)
+		if not c.has("soc"): c["soc"] = _new_society(c) # (an older save: its society begins now)
 		_succession(c)
 		_feud(c)
 		# drift back toward the clan's temperament (slowly)
@@ -383,11 +388,7 @@ func update(dt: float) -> void:
 		_traders(c, dt)
 		_guards_home(c)
 		develop(c, dt)
-		# people and warriors regrow
-		var cp: Dictionary = C["people"]
-		if randf() < dt / (D.DAY_LEN * float(cp["pop_every_days"])): c["pop"] = mini(max_pop(), c["pop"] + 1)
-		c["warriors"] = clampi(c["warriors"], 0, int(c["pop"] / int(cp["max_warrior_share"])))
-		if randf() < dt / (D.DAY_LEN * float(cp["warrior_every_days"])) and c["warriors"] < int(c["pop"] / int(cp["warrior_share"])): c["warriors"] += 1
+		if int(c["soc"].get("day", 0)) != sim.day(): _society_day(c) # (people, food, methods and the levy: once a day)
 	_pick_nemesis()
 
 ## First contact: the first time any of their people or homes is in sight.
@@ -473,6 +474,9 @@ func _raids(c: Dictionary, dt: float) -> void:
 	if not sim.director.allow("clan_raid"): # (the director: the tribe needs a breath)
 		c["raid_t"] = sim.director.retry()
 		return
+	var plan := raid_plan(c)
+	c["soc"]["raid"] = plan # (why they did or didn't: for a game master, rivals.summary)
+	if float(plan["net"]) <= 0.0: return # (war doesn't pay them now: they wait for the next look)
 	if c["met"] and sim.time - c["last_demand"] > D.DAY_LEN * float(cd["every_days"]) and randf() < float(cd["chance"]) and not ("demand_" + c["id"]) in pending:
 		c["last_demand"] = sim.time
 		c["demand"] = int((float(cd["food"]["base"]) + hostility * float(cd["food"]["hostility"]) + (float(cd["food"]["winter"]) if sim.hz.winter() else 0.0)) * (float(feud_stage().get("demand_mult", 1.0)) if ours else 1.0))
@@ -480,7 +484,7 @@ func _raids(c: Dictionary, dt: float) -> void:
 		sim.director.note("demand")
 		return
 	sim.director.note("clan_raid")
-	launch_raid(c)
+	launch_raid(c, int(plan["band"]), float(plan["p_win"]))
 
 ## 0 (merely hostile) .. 1 (a full blood feud).
 func _hostility(c: Dictionary) -> float:
@@ -498,11 +502,11 @@ func outside_target(c: Dictionary):
 		if best == null or s.pos.distance_to(c["pos"]) < best.pos.distance_to(c["pos"]): best = s
 	return best
 
-## Against a big tribe the clans band together (rivals.json raids.coalition): another clan
-## that hates us as much sends a share of its warriors with the raid, to the same target.
-func _coalition(c: Dictionary, target: Vector2, aim) -> void:
+## Against a tribe too strong for one clan the clans band together (rivals.json raids.coalition):
+## another clan that hates us as much sends a share of its warriors with the raid, to the same target.
+func _coalition(c: Dictionary, target: Vector2, aim, p_win: float) -> void:
 	var co: Dictionary = C["raids"].get("coalition", {})
-	if co.is_empty() or sim.living().size() < int(co["min_pop"]): return
+	if co.is_empty() or p_win >= float(co["below"]): return
 	for id in clans:
 		var o: Dictionary = clans[id]
 		if id == c["id"] or not o["met"] or at_peace(id) or float(o["relation"]) > float(co["relation"]) or int(o["warriors"]) < 2: continue
@@ -517,15 +521,11 @@ func _coalition(c: Dictionary, target: Vector2, aim) -> void:
 		sim.alert(_txt(co["alert"], o, {"with": tr(c["name"]), "n": n}), o["pos"], "danger")
 		return # (one clan joins: a coalition, not the whole world at once)
 
-## How many warriors a raid by clan c would send now: raids.size (base, its hostility, winter,
-## our size), the feud's stage, at most the warriors it has. launch_raid's, and the society
-## model's safety need (expected_band).
+## How many warriors clan c could send now: its levy, and the feud's stage. The war band the
+## tribe should be ready for (expected_band); the band a raid sends is raid_plan's choice.
 func band_size(c: Dictionary) -> int:
-	var cr: Dictionary = C["raids"]
-	var stage_add: int = int(feud_stage().get("size_add", 0)) if feud_id() == c["id"] else 0
 	if int(c["warriors"]) < 1: return 0 # (no warriors left to march: the nemesis's stage bonus does not conjure a band)
-	return mini(c["warriors"] + stage_add, int(cr["size"]["base"]) + int(_hostility(c) * float(cr["size"]["hostility"])) + (int(cr["size"]["winter"]) if sim.hz.winter() else 0) + stage_add \
-		+ int(float(cr["size"].get("per_our_pop", 0.0)) * sim.living().size())) # (a bigger tribe draws bigger war bands, if the clan has the warriors)
+	return int(c["warriors"]) + (int(feud_stage().get("size_add", 0)) if feud_id() == c["id"] else 0)
 
 ## The war band the tribe should be ready for (the society model's safety need): the biggest a
 ## clan that may raid us could send now (not gone, not at peace, its relation at its raiding
@@ -540,23 +540,15 @@ func expected_band() -> Array:
 		if c["relation"] > (float(N["hostile_at"]) if feud_id() == id else float(C["raids"]["hostile_at"])): continue
 		var n := band_size(c)
 		if n <= best.size(): continue
-		var cp: Dictionary = C["people"]
-		best = []
-		for i in n:
-			var p := E.Predator.new()
-			p.kind = "warrior"
-			p.clan = id
-			p.hp = float(cp["warrior"]["hp"]) * c["strength"]
-			p.max_hp = p.hp
-			p.atk = float(cp["warrior"]["atk"]) * c["strength"]
-			p.def = float(cp["def"])
-			p.spd = float(cp["spd"])
-			best.append(p)
+		best = _band_of(c, n)
 	return best
 
-func launch_raid(c: Dictionary) -> void:
+## A clan's war band marches: `size` warriors (0: all it could send, band_size), `p_win` the
+## chance it gave itself (a coalition joins a band likelier to lose).
+func launch_raid(c: Dictionary, size := 0, p_win := 1.0) -> void:
 	var cr: Dictionary = C["raids"]
-	var size := band_size(c)
+	if size <= 0: size = band_size(c)
+	size = mini(size, band_size(c))
 	if size < 1: return
 	if feud_id() == c["id"]: c["raid_live"] = true
 	var target: Vector2 = D.VILLAGE
@@ -571,7 +563,7 @@ func launch_raid(c: Dictionary) -> void:
 		w.aim_id = aim.id if aim else -1
 	c["warriors"] = maxi(0, c["warriors"] - size)
 	note(c["id"], "raided")
-	_coalition(c, target, aim)
+	_coalition(c, target, aim, p_win)
 	if not c["met"]:
 		c["met"] = true # strangers attack: contact by force
 		pending.append("contact_" + c["id"])
@@ -1223,3 +1215,177 @@ func _daily_bonds(c: Dictionary) -> void:
 				c["call_target"] = other
 				pending.append("call_" + id)
 				break
+
+# ------------------------------------------------------------ the clan's society (vision_plan phase 3)
+## A clan's society at the start (rivals.json society): its people, no stores, the methods of
+## the ages before its own, and what its land holds: the food on the map within survey_r of
+## its fire against food_ref (land_k: its wild and hunt yield that much of the level's), and
+## the finds there (a method that needs finds needs them within reach).
+func _new_society(c: Dictionary) -> Dictionary:
+	var sc: Dictionary = C["society"]
+	var r2 := float(sc["survey_r"]) * float(sc["survey_r"])
+	var food := 0
+	var finds := {}
+	for n in sim.nodes:
+		if n.pos.distance_squared_to(c["pos"]) > r2: continue
+		if n.res == "food": food += 1
+		if D.FINDS.has(n.kind): finds[n.kind] = true
+	var cl: Array = sc["land_k_clamp"]
+	var methods := {}
+	for t in D.TECHS:
+		if int(t["era"]) < int(c["era"]) and t.get("finds", []).all(func(f): return finds.has(f)): methods[t["id"]] = true
+	return {"n": float(c["pop"]), "pop": int(c["pop"]), "stores": 0.0, "day": 0, "land_k": clampf(float(food) / float(sc["food_ref"]), float(cl[0]), float(cl[1])),
+		"finds": finds, "methods": methods, "insight": {}, "level": "band", "short": {}, "cov": {}, "made": 0.0, "eaten": 0.0, "raid": {}}
+
+## A clan's level: the highest of the levels (config/society.json) whose reach in people it
+## meets, counting up without skipping, and whose buildings' methods it knows (a field needs
+## farming): an aggregate has no beds or buildings to count, it has its methods.
+func society_level(c: Dictionary) -> String:
+	var so: Dictionary = c["soc"]
+	var at := "band"
+	for id in sim.levels():
+		var rc: Dictionary = SOC["levels"][id].get("reach", {})
+		if float(so["n"]) < float(rc.get("pop", 0)): break
+		var ok := true
+		for b in rc.get("built", []):
+			var any: Array = b if b is Array else [b]
+			if not any.any(func(t): var tech := str(D.STRUCTURES.get(t, {}).get("tech", "")); return tech == "" or so["methods"].has(tech)): ok = false
+		if not ok: break
+		at = id
+	return at
+
+## The age of the methods a clan knows (1..3), at least the one it began in.
+func society_era(c: Dictionary) -> int:
+	var e := 1
+	for t in D.TECHS:
+		if c["soc"]["methods"].has(t["id"]): e = maxi(e, int(t["era"]))
+	return clampi(e, 1, 3)
+
+## What the methods a clan knows do to its society's day (their effects, as for the tribe):
+## the fields' yield (the method factor of the model), a meal's fill, the keepers' span.
+func _society_opt(so: Dictionary) -> Dictionary:
+	var opt := {"method": 1.0, "meal": 0.0, "order_span": 1.0}
+	for t in D.TECHS:
+		if not so["methods"].has(t["id"]): continue
+		for e in t.get("effects", []):
+			match str(e.get("stat", "")):
+				"yield": if str(e.get("of", "farm_plot")) == "farm_plot": opt["method"] *= float(e.get("mul", 1.0))
+				"meal": opt["meal"] += float(e.get("add", 0.0))
+				"order_span": opt["order_span"] *= float(e.get("mul", 1.0))
+	return opt
+
+## A clan's day (rivals.json society): its hands placed by the model's one rule at its level on
+## its own land, its stores, births while they are secure and deaths when the day can't feed
+## it, the methods it learns by necessity, and its levy.
+func _society_day(c: Dictionary) -> void:
+	var sc: Dictionary = C["society"]
+	var so: Dictionary = c["soc"]
+	so["day"] = sim.day()
+	so["n"] = maxf(2.0, float(so["n"]) + float(int(c["pop"]) - int(so.get("pop", c["pop"])))) # (people lost or added outside its day: killed, burnt out, a story's)
+	var lvl := society_level(c)
+	so["level"] = lvl
+	var L: Dictionary = SOC["levels"][lvl].duplicate()
+	var y: Dictionary = L["Y"].duplicate()
+	for src in ["wild", "hunt"]: if y.has(src): y[src] = float(y[src]) * float(so["land_k"]) # (its own land)
+	L["Y"] = y
+	if not so["methods"].has("farming"): L["sources"] = L["sources"].filter(func(src): return src != "field")
+	var K := M.day_consts(SOC, RULES_C, EVENTS_C, L, float(so["n"]), null, _society_opt(so))
+	var st := {"stores": so["stores"], "food_hands": so.get("food_hands", float(K["workers"]) * 0.5), "days_ahead": so.get("days_ahead", float(SOC["horizon_max"]))}
+	var rec := M.day_step(K, st, (sim.day() - 1) % int(K["days"]))
+	so["stores"] = st["stores"]
+	so["food_hands"] = st["food_hands"]
+	so["days_ahead"] = st["days_ahead"]
+	so["made"] = rec["made"]
+	so["eaten"] = rec["eaten"]
+	so["cov"] = rec["cov"]
+	var n := float(so["n"])
+	if float(rec["short"]) > 0.0: n -= n * float(sc["starve"]) * float(rec["short"]) / maxf(1e-6, float(rec["eaten"])) # (the hungry die or leave)
+	elif float(rec["c_h"]) >= float(sc["secure"]): n += n * float(sc["birth"]) # (fed through the lean season ahead: children come)
+	so["n"] = maxf(2.0, n)
+	c["pop"] = roundi(so["n"])
+	so["pop"] = c["pop"]
+	# how short each need is (the necessity of the methods that relax it)
+	var short := {"food": 1.0 - M.benefit(minf(1.0, float(rec["c_h"])))}
+	for need in ["shelter", "warmth", "health", "safety", "order", "spirit", "comfort"]: short[need] = 1.0 - M.benefit(float(rec["cov"].get(need, 1.0)))
+	short["labour"] = 1.0 - M.benefit(float(rec["cov"].get("shelter", 1.0))) # (no tools of its own to count: its builders' coverage)
+	so["short"] = short
+	_society_learn(c, short, float(K["workers"]))
+	# the levy: a share of its grown-ups by temper
+	var adults := float(so["n"]) * (1.0 - float(SOC["people"]["children"]))
+	var want := int(adults * _mp(sc["levy"], str(c.get("culture", "")) == "martial"))
+	if int(c["warriors"]) < want: c["warriors"] = mini(want, int(c["warriors"]) + int(sc["levy_per_day"]))
+	elif int(c["warriors"]) > want: c["warriors"] = want
+
+## The methods a clan learns in a day: for each it can learn now (its first methods known, the
+## finds it needs on its land), its workers' practice (the weights of the method's practice) at
+## learn a worker-day, times the necessity of the need it relaxes, times 1 + contact if a people
+## it has met knows it (we do, if it has met us).
+func _society_learn(c: Dictionary, short: Dictionary, workers: float) -> void:
+	var sc: Dictionary = C["society"]
+	var so: Dictionary = c["soc"]
+	var nec := float(SOC["methods"]["necessity"])
+	for t in D.TECHS:
+		var id: String = t["id"]
+		if so["methods"].has(id): continue
+		if not t.get("req", []).all(func(r): return so["methods"].has(r)): continue
+		if not t.get("finds", []).all(func(f): return so["finds"].has(f)): continue
+		var w := 0.0
+		for a in t.get("practice", {}): w += float(t["practice"][a])
+		if w <= 0.0: continue
+		var pts := workers * w * float(sc["learn"]) * (1.0 + nec * float(short.get(str(t.get("relaxes", "")), 0.0))) * (1.0 + (float(sc["contact"]) if c["met"] and sim.has_tech(id) else 0.0))
+		so["insight"][id] = float(so["insight"].get(id, 0.0)) + pts
+		if float(so["insight"][id]) >= float(t["cost"]):
+			so["methods"][id] = true
+			if c["met"]: sim.add_log(_txt(C["society_texts"]["learned"], c, {"method": tr(t["name"])}), "info")
+
+## Whether a raid pays clan c now, and with how big a band (rivals.json society): for each band
+## of 1 .. band_size, its chance to win against the force of those our War Chief would send
+## against it from our able people near the village (threat.gd: power against force), the food it would carry home (carry a raider, at most steal
+## of our stores) at what food is worth to it (greed + its food shortfall), less the warriors it
+## would lose (fall of a beaten band, life each). {band, p_win, net, loot, loss}: the best.
+func raid_plan(c: Dictionary) -> Dictionary:
+	var sc: Dictionary = C["society"]
+	var most := band_size(c)
+	var best := {"band": 0, "p_win": 0.0, "net": 0.0, "loot": 0.0, "loss": 0.0, "force": 0.0}
+	if most < 1: return best
+	var band := _band_of(c, most)
+	var at: Vector2 = D.VILLAGE
+	var pool: Array = sim.living().filter(func(u): return sim.threat.able(u) and u.pos.distance_to(at) < float(sc["defence_r"]))
+	var worth := float(sc["greed"]) + float(c["soc"].get("short", {}).get("food", 0.0))
+	var stores := float(sim.stock["food"]) * float(sc["steal"])
+	best["net"] = -INF
+	for k in range(1, most + 1):
+		var b: Array = band.slice(0, k)
+		var pw: float = sim.threat.power(b)
+		var force: float = sim.threat.force(sim.threat.squad(b, pool), b) if not pool.is_empty() else 0.0 # (those our War Chief would send against it)
+		var p := pw / maxf(1e-6, pw + force * float(sc["catch"])) # (hit and run: what catches it before it is away)
+		var loot := minf(float(k) * float(sc["carry"]), stores) * p
+		var loss := float(k) * (1.0 - p) * float(sc["fall"]) * float(sc["life"])
+		var net := loot * worth - loss
+		if net > float(best["net"]): best = {"band": k, "p_win": p, "net": net, "loot": loot, "loss": loss}
+	return best
+
+## n of clan c's warriors as they would march (not in the world): for threat.gd's reckoning.
+func _band_of(c: Dictionary, n: int) -> Array:
+	var cp: Dictionary = C["people"]
+	var out: Array = []
+	for i in n:
+		var p := E.Predator.new()
+		p.kind = "warrior"
+		p.clan = c["id"]
+		p.hp = float(cp["warrior"]["hp"]) * c["strength"]
+		p.max_hp = p.hp
+		p.atk = float(cp["warrior"]["atk"]) * c["strength"]
+		p.def = float(cp["def"])
+		p.spd = float(cp["spd"])
+		out.append(p)
+	return out
+
+## A clan's society for a game master: its people, level, stores, what it made and ate today,
+## its land, the methods it knows, how short each need is, and its last look at a raid.
+func society_summary(id: String) -> Dictionary:
+	if not clans.has(id): return {}
+	var so: Dictionary = clans[id].get("soc", {})
+	if so.is_empty(): return {}
+	return {"people": roundi(float(so["n"])), "level": so["level"], "stores": roundi(float(so["stores"])), "made": snappedf(float(so["made"]), 0.1), "eaten": snappedf(float(so["eaten"]), 0.1),
+		"land": snappedf(float(so["land_k"]), 0.01), "methods": so["methods"].keys(), "short": so["short"], "raid": so.get("raid", {})}

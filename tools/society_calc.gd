@@ -54,195 +54,39 @@ func _initialize() -> void:
 	quit(0)
 
 # ------------------------------------------------------------------ the year
-## The periodic year for level L at size n; inst overrides the level's institutions.
+## The periodic year for level L at size n; inst overrides the level's institutions. The day
+## is society_model.gd's day_step (the game's rival clans step the same day).
 func solve(L: Dictionary, n: float, inst = null) -> Dictionary:
-	var P: Dictionary = S["people"]
-	var kids := n * float(P["children"])
-	var adults := n - kids
-	var workers := adults * (1.0 - float(P["unwell"]))
-	var dps := int(EVENTS["seasons"]["days"])
-	var days := dps * 4
-	var h_work := float(S["day"]["awake"]) - float(S["day"]["meals_life"])
-	var walk := clampf(float(L["walk"]) * sqrt(n / float(L["N"])), 0.02, float(S["walk"]["cap"]))
-	var h_food := h_work * (1.0 - walk)
-	var sv: Dictionary = RULES["survival"]
-	var speed := float(S["walk"]["speed"])
-	var paces_food := h_work * walk * speed
-	var paces_in := h_work * float(S["walk"]["indoor"]) * speed
-	var fill := float(sv["meal_fill_fire"])
-	var hunger_s: Array = EVENTS["seasons"]["hunger"]
-	var F: Dictionary = L["factors"]
-	var non_method := float(F["products"]) * float(F["skill"]) * float(F["techniques"]) * float(F["culture"])
-	var tools: Dictionary = S["tools"]
-	var t_share := 0.0 if float(F["products"]) <= 1.0 else 1.0 / (float(tools["wear_days"]) * float(tools["make_per_day"])) # (toolmakers per food hand)
-	var srcs: Array = L["sources"]
-	# a hand's food a day on each source in each season (toolmakers' share folded in)
-	var rate := {}
-	for src in srcs:
-		var sd: Dictionary = S["food"]["sources"][src]
-		rate[src] = []
-		for si in 4:
-			var f := float(args.get("base", S["food"]["base"])) * (float(F["method"]) if sd["method"] else 1.0) * non_method * float(sd["rel"]) * float(sd["season"][si]) * h_food
-			rate[src].append(f / (1.0 + t_share))
-	var harvest := _harvest_season(srcs)
-	# the other needs' demand, in hands at full coverage, and their values
-	var D := {}
-	var hands: Dictionary = L["hands"]
-	var institutions: bool = L["institutions"] if inst == null else bool(inst)
-	for need in NEEDS:
-		match need:
-			"health": D[need] = float(hands["health"]) * n * pow(n / float(S["health"]["n_ref"]), float(S["health"]["density_k"]))
-			"safety": D[need] = maxf(float(S["safety"]["vigilance"]), float(hands["safety"]) * pow(n / float(S["safety"]["n_ref"]), float(S["safety"]["wealth_k"]))) * n
-			"order":
-				var o: Dictionary = S["order"]
-				D[need] = float(hands["order"]) * M.order_demand(n, float(o["a_c"]), float(o["a_d"]), float(o["n0"]), float(o["k"]), L["steward"]) / M.order_span(n, float(o["n1"]), institutions, float(o["code_mult"]))
-			_: D[need] = float(hands[need]) * n
-	var vals: Dictionary = S["values"]
-	var V := {}
-	for need in NEEDS: V[need] = _value(need)
-	var v_now := _value("food_now")
-	var imp_h: Dictionary = S["impact"]["food_horizon"]
-	var step := maxf(0.25, workers / 400.0) # (a quarter of a working day: small tribes split their days)
-	var food_hands_prev := workers * 0.5
-	var stores := 0.0
+	var opt := {"meal": _meal_add(["fire"])} # (every level cooks at the fire)
+	if args.has("base"): opt["base"] = float(args["base"])
+	if args.has("delta"): opt["delta"] = float(args["delta"])
+	var K := M.day_consts(S, RULES, EVENTS, L, n, inst, opt)
+	var days := int(K["days"])
+	var st := {"stores": 0.0, "food_hands": float(K["workers"]) * 0.5, "days_ahead": float(S["horizon_max"])}
 	var spring_prev := -1.0
 	var rec: Array = []
-	var days_ahead_prev := float(S["horizon_max"])
 	var years := 0
 	var year_food := 1.0
 	for y in 60:
 		years = y + 1
 		rec = []
-		var spring := stores
-		for t in days:
-			var si := int(t / dps)
-			var d_day := func(si2: int, fh: float) -> float:
-				var hd := float(sv["hunger_rate"]) * 90.0 * float(hunger_s[si2])
-				return float(sv["meal"]) / fill * (hd * (adults + float(P["child_eats"]) * kids) + fh * paces_food * float(sv["walk_hunger"]) + (workers - fh) * paces_in * float(sv["walk_hunger"]))
-			var d_today: float = d_day.call(si, food_hands_prev)
-			var hz := _horizon(t, si, dps, days, harvest)
-			var keep := 1.0 - float(L["spoil"])
-			var imp := float(L["import"])
-			var h_seasons: Array = []
-			var dem: Array = [] # the horizon's demand, day by day
-			var sup: Array = [] # its forecast supply: today's allocation held (persistence), with the import
-			for j in hz:
-				var sj := int(((t + j) % days) / dps)
-				h_seasons.append(sj)
-				dem.append(d_day.call(sj, food_hands_prev))
-				sup.append(imp * dem[j])
-			var s_today := imp * d_today
-			var nsrc := {}
-			for src in srcs: nsrc[src] = 0.0
-			var nneed := {}
-			for need in NEEDS: nneed[need] = 0.0
-			var left := workers
-			var v_h := float(vals["growth"]) * float(imp_h.get("growth", 0.0)) + float(vals["mortality"]) * float(imp_h.get("mortality", 0.0)) * pow(float(args.get("delta", S["delta"])), days_ahead_prev)
-			var zero: Array = []
-			for j in hz: zero.append(0.0)
-			while left > 0.0:
-				var q := minf(step, left)
-				var best := ""
-				var bw := 1e-9
-				var c_now := (stores + s_today) / (d_today * (1.0 + float(S["work"]["reserve_days"]))) # (today's eating and a reserve in store, as the game's Steward: society.gd)
-				var c_h: float = _c_horizon(stores, keep, sup, dem, zero)[0]
-				for src in srcs:
-					var s_now := _added(src, nsrc[src], q, rate, si, L)
-					if s_now <= 0.0: continue # (no delayed payoff: work that yields nothing today is credited nothing)
-					var add: Array = []
-					for sj in h_seasons: add.append(_added(src, nsrc[src], q, rate, sj, L))
-					var c_h2: float = _c_horizon(stores, keep, sup, dem, add)[0]
-					var w := n * (v_now * M.gain(c_now, s_now, d_today) + v_h * (M.benefit(c_h2) - M.benefit(c_h)))
-					if w > bw:
-						bw = w
-						best = "food:" + src
-				for need in NEEDS:
-					var w2: float = float(V[need]) * n * M.gain(nneed[need] / maxf(1e-6, D[need]), q, D[need])
-					if w2 > bw:
-						bw = w2
-						best = need
-				if best == "": break # (every need covered: the rest is leisure)
-				if best.begins_with("food:"):
-					var src2 := best.trim_prefix("food:")
-					s_today += _added(src2, nsrc[src2], q, rate, si, L)
-					for jj in hz: sup[jj] += _added(src2, nsrc[src2], q, rate, h_seasons[jj], L)
-					nsrc[src2] += q
-				else: nneed[best] += q
-				left -= q
-			var fh := 0.0
-			for src in srcs: fh += nsrc[src]
-			food_hands_prev = fh
-			var eaten: float = d_day.call(si, fh)
-			var c_now_day := minf(1.0, (stores + s_today) / eaten)
-			var hr: Array = _c_horizon(stores, keep, sup, dem, zero)
-			var c_h_day: float = hr[0]
-			days_ahead_prev = float(hr[1]) if c_h_day < 1.0 else float(hz) # (the horizon's discount runs to the worst day)
-			stores = maxf(0.0, stores + s_today - eaten)
-			var safe := float(S["spoil_free"]["food"])
-			if stores > safe: stores = safe + (stores - safe) * keep # (the first 30 keep, as in the game)
-			var cov := {}
-			for need in NEEDS: cov[need] = 1.0 if D[need] <= 1e-6 else minf(1.0, nneed[need] / D[need]) # (no demand: covered)
-			rec.append({"si": si, "src": nsrc.duplicate(), "need": nneed.duplicate(), "idle": left, "food_hands": fh, "tools": fh * t_share / (1.0 + t_share),
-				"own": s_today - imp * d_today, "made": s_today, "eaten": eaten, "stores": stores, "c_now": c_now_day, "c_h": c_h_day, "cov": cov, "hz": hz, "worst": hr[1]})
+		var spring := float(st["stores"])
+		for t in days: rec.append(M.day_step(K, st, t))
 		year_food = 0.0
 		for d in rec: year_food += d["eaten"]
 		if spring_prev >= 0.0 and absf(spring - spring_prev) < 0.005 * year_food: break
 		spring_prev = spring
-	return {"rec": rec, "workers": workers, "n": n, "kids": kids, "adults": adults, "walk": walk, "h_food": h_food, "D": D, "days": days, "years": years,
-		"t_share": t_share, "products": float(F["products"]), "year_food": year_food, "institutions": institutions}
+	return {"rec": rec, "workers": K["workers"], "n": n, "kids": K["kids"], "adults": K["adults"], "walk": K["walk"], "h_food": K["h_food"], "D": K["D"], "days": days, "years": years,
+		"t_share": K["t_share"], "products": K["products"], "year_food": year_food, "institutions": K["institutions"]}
 
-## Food's look-ahead coverage (model §4): the lowest running coverage over the horizon,
-## (the stores, spoiling, plus the supply so far) / (the demand so far), at its worst day;
-## returns [coverage, the worst day's index]. `add` is a candidate hand's supply by day.
-func _c_horizon(stores: float, keep: float, sup: Array, dem: Array, add: Array) -> Array:
-	var have := 0.0
-	var need := 0.0
-	var worst := INF
-	var at := 0
-	for j in dem.size():
-		have += float(sup[j]) + float(add[j])
-		need += float(dem[j])
-		var r := (stores * pow(keep, j + 1) + have) / maxf(1e-6, need)
-		if r < worst:
-			worst = r
-			at = j
-	return [worst, at]
-
-## A need's value per person (model §8): each channel's value times how much of it the need
-## moves when uncovered (society.json impact).
-func _value(need: String) -> float:
-	var v := 0.0
-	var imp: Dictionary = S["impact"][need]
-	for ch in imp: v += float(S["values"][ch]) * float(imp[ch])
-	return v
-
-## Food one more q hands add on src in season si (land-limited, model §3.2).
-func _added(src: String, have: float, q: float, rate: Dictionary, si: int, L: Dictionary) -> float:
-	var f: float = rate[src][si]
-	if f <= 0.0: return 0.0
-	var sd: Dictionary = S["food"]["sources"][src]
-	var y := float(L["Y"].get(src, 0)) * float(sd["season"][si])
-	return M.land_output(have + q, f, y) - M.land_output(have, f, y)
-
-## The harvest window: the last season in which the fields and the wild yield before one in
-## which they don't (model §4).
-func _harvest_season(srcs: Array) -> int:
-	for si in 4:
-		var now := 0.0
-		var nxt := 0.0
-		for src in ["wild", "field"]:
-			if not src in srcs: continue
-			now += float(S["food"]["sources"][src]["season"][si])
-			nxt += float(S["food"]["sources"][src]["season"][(si + 1) % 4])
-		if now > 0.0 and nxt <= 0.0: return si
-	return 2
-
-## Days in the horizon from day t: through the next lean season, to its end (the day after
-## the season that follows the harvest window), clamped to horizon_max (model §4).
-func _horizon(t: int, si: int, dps: int, days: int, harvest: int) -> int:
-	var end := ((harvest + 2) % 4) * dps # (the first day after the lean season)
-	if end <= t: end += days
-	return clampi(end - t, 1, int(S["horizon_max"]))
+## What the methods `ids` add to a meal's fill (their `meal` effects, config/techs.json).
+func _meal_add(ids: Array) -> float:
+	var a := 0.0
+	for t in Config.load_cfg("techs")["list"]:
+		if not str(t["id"]) in ids: continue
+		for e in t.get("effects", []):
+			if e.get("stat", "") == "meal": a += float(e.get("add", 0.0))
+	return a
 
 # ------------------------------------------------------------------ reading the year
 func _shares(r: Dictionary, which := -1) -> Dictionary:

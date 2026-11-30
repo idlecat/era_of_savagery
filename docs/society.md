@@ -1651,6 +1651,42 @@ day 11, tin on day 78, then bronze and iron: all eighteen methods, 198 people, 1
 canary's two 8-day steward games both went hungry (a band of eleven gives one hand to the
 scout); left as measured, not tuned (the parameters will move again).
 
+### 14.36 Every clan on the model's day (vision_plan.md phase 3, 2026-11-29)
+
+**One day for the calculator and the clans.** The year's day of `tools/society_calc.gd` (every
+hand placed where its weight is greatest, food's two windows, the stores carried over) is now
+`society_model.gd day_consts()` and `day_step()`; the calculator calls them (it had been broken
+since the methods moved to data: `meal_fill_fire` became `meal_fill` plus the methods' `meal`,
+now an option of the day) and lands every level's R in its band again.
+
+**Each clan is an aggregate society** (`rivals.json society`, `rivals.gd _society_day()`): once a
+day its hands are placed by that day at its level (the highest whose people it has and whose
+buildings' methods it knows), on its own land (the wild and the hunt at `land_k` of the level's
+Y: the food on the map within `survey_r` of its fire). It grows by `birth` while its look-ahead
+coverage is at least `secure`, loses people by what a day could not feed, and learns the
+methods of `config/techs.json` by the tribe's rule: practice times 1 + necessity × the shortfall
+of the need a method relaxes, and faster (`contact`) a method a people it has met knows. Its era
+is its methods' (`growth.era_days` and `catch_up_chance` are gone), its people are its own
+ceiling's (`people.max_pop.per_our_pop` is gone), its levy a share of its grown-ups by temper.
+
+**A raid is a priced choice** (`rivals.raid_plan()`): for each band it could send, the chance it
+wins (its power against `catch` of the force of the squad our War Chief would send: a raid is
+hit and run), the food it would carry home (`carry` a raider, at most `steal` of our stores)
+valued at `greed` plus its own food shortfall, less the raiders it would lose. It raids with
+the best band when that is above 0, so hungry clans and rich, ill-guarded villages see raids
+and a fed clan facing a strong tribe waits; threat grows with what we have and how we guard
+it, never with how many we are (`raids.size.per_our_pop` is gone). A coalition joins a band
+likelier to lose than win (`raids.coalition.below`, in place of `min_pop`).
+`rivals.summary()` gives each clan's `society`: people, level, stores, land, methods, what is
+short, and its last look at a raid.
+
+Measured (8 seeds × 60 days, The Ford): 90 people at day 60 (96), 4.4 deaths (4.9), 23 clan
+raids in the 8 games (31). The clans end at 130 to 152 people in all, the largest 28 to 31,
+and differ by seed. Two knobs of the new rules were set once, not tuned: `food_ref` to the
+food a clan has near its fire (11 to 20 nodes), and `catch`. Not done yet: trade when the
+clans' prices differ (their traders still come by a clock), and a far settlement of ours run
+on the same day.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

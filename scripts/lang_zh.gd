@@ -2830,6 +2830,7 @@ const STRINGS := {
 	"Customs spoken aloud and remembered: disputes are settled by the same words for everyone, and order reaches further (x1.3).": "大声念出、众人记住的规矩：纷争按对所有人都一样的话来裁断，秩序也管得更远（×1.3）。",
 	"judges": "裁判",
 	"oaths": "誓言",
+	"The %s have learned %s.": "%s学会了%s。",
 	"Writing": "文字",
 	"written down": "写成了文字",
 	"Marks that stand for words: what the elders know is written down and cannot be lost, learning goes faster (insight x1.2), and order reaches further (x1.15).": "代表言语的记号：长者所知的都写了下来，再不会失传；学东西更快（领悟×1.2），秩序也管得更远（×1.15）。",

@@ -854,9 +854,19 @@ func test_rivals() -> void:
 	ochre["warriors"] = 4
 	ochre["raid_t"] = 0.0
 	ochre["last_demand"] = sim.time # (no messenger this time)
+	ochre["soc"]["day"] = sim.day() # (its day is done: the levy stays at 4)
+	var home_pos: Dictionary = {}
+	for o in sim.living(): home_pos[o.id] = o.pos
+	sim.stock["food"] = 0.0 # (nothing to take, and the tribe at home: war doesn't pay)
 	sim.rivals.update(0.05)
+	check(not sim.predators.any(func(p): return p.kind == "warrior" and p.clan == "ochre") and float(ochre["soc"]["raid"].get("net", 1.0)) <= 0.0, "a raid that doesn't pay is not made (%s)" % str(ochre["soc"]["raid"]))
+	for o in sim.living(): o.pos = D.VILLAGE + Vector2(-900, 600) # (the tribe away, the stores full: it pays)
+	sim.stock["food"] = 300.0
+	ochre["raid_t"] = 0.0
+	sim.rivals.update(0.05)
+	for o in sim.living(): o.pos = home_pos[o.id]
 	var band: Array = sim.predators.filter(func(p): return p.kind == "warrior" and p.clan == "ochre")
-	check(band.size() >= 2 and band.all(func(p): return p.raid), "a hostile clan sends a war band of %d" % band.size())
+	check(band.size() >= 2 and band.all(func(p): return p.raid) and float(ochre["soc"]["raid"]["net"]) > 0.0, "a hostile clan sends a war band of %d when the raid pays (%.1f)" % [band.size(), float(ochre["soc"]["raid"].get("net", 0.0))])
 	check(sim.active_predators_near(band[0].pos, 100).size() >= 1, "raiders are threats")
 	for o in sim.living(): o.pos = D.VILLAGE + Vector2(-900, 600) # nobody home
 	var w = band[0]
@@ -3648,6 +3658,8 @@ func test_director() -> void:
 	Dr.deaths.clear() # (and out of distress: the deaths above put the tribe under mercy's cap)
 	Dr.distress = false
 	c["raid_t"] = 0.0
+	for o in sim.living(): o.pos = D.VILLAGE + Vector2(-900, 600) # (nobody home and the stores full: the raid pays, rivals.raid_plan)
+	sim.stock["food"] = 300.0
 	sim.rivals._raids(c, 0.1)
 	check(sim.predators.size() > preds0 or "demand_" + cid in sim.rivals.pending, "once the tribe has breathed, it comes")
 	check(Dr.tension > 0.0, "and counts")
@@ -5244,13 +5256,12 @@ func test_outside_first() -> void:
 		cl["warriors"] = 6
 		cl["pop"] = 14
 	sim.predators.clear()
-	sim.rivals.launch_raid(c)
-	check(not sim.predators.any(func(p): return p.clan == ids[1]), "a small tribe is raided by one clan at a time")
-	while sim.living().size() < int(sim.rivals.C["raids"]["coalition"]["min_pop"]): sim.folk.add_family(6)
+	sim.rivals.launch_raid(c, 0, 0.8)
+	check(not sim.predators.any(func(p): return p.clan == ids[1]), "a band likely to win raids alone")
 	c["warriors"] = 6
 	sim.predators.clear()
-	sim.rivals.launch_raid(c)
-	check(sim.predators.any(func(p): return p.clan == ids[1] and p.raid) and sim.predators.any(func(p): return p.clan == cid and p.raid), "a big one: the clans band together (%d raiders)" % sim.predators.size())
+	sim.rivals.launch_raid(c, 0, 0.3)
+	check(sim.predators.any(func(p): return p.clan == ids[1] and p.raid) and sim.predators.any(func(p): return p.clan == cid and p.raid), "a band likelier to lose: the clans band together (%d raiders)" % sim.predators.size())
 	sim.dispose()
 
 func test_house_fire() -> void:
@@ -5871,12 +5882,39 @@ func test_rival_growth() -> void:
 	check(int(c["era"]) == 3 and mine.any(func(s): return s.type == "smelter"), "a game master's clan_era moves the clan on; the bronze era brings a smelter")
 	if c["culture"] == "martial": check(mine.any(func(s): return s.type == "stone_wall") and not mine.any(func(s): return s.type == "palisade"), "a stone wall replaces the palisade")
 	check(sim.check_invariants().is_empty(), "invariants hold (%s)" % str(sim.check_invariants()))
-	# by the day, clans move on without us
+	# a clan's era is that of the methods it knows (its society, not the calendar)
 	var c2: Dictionary = R.clans[R.clans.keys()[1]]
 	var e0 := int(c2["era"])
-	sim.time = D.DAY_LEN * (float(G["era_days"]["3"]) + 1)
+	sim.time = D.DAY_LEN * 60.0
 	for i in 3: R.develop(c2, D.DAY_LEN * float(G["every_days"]))
-	check(int(c2["era"]) == 3 and e0 < 3, "by day %d every clan has reached the bronze era" % int(G["era_days"]["3"]))
+	check(int(c2["era"]) == e0, "time alone moves no clan on")
+	c2["soc"]["methods"]["bronze"] = true
+	for i in 3: R.develop(c2, D.DAY_LEN * float(G["every_days"]))
+	check(int(c2["era"]) == 3 and e0 < 3, "a clan that knows bronze is in the bronze era")
+	# its society: the model's day on its own land (vision_plan phase 3)
+	var c3: Dictionary = R.clans[R.clans.keys()[2]]
+	var so: Dictionary = c3["soc"]
+	check(float(so["land_k"]) > 0.0 and so.has("methods"), "each clan's land is surveyed (land x%.2f)" % float(so["land_k"]))
+	var p0 := int(c3["pop"])
+	so["stores"] = 2000.0
+	for d in 6:
+		so["day"] = -1
+		sim.time = D.DAY_LEN * (61.0 + d)
+		R._society_day(c3)
+	check(int(c3["pop"]) > p0 and float(so["made"]) > 0.0, "a fed clan grows (%d -> %d people)" % [p0, int(c3["pop"])])
+	so["stores"] = 0.0
+	so["n"] = 400.0
+	c3["pop"] = 400
+	so["pop"] = 400
+	so["day"] = -1
+	R._society_day(c3)
+	check(int(c3["pop"]) < 400, "a clan past what its land feeds goes hungry and shrinks (%d)" % int(c3["pop"]))
+	var ins0: float = float(so["insight"].values().reduce(func(a, b): return a + b, 0.0)) if not so["insight"].is_empty() else 0.0
+	so["day"] = -1
+	R._society_day(c3)
+	check(float(so["insight"].values().reduce(func(a, b): return a + b, 0.0)) > ins0, "a clan learns by practice, as we do")
+	var ss: Dictionary = R.society_summary(c3["id"])
+	check(ss.has("people") and ss.has("level") and ss.has("short") and ss.has("raid"), "a game master reads a clan's society (%s)" % str(ss.keys()))
 
 ## A feud can end with one side gone: a clan beaten at home may be taken into the tribe
 ## (submit dilemma, story action absorb), and at the last stand we may bow to our enemies.

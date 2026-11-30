@@ -1,6 +1,8 @@
 {
  "_doc": "Rival clans: how their feelings toward us change, when they raid, trade and send messengers, how strong their people are, and how their chiefs weigh a deal. Times in days unless named *_s. Texts are English translation keys; [key, var...] texts take the clan's values (clan_name, chief, n...). See docs/CONFIG.md. The checks on LLM parley output (rivals.sanitize_terms/check_reply) stay in code.",
- "growth": {"_doc": "How a clan's village grows (rivals.develop(), every every_days). Its era rises to `era` k by day era_days[k], and toward ours with catch_up_chance per check; its buildings take the new style. It keeps a home for every people_per_home people (every large_every-th a large one), on rings round the fire from home_ring[0] in steps of home_ring[1] out to home_ring[2]; a wall (palisade, stone_wall) is sized to enclose the homes. `buildings`: the others it puts up, at most one new building per check: `type`, needing `era`, `culture` (martial/spiritual), `min_pop`; `per_pop`: one for every that many people; `outer`: laid out beyond the homes; `replaces`: a type it takes down then. `era_log`: the chronicle line when a clan we have met enters an era.", "every_days": 0.5, "era_days": {"2": 8, "3": 24}, "catch_up_chance": 0.25, "people_per_home": 2, "large_every": 3, "home_ring": [62, 36, 300], "wall_gap": 24, "outer_gap": 50,
+ "society": {"_doc": "Each clan is an aggregate society on the model's day (vision_plan phase 3; society_model.gd day_consts/day_step, rivals.gd _society_day): once a day its hands are placed by the one rule at its level (config/society.json levels: the highest whose reach in people it meets and whose buildings' methods it knows), on its own land: the wild and the hunt yield land_k times the level's Y, land_k the food on the map within survey_r of its fire against food_ref (within land_k_clamp). It grows by birth a day (a share of its people) while its stores are secure (the horizon's coverage at least secure), and loses starve times its people times the share of the day's eating it could not feed. It learns the methods of config/techs.json by the same rule as the tribe: learn insight a worker-day per practice weight, times 1 + society.json methods.necessity x the shortfall of the need the method relaxes, times 1 + contact for a method a people it has met knows (finds a method needs must lie within survey_r); its era is the highest of what it knows. Its levy (warriors) is that share of its grown-ups by temper [martial, peaceful], refilled by levy_per_day. A raid is a choice (raid_plan): for each band it could send, the food it would carry home (at most carry a raider, steal of our stores) times the chance it wins (its power against catch of the force of the squad our War Chief would send from our able people within defence_r of the village, threat.gd: a raid is hit and run, won by getting away before it is met), valued greed plus its food shortfall, less the warriors it would lose (fall of a beaten band) times life; it raids with the best band when that is above 0.", "survey_r": 700, "food_ref": 15, "land_k_clamp": [0.5, 1.6], "birth": 0.04, "secure": 0.6, "starve": 0.6, "learn": 0.25, "contact": 1.0, "levy": [0.4, 0.25], "levy_per_day": 1.0, "carry": 12, "steal": 0.3, "greed": 0.3, "fall": 0.5, "life": 10, "catch": 0.25, "defence_r": 500},
+ "society_texts": {"learned": ["The %s have learned %s.", "clan_name", "method"]},
+ "growth": {"_doc": "How a clan's village grows (rivals.develop(), every every_days). Its era is the highest of the methods it knows (`society`: learned as the tribe learns them); its buildings take the new style. It keeps a home for every people_per_home people (every large_every-th a large one), on rings round the fire from home_ring[0] in steps of home_ring[1] out to home_ring[2]; a wall (palisade, stone_wall) is sized to enclose the homes. `buildings`: the others it puts up, at most one new building per check: `type`, needing `era`, `culture` (martial/spiritual), `min_pop`; `per_pop`: one for every that many people; `outer`: laid out beyond the homes; `replaces`: a type it takes down then. `era_log`: the chronicle line when a clan we have met enters an era.", "every_days": 0.5, "people_per_home": 2, "large_every": 3, "home_ring": [62, 36, 300], "wall_gap": 24, "outer_gap": 50,
   "buildings": [
    {"type": "weapon_rack", "culture": "martial"},
    {"type": "palisade", "culture": "martial"},
@@ -50,11 +52,6 @@
   },
   "def": 2.5,
   "spd": 60,
-  "max_pop": {"base": 14, "per_our_pop": 0.08},
-  "pop_every_days": 2,
-  "warrior_every_days": 1,
-  "warrior_share": 3,
-  "max_warrior_share": 2,
   "hunters": 2,
   "hunter_every_days": 0.8
  },
@@ -157,14 +154,8 @@
    1.2
   ],
   "winter_mult": 0.8,
-  "size": {
-   "base": 2,
-   "hostility": 3,
-   "winter": 1,
-   "per_our_pop": 0.04
-  },
   "outpost_chance": 0.4,
-  "coalition": {"_doc": "Against a tribe of min_pop or more, one other clan we have met whose relation is at most `relation` (not at peace with us) sends `share` of its warriors with each raid, to the same target.", "min_pop": 250, "relation": -10, "share": 0.5, "alert": ["The %s join the %s against us: %d more warriors are coming!", "clan_name", "with", "n"]},
+  "coalition": {"_doc": "When the raiding clan's band alone is likelier to lose than win (its chance below `below`, raid_plan), one other clan we have met whose relation is at most `relation` (not at peace with us) sends `share` of its warriors with it, to the same target.", "below": 0.5, "relation": -10, "share": 0.5, "alert": ["The %s join the %s against us: %d more warriors are coming!", "clan_name", "with", "n"]},
   "outside_first": {"_doc": "With the village walled, a war band goes for a building of `types` of ours outside every ring (within `reach` of the village, the nearest to the clan) with chance `chance`: it steals there, and a building of `torch` it puts to the torch (left at torch_left of its work).", "chance": 0.7, "types": ["granary", "farm_plot", "aurochs_pen", "fishing_dock"], "torch": ["farm_plot"], "torch_left": 0.3, "reach": 700, "torch_alert": ["The %s have put our %s to the torch!", "clan_name", "what"]},
   "give_up_s": 160,
   "no_raids_after_beaten_days": 6,
