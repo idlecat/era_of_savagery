@@ -1,0 +1,29 @@
+{
+  "_doc": "How a family's home looks (society.gd home_look(), drawn by world_view): the standing of the household that owns it and the things of its trade by the door. Presentation only: nothing in the rules reads it.",
+  "standing": {
+    "_doc": "A household's standing among the tribe's (society.gd standing()): its worth (purse plus the goods it owns at today's prices) against the mean worth of the grown-ups. Below `poor` times the mean it is poor (0: a sagging, patched home grown with moss), above `rich` times the mean well-off (2: whitewashed, painted, shingled, with a store of its own), else middling (1). While the mean is under `min_mean` (a band shares all) everyone is middling. `hold` is the margin a household must cross past a line to change standing (so a home does not flicker between two looks). A home nobody owns (the commons') is drawn at `commons`.",
+    "poor": 0.55,
+    "rich": 1.6,
+    "min_mean": 3.0,
+    "hold": 0.1,
+    "commons": 1
+  },
+  "trades": {
+    "_doc": "The prop shown by the door of a home (art_homes.gd TRADES, baked as trade_<prop>) for the career of the family that owns it (careers.json). A family without a career shows the one its calling leans to most, once that calling has `calling_min` points. A career not listed shows nothing.",
+    "calling_min": 20,
+    "careers": {
+      "hunter": "hunter", "gatherer": "gatherer", "farmer": "farmer", "fisher": "fisher", "woodcutter": "woodcutter",
+      "healer": "healer", "potter": "potter", "weaver": "weaver", "cook": "cook", "toolmaker": "toolmaker",
+      "stonecutter": "stonecutter", "builder": "builder", "shaman": "shaman", "artisan": "artisan", "herder": "herder",
+      "warrior": "warrior", "scout": "scout"
+    }
+  },
+  "yard": {
+    "_doc": "Where a home's yard and trade props stand (world_view): the world angles (degrees, 90 = toward the viewer) of the spots round it, tried in turn, `dist` beyond its radius; a spot within `door` degrees of the door is skipped, and for a well-off home also the spots within `store` degrees of `store_at` (where its own store stands).",
+    "spots": [20, -30, 0, 125, 150, 65, 110],
+    "dist": 10,
+    "door": 28,
+    "store_at": 135,
+    "store": 22
+  }
+}

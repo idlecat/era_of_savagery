@@ -854,6 +854,77 @@ func home_owned(u: E.Unit) -> E.Structure:
 			if s.household == u.id: return s
 	return null
 
+# ------------------------------------------------------------------ how homes look (config/homes.json)
+var HOMES: Dictionary = preload("res://scripts/config.gd").load_cfg("homes")
+var _cache_standing := {} # unit id -> standing last shown (the hold margin needs the last one)
+var _cache_mean_worth := [0.0, -10.0] # [mean, sim.time]
+
+## What a household is worth: its purse and the goods it owns at today's prices.
+func worth(u: E.Unit) -> float:
+	var v := maxf(0.0, u.purse)
+	for g in u.goods: v += float(u.goods[g]) * price_of(str(g))
+	return v
+
+## The mean worth of the grown-ups, kept for a second (every home on screen asks for it).
+func mean_worth() -> float:
+	if sim.time - float(_cache_mean_worth[1]) < 1.0 and sim.time >= float(_cache_mean_worth[1]): return float(_cache_mean_worth[0])
+	var tot := 0.0
+	var n := 0
+	for u in sim.living():
+		if u.role != "child":
+			tot += worth(u)
+			n += 1
+	_cache_mean_worth = [tot / maxf(1.0, float(n)), sim.time]
+	return float(_cache_mean_worth[0])
+
+## A household's standing among the tribe's (config/homes.json standing): 0 poor, 1 middling,
+## 2 well-off, by its worth against the mean; it changes only once it is `hold` past a line.
+func standing(u: E.Unit) -> int:
+	var C: Dictionary = HOMES["standing"]
+	var mean := mean_worth()
+	if mean < float(C["min_mean"]):
+		_cache_standing.erase(u.id)
+		return 1
+	var k := worth(u) / mean
+	var was: int = _cache_standing.get(u.id, 1)
+	var hold := float(C["hold"])
+	var poor := float(C["poor"]) * (1.0 + (hold if was == 0 else -hold))
+	var rich := float(C["rich"]) * (1.0 + (-hold if was == 2 else hold))
+	var now := 0 if k < poor else (2 if k > rich else 1)
+	_cache_standing[u.id] = now
+	return now
+
+## The trade a household shows by its door (config/homes.json trades): its career's prop, else
+## that of the calling it leans to most once that has calling_min points; "" for none.
+func trade_shown(u: E.Unit) -> String:
+	var T: Dictionary = HOMES["trades"]
+	var c := u.career
+	if c == "":
+		var ids: Array = u.calling.keys()
+		ids.sort() # (a tie goes to the first id: the same look every frame)
+		var best := float(T["calling_min"]) - 0.001
+		for id in ids:
+			if float(u.calling[id]) > best:
+				best = float(u.calling[id])
+				c = str(id)
+	return str(T["careers"].get(c, ""))
+
+## How a home looks, for the renderer and a game master: the owner's standing (the commons'
+## home: homes.json standing.commons) and the prop of their trade ("" none).
+func home_look(s: E.Structure) -> Dictionary:
+	var o := owner_of(s)
+	if o == null: return {"standing": int(HOMES["standing"]["commons"]), "trade": ""}
+	return {"standing": standing(o), "trade": trade_shown(o)}
+
+## How many of our homes show each standing (for a game master: who lives well, who poorly).
+func _standing_counts() -> Dictionary:
+	var out := {"poor": 0, "middling": 0, "well_off": 0}
+	for t in S["households"]["private"]["types"]:
+		if not is_home(t): continue
+		for s in sim.built_of(t):
+			out[["poor", "middling", "well_off"][int(home_look(s)["standing"])]] += 1
+	return out
+
 ## The Gini of the purses and their mean, kept for a second (life asks for every person).
 var _cache_spread := [0.0, 0.0]
 var _cache_spread_t := -10.0
@@ -1798,6 +1869,6 @@ func summary() -> Dictionary:
 		"standard": standard(), "wealth": wealth(), "output_per_head": output_per_head(),
 		"prices": market.duplicate(), "shortfalls": shortfalls().duplicate(),
 		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini(), "wage": wage(),
-			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size(), "goods": _goods_summary(), "apprentices": patrons.size()},
+			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size(), "goods": _goods_summary(), "apprentices": patrons.size(), "standing": _standing_counts()},
 		"coverage": {"comfort": comfort_coverage(), "spirit": spirit_coverage(), "order": order_coverage(), "safety": safety_coverage(), "tools": coverage_of("tools"), "cloth": coverage_of("cloth")},
 		"food_security": food_security()}

@@ -24,6 +24,10 @@ uniform float stripe_amt = 0.0;
 uniform vec3 stripe_axis = vec3(0.0, 0.0, 1.0);
 uniform float stripe_freq = 1.0;
 uniform float ground_ao = 0.25;
+// weathering: grime = large dark blotches (soot, rain streaks, age); moss on upward faces
+uniform float grime = 0.0;
+uniform float moss = 0.0;
+uniform vec3 moss_color : source_color = vec3(0.32, 0.38, 0.2);
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -53,6 +57,12 @@ void fragment() {
 		col = mix(col, stripe_color, s);
 	}
 	col *= mix(1.0 - ground_ao, 1.0, smoothstep(0.0, 5.0, wpos.y));
+	if (grime > 0.0 || moss > 0.0) {
+		float g = texture(detail, p.xz * 0.29 + p.y * 0.13).r * w.y + texture(detail, p.xy * 0.29 + 0.37).r * (w.x + w.z);
+		col *= 1.0 - grime * smoothstep(0.42, 0.78, g);
+		float m = moss * smoothstep(0.2, 0.6, wnorm.y) * smoothstep(0.35, 0.7, 1.0 - g + (n - 0.5) * 0.6);
+		col = mix(col, moss_color * shade, m);
+	}
 	float s = snow * smoothstep(0.35, 0.7, wnorm.y);
 	col = mix(col, snow_color, s);
 	// a light final grade: a touch more saturation, a gentle S-curve, and warm

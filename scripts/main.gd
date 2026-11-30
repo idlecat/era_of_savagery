@@ -696,6 +696,23 @@ func _debug_shot(args: Dictionary) -> void:
 				sim.tick(STEP)
 				if sim.pending_event != "": sim.resolve_event(sim.pending_event, 0)
 				sim.paused = false
+			if args.has("fortunes"): # (--fortunes: the home owners given trades and purses from poor to well-off, so the homes show both)
+				var trades: Array = sim.soc.HOMES["trades"]["careers"].keys()
+				var people: Array = sim.living().filter(func(u): return u.role != "child")
+				var k := 0
+				for st in sim.our_built():
+					if not sim.soc.is_home(st.type) or k >= people.size(): continue
+					if st.household < 0: # (each home held by a family that lives in it, as keep_homes() would in time)
+						st.household = people[k].id
+						people[k].home_id = st.id
+					var o = sim.soc.owner_of(st)
+					o.career = str(trades[(k * 5) % trades.size()])
+					o.calling[o.career] = 500.0 # (lived by long enough that it doesn't lapse)
+					k += 1
+				for i in people.size(): people[i].purse = 2.0 + 60.0 * float((i * 7) % people.size()) / people.size()
+				for st in sim.structures:
+					var o = sim.soc.owner_of(st)
+					if o != null and sim.soc.is_home(st.type): o.purse = [1.0, 30.0, 120.0][o.id % 3]
 			hud._close_modal()
 			world.cam.zoom = Vector2(float(args.get("zoom", "0.9")), float(args.get("zoom", "0.9")))
 			world.focus_on(sim.D.VILLAGE + Vector2(0, 60))

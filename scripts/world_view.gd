@@ -1911,6 +1911,9 @@ func _draw_ground_part(s) -> void:
 func draw_plazas() -> void:
 	ci.draw_set_transform_matrix(GROUND)
 	for s in sim.structures:
+		if s.built and _has_yard(s):
+			_yard_ground(s)
+	for s in sim.structures:
 		if s.type == "bonfire" and s.built and sim.ours(s):
 			var k := _tier_k(s.pos)
 			if k >= 2: _plaza(s.pos, s.id, k)
@@ -1920,7 +1923,56 @@ func _plaza_sig() -> int:
 	var sig := 0
 	for s in sim.structures:
 		if s.type == "bonfire" and s.built and sim.ours(s): sig = sig * 31 + s.id * 4 + _tier_k(s.pos)
+		elif s.built and _has_yard(s): sig = sig * 31 + s.id * 8 + _standing(s) * 2 + s.style * 16
 	return sig + (1 if sim.hz.snow > 0.5 else 0)
+
+## Buildings that stand on a yard of trodden earth (as AoE2's stand on their foundations): every
+## baked building but those that lie on the ground themselves or have ground of their own.
+const NO_YARD := ["bonfire", "farm_plot", "fishing_dock", "burial_ground", "roadworks", "aurochs_pen", "council_ring", "weapon_rack", "palisade", "stone_wall"]
+func _has_yard(s) -> bool:
+	return art != null and s.a == s.b and not s.type in NO_YARD and not _look(s) in NO_YARD
+
+## The trodden yard round a building, flat on the ground (the PlazaLayer, so people walk over
+## it): an irregular patch of bare earth fading into the grass, wider along a longhouse. A
+## well-off home has a path of flagstones from its door; a poor one's yard is muddier, with
+## litter about it.
+func _yard_ground(s) -> void:
+	var r: float = sim.struct_r(s)
+	var long: bool = _look(s) == "longhouse" or (_look(s) in ["hut", "large_hut"] and s.style >= 3)
+	var w := _standing(s)
+	var snow: bool = sim.hz.snow > 0.5
+	var earth := Color(0.44, 0.36, 0.24) if not snow else Color(0.8, 0.8, 0.82)
+	if w == 0: earth = earth.darkened(0.12)
+	var rx := r * (1.75 if long else 1.85)
+	var ry := r * (1.3 if long else 1.85)
+	for layer in 2: # (a wide faint rim, then the trodden heart)
+		var k := 1.0 if layer == 0 else 0.8
+		var pts := PackedVector2Array()
+		for i in 20:
+			var a := i * TAU / 20
+			var j := 0.82 + 0.3 * _h(s.id * 31 + i, 7 + layer)
+			pts.append(s.pos + Vector2(cos(a) * rx, sin(a) * ry) * k * j)
+		ci.draw_colored_polygon(pts, Color(earth, 0.32 if layer == 0 else 0.5))
+	if w == 0: # mud and litter
+		for i in 6:
+			var q: Vector2 = s.pos + Vector2.from_angle(_h(s.id, 40 + i) * TAU) * r * (0.9 + 0.35 * _h(s.id, 50 + i))
+			ci.draw_circle(q, 2.0 + 2.5 * _h(s.id, 60 + i), Color(0.24, 0.19, 0.13, 0.4))
+	elif w == 2 and sim.soc.is_home(s.type): # flagstones from the door
+		var door := deg_to_rad(90.0 if (s.style != 2 or long) else 45.0)
+		var dir := Vector2.from_angle(door)
+		var g := Color(0.62, 0.6, 0.55) if not snow else Color(0.88, 0.89, 0.92)
+		var d := r * (0.75 if long else 1.0) + 2.0
+		var n := 0
+		while d < r * (0.75 if long else 1.0) + 26.0 and n < 6:
+			var q: Vector2 = s.pos + dir * d + dir.orthogonal() * (_h(s.id, 70 + n) - 0.5) * 3.0
+			var pts := PackedVector2Array()
+			for k2 in 6:
+				pts.append(q + Vector2.from_angle(k2 * TAU / 6 + _h(s.id, 80 + n)) * (3.4 + _h(s.id * 3 + k2, 90 + n) * 1.0))
+			ci.draw_colored_polygon(pts, Color(0.2, 0.17, 0.13, 0.5))
+			for k2 in pts.size(): pts[k2] = q + (pts[k2] - q) * 0.84
+			ci.draw_colored_polygon(pts, g)
+			d += 6.5
+			n += 1
 
 ## A plaza of irregular flagstones in rings round a fire (a city's wider), with dark joints;
 ## toward the edge more stones are missing and the grass comes through.
@@ -1991,9 +2043,11 @@ func _draw_structure(s) -> void:
 			ci.draw_line(rod + Vector2(0, -20), rod + Vector2(-4, 6 + sin(t * 2) * 2), Color(1, 1, 1, 0.45), 1)
 			return
 	if s.built and _look(s) in ["granary", "smelter", "council_ring", "totem_shrine", "grand_altar", "weapon_rack", "aurochs_pen", "lookout_tower", "smokehouse", "cookhouse", "longhouse", "temple", "trading_post", "warehouse"]:
-		if spr_shadow.call(_look(s) + _snowy(), float(sim.struct_r(s))):
-			if _sprite(_look(s) + _snowy(), b):
+		var key := _look(s) + ("_w%d" % _standing(s) if _look(s) == "longhouse" else "") + _snowy() # (the longhouse is a home: it shows its family's standing)
+		if spr_shadow.call(key, float(sim.struct_r(s))):
+			if _sprite(key, b):
 				if s.decor > 0: _decor(s, b, 18.0)
+				if _look(s) == "longhouse": _yard_props(s, float(sim.struct_r(s)), 3)
 				match _look(s):
 					"smelter": _smoke(b - Vector2(-4, 36), s.id)
 					"council_ring": _flame(b - Vector2(0, 2), 4, 11 * (1.0 + 0.15 * sin(t * 10 + s.id)), Color("#f8a531"))
@@ -2006,10 +2060,10 @@ func _draw_structure(s) -> void:
 		"hut", "large_hut":
 			var big: bool = _look(s) == "large_hut"
 			var r := 27.0 if big else 20.0
-			var home_key := "%shome%d%s" % ["large_" if big else "", clampi(s.style, 1, 3), _snowy()]
+			var home_key := "%shome%d_w%d%s" % ["large_" if big else "", clampi(s.style, 1, 3), _standing(s), _snowy()]
 			if s.built and spr_shadow.call(home_key, r) and _sprite(home_key, b):
 				if s.decor > 0: _decor(s, b, r)
-				_yard_props(s, r)
+				_yard_props(s, r, clampi(s.style, 1, 3))
 				if sim.has_tech("fire"): _smoke(b - Vector2(0, (32 if s.style == 1 else 36) + (6 if big else 0)), s.id)
 				if s.reno: _scaffold(b, r)
 				return
@@ -2321,23 +2375,41 @@ func _tier_k(p: Vector2) -> int:
 
 ## A lived-in yard: as the settlement grows from camp to city, each home gathers up to three
 ## things before it (ArtBaker.YARD_PROPS: woodpile, pots, hide rack, baskets, chopping block),
-## picked and placed by its id, on the front side so they draw over the home (one canvas
-## item), clear of the door.
-func _yard_props(s, r: float) -> void:
-	var n := mini(_tier_k(s.pos), 3)
-	if n == 0 or not s.built: return
-	var door := 90.0 if clampi(s.style, 1, 3) != 2 else 45.0 # (world degrees: where the door faces)
-	var spots := [-30.0, 0.0, 20.0, 125.0, 150.0, 65.0, 110.0]
+## and the things of its family's trade stand first by the door (society.gd home_look(), baked
+## as trade_<prop>). Picked and placed by its id at the spots of config/homes.json yard, on the
+## front side so they draw over the home (one canvas item), clear of the door and of a
+## well-off home's own store.
+func _yard_props(s, r: float, style: int) -> void:
+	if not s.built: return
+	var look: Dictionary = sim.soc.home_look(s) if sim.soc.is_home(s.type) else {"standing": 1, "trade": ""}
+	var trade: String = look["trade"]
+	var n := mini(_tier_k(s.pos), 3) + (1 if trade != "" else 0)
+	if n == 0: return
+	var Y: Dictionary = sim.soc.HOMES["yard"]
+	var door := 90.0 if style != 2 else 45.0 # (world degrees: where the door faces)
+	var spots: Array = Y["spots"]
 	var kinds: Array = ArtBaker.YARD_PROPS
 	var placed := 0
 	for i in spots.size():
 		if placed >= n: break
-		var ang: float = spots[(i + s.id) % spots.size()]
-		if absf(ang - door) < 28.0: continue
-		var kind: String = kinds[(s.id * 7 + placed * 3) % kinds.size()]
-		var at: Vector2 = s.pos + Vector2.from_angle(deg_to_rad(ang)) * (r + 9.0 + 4.0 * _h(s.id, placed))
-		_sprite("yard_%s%s" % [kind, _snowy()], iso(at))
+		var ang: float = spots[(i + (0 if trade != "" and placed == 0 else s.id)) % spots.size()]
+		if absf(ang - door) < float(Y["door"]): continue
+		if int(look["standing"]) == 2 and absf(ang - float(Y["store_at"])) < float(Y["store"]): continue
+		var at: Vector2 = s.pos + Vector2.from_angle(deg_to_rad(ang)) * (r + float(Y["dist"]) + 4.0 * _h(s.id, placed))
+		if placed == 0 and trade != "": _sprite("trade_%s%s" % [trade, _snowy()], iso(at), 1.3) # (a little larger than life: it names the family)
+		else: _sprite("yard_%s%s" % [kinds[(s.id * 7 + placed * 3) % kinds.size()], _snowy()], iso(at))
 		placed += 1
+
+## The standing a home is drawn at (0 poor, 1 middling, 2 well-off: society.gd home_look()).
+func _standing(s) -> int:
+	return int(sim.soc.home_look(s)["standing"]) if sim.soc.is_home(s.type) else 1
+
+## What a home's picture depends on beyond its building: its owner (the family cloth), the
+## owner's standing and trade.
+func _home_sig(s) -> int:
+	if not sim.soc.is_home(s.type): return _owner_sig(s)
+	var look: Dictionary = sim.soc.home_look(s)
+	return [_owner_sig(s), look["standing"], look["trade"]].hash()
 
 ## A tall pole with a fluttering pennant: the cloth leans with the wind.
 func _pennant(b: Vector2, h: float, seed_id: int) -> void:
@@ -3617,7 +3689,7 @@ func _sync_items() -> void:
 			if it.dynamic != anim: it.dynamic = anim
 			it.visible = exp
 			it.modulate = _pick_glow(st)
-			_touch(it, (1 if st.built else 0) + st.style * 10 + st.graves.size() * 10000 + st.decor * 1000000 + (10000000 if sim.knows_find("ochre") else 0) + (sim.hz.season_idx() * 100 if st.type == "farm_plot" else 0) + (1000 if sim.hz.snow > 0.5 else 0) + (_tier_k(st.pos) * 100000000 if st.type in ["hut", "large_hut"] else 0) + _owner_sig(st))
+			_touch(it, (1 if st.built else 0) + st.style * 10 + st.graves.size() * 10000 + st.decor * 1000000 + (10000000 if sim.knows_find("ochre") else 0) + (sim.hz.season_idx() * 100 if st.type == "farm_plot" else 0) + (1000 if sim.hz.snow > 0.5 else 0) + (_tier_k(st.pos) * 100000000 if st.type in ["hut", "large_hut", "longhouse"] else 0) + _home_sig(st))
 	var judge := _node_frame % 2 == 0 # (a person's picture is judged every other frame: a sprite changes no faster than 11 times a second)
 	_frame_bronze = sim.has_bronze() # (asked for every one of a town's people: once a frame)
 	for u in sim.units:

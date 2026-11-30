@@ -11,7 +11,9 @@ extends Node
 
 signal progress(done: int, total: int)
 
-const ART_VERSION := 28
+const ArtHomes = preload("res://scripts/art_homes.gd")
+
+const ART_VERSION := 30
 const BAKE_SCALE := 2.0
 const PPU := 1.06066 * BAKE_SCALE
 const CACHE_DIR := "user://art_cache_v%d" % ART_VERSION
@@ -47,6 +49,7 @@ var stage: Node3D
 var catcher: MeshInstance3D
 var noise := {}
 var bake_shader: Shader
+var homes # ArtHomes, kept while baking (the bound build callables do not hold it)
 
 # ------------------------------------------------------------ public
 func has(key: String) -> bool: return sprites.has(key)
@@ -538,13 +541,10 @@ func _jobs() -> Array:
 		jobs.append({"key": "bush_bare" + sfx, "size": 96, "lift": 4.0, "build": _bush.bind(false, snowy)})
 		jobs.append({"key": "stump" + sfx, "size": 64, "lift": 2.0, "build": _stump.bind(snowy)})
 		for v in 3: jobs.append({"key": "rock_%d%s" % [v, sfx], "size": 128, "lift": 6.0, "build": _rocks.bind(v, snowy)})
-		for big in [false, true]:
-			var b := "large_" if big else ""
-			jobs.append({"key": "%shome1%s" % [b, sfx], "size": 192, "lift": 18.0, "build": _tent.bind(big, snowy)})
-			jobs.append({"key": "%shome2%s" % [b, sfx], "size": 192, "lift": 18.0, "build": _round_hut.bind(big, snowy)})
-			jobs.append({"key": "%shome3%s" % [b, sfx], "size": 224, "lift": 16.0, "build": _longhouse.bind(big, snowy)})
 		for st in [1, 2, 3]: jobs.append({"key": "post%d%s" % [st, sfx], "size": 64, "lift": 11.0, "build": _post.bind(st, snowy)})
 		jobs.append({"key": "fire_base" + sfx, "size": 96, "lift": 2.0, "build": _fire_base.bind(snowy)})
+	homes = ArtHomes.new(self)
+	jobs.append_array(homes.jobs()) # homes by style, size and standing; the things of each trade
 	for snowy in [false, true]:
 		var sfx := "_snow" if snowy else ""
 		jobs.append({"key": "granary" + sfx, "size": 160, "lift": 18.0, "build": _granary.bind(snowy)})
@@ -556,7 +556,8 @@ func _jobs() -> Array:
 		jobs.append({"key": "lookout_tower" + sfx, "size": 192, "lift": 34.0, "build": _tower.bind(snowy)})
 		jobs.append({"key": "smokehouse" + sfx, "size": 160, "lift": 10.0, "build": _smokehouse.bind(snowy)})
 		jobs.append({"key": "cookhouse" + sfx, "size": 192, "lift": 12.0, "build": _cookhouse.bind(snowy)})
-		jobs.append({"key": "longhouse" + sfx, "size": 288, "lift": 16.0, "build": _longhall.bind(snowy)})
+		for w in ArtHomes.STANDINGS: # (a home: it shows its family's standing like the others)
+			jobs.append({"key": "longhouse_w%d%s" % [w, sfx], "size": 384, "lift": 16.0, "build": _longhall.bind(snowy, w)})
 		jobs.append({"key": "temple" + sfx, "size": 192, "lift": 22.0, "build": _temple.bind(snowy)})
 		for d in WALL_DIRS: # (a block turned to follow its ring: d * 180/WALL_DIRS degrees)
 			jobs.append({"key": "wall_stone_%d%s" % [d, sfx], "size": 64, "lift": 8.0, "build": _wall_stone.bind(snowy, d * 180.0 / WALL_DIRS)})
@@ -791,128 +792,6 @@ func _fringe(parent: Node3D, y: float, r: float, n: int, col: Color, snowy: bool
 	for i in n:
 		var a := (i + 0.5) * TAU / n
 		mi(parent, cyl(1.5, 0.0, 4.0, 5), m, Vector3(cos(a) * r, y - 1.5, sin(a) * r), Vector3(0, -rad_to_deg(a), 0))
-
-# ---- homes
-func _tent(big: bool, snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var r := 22.0 if big else 17.0
-	var h := 36.0 if big else 30.0
-	var hide := mat(Color("#b48a5c"), "coarse", 0.1, Vector3(1, 3, 1), 0.45, 0.6 if snowy else 0.0)
-	var seam := mat(Color("#7a5a38"), "fine", 0.3)
-	mi(root, lumpy(cyl(0.6, r, h, 20, 6), 0.3, 34, 0.22), hide, Vector3(0, h / 2, 0))
-	for i in 5: # sewn seams running up the hide panels
-		var a := (i + 0.5) * TAU / 5
-		segment(root, Vector3(cos(a) * (r + 0.3), 0.2, sin(a) * (r + 0.3)), Vector3(0, h - 0.5, 0), 0.35, seam)
-	var pole := mat(Color("#5e3d22"), "streak", 0.2, Vector3(1, 4, 1))
-	for i in 6:
-		var a := i * TAU / 6
-		mi(root, cyl(0.5, 0.6, 13, 5), pole, Vector3(cos(a) * 1.6, h + 3.5, sin(a) * 1.6), Vector3(rad_to_deg(sin(a)) * 0.4, 0, -rad_to_deg(cos(a)) * 0.4))
-	# open door flap and stones weighing down the hem
-	mi(root, box(Vector3(8, h * 0.45, 1.4)), mat(Color("#2a1a0e"), "fine"), Vector3(0, h * 0.22, r * 0.78), Vector3(-30, 0, 0))
-	mi(root, box(Vector3(5, h * 0.4, 0.6)), hide, Vector3(5, h * 0.2, r * 0.86), Vector3(-30, 25, -10))
-	var stone := mat(Color("#8b877d"), "coarse", 0.25, Vector3.ONE, 0.5, 0.6 if snowy else 0.0)
-	for i in 12:
-		var a := i * TAU / 12 + 0.2
-		if absf(a - PI / 2) < 0.4: continue
-		boulder(root, Vector3(cos(a) * (r + 0.6), 0.8, sin(a) * (r + 0.6)), 1.7, stone, 40 + i, 0.7, i * 30)
-	_drying_rack(root, Vector3(-r - 6, 0, 4), 70)
-	_woodpile(root, Vector3(r + 2, 0, -8), 20)
-	return root
-
-func _round_hut(big: bool, snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var r := 25.0 if big else 19.0
-	var wall := mat(Color("#9b7a52"), "coarse", 0.12, Vector3.ONE, 0.55)
-	var post := mat(Color("#6b4524"), "streak", 0.2, Vector3(1, 4, 1), 0.5)
-	var thatch_col := Color("#b8944c")
-	var thatch := mat(thatch_col, "streak", 0.2, Vector3(1, 6, 1), 0.65, 0.85 if snowy else 0.0)
-	var wh := 13.0 if big else 11.0
-	var rh := 31.0 if big else 25.0
-	mi(root, lumpy(cyl(r, r + 0.6, wh, 28, 4), 0.45, 33, 0.3), wall, Vector3(0, wh / 2, 0))
-	mi(root, cyl(r + 0.8, r + 1.0, 1.4, 18), mat(Color("#7a6040"), "coarse", 0.2), Vector3(0, 0.7, 0)) # plinth
-	for i in 10: # wall posts
-		var a := i * TAU / 10 + 0.15
-		mi(root, cyl(0.8, 0.9, wh + 1, 5), post, Vector3(cos(a) * (r + 0.3), wh / 2, sin(a) * (r + 0.3)))
-	# two-layer thatch with a fringe at the eave and a bound knot over the smoke hole
-	mi(root, lumpy(cyl(r * 0.55, r * 1.24, rh * 0.6, 28, 6), 1.1, 31, 0.18), thatch, Vector3(0, wh + rh * 0.3, 0))
-	mi(root, lumpy(cyl(0.6, r * 0.62, rh * 0.5, 24, 5), 0.8, 32, 0.2), mat(thatch_col.lightened(0.06), "streak", 0.2, Vector3(1, 6, 1), 0.65, 0.85 if snowy else 0.0), Vector3(0, wh + rh * 0.6 + rh * 0.23, 0))
-	_fringe(root, wh + 0.2, r * 1.22, 26, thatch_col, snowy)
-	var rib := mat(thatch_col.darkened(0.3), "streak", 0.3, Vector3(1, 4, 1), 0.4, 0.5 if snowy else 0.0)
-	for i in 16: # bundle ribs down the roof
-		var a := (i + 0.5) * TAU / 16
-		segment(root, Vector3(cos(a) * r * 1.2, wh + 0.8, sin(a) * r * 1.2), Vector3(cos(a) * 1.0, wh + rh * 0.98, sin(a) * 1.0), 0.45, rib)
-	mi(root, cyl(1.2, 1.8, 3.5, 7), mat(Color("#8a6a30"), "streak", 0.3, Vector3(1, 3, 1)), Vector3(0, wh + rh * 1.06, 0))
-	mi(root, cyl(1.9, 1.9, 0.8, 7), post, Vector3(0, wh + rh * 1.0, 0))
-	# door: posts, lintel and a hide curtain
-	var door_a := deg_to_rad(45.0) # faces the camera
-	var dpos := Vector3(cos(door_a) * (r + 0.4), 0, sin(door_a) * (r + 0.4))
-	var door := Node3D.new()
-	door.position = dpos
-	door.rotation_degrees.y = -rad_to_deg(door_a) + 90
-	root.add_child(door)
-	mi(door, box(Vector3(6.5, 9.5, 2.0)), mat(Color("#1e140a"), "fine"), Vector3(0, 4.75, 0.2))
-	for side in [-1, 1]: mi(door, cyl(0.6, 0.6, 10, 5), post, Vector3(side * 3.8, 5, 0.6))
-	mi(door, cyl(0.55, 0.55, 9, 5), post, Vector3(0, 10, 0.6), Vector3(0, 0, 90))
-	mi(door, box(Vector3(3.2, 7.5, 0.3)), mat(Color("#a07a50"), "coarse", 0.3, Vector3.ONE, 0.4), Vector3(-1.4, 5.2, 0.9), Vector3(0, 0, -6))
-	_woodpile(root, Vector3(r * 0.85, 0, -r * 0.6), 40)
-	_pot(root, Vector3(-r * 0.2, 0, r + 4))
-	_pot(root, Vector3(-r * 0.2 - 4.5, 0, r + 2.5), 0.8)
-	return root
-
-func _longhouse(big: bool, snowy: bool) -> Node3D:
-	var root := Node3D.new()
-	var r := 26.0 if big else 20.0
-	var length := r * 2.5
-	var depth := r * 1.4
-	var stone := mat(Color("#8f8b82"), "coarse", 0.2, Vector3.ONE, 0.6, 0.5 if snowy else 0.0)
-	var stone2 := mat(Color("#7a766e"), "coarse", 0.2, Vector3.ONE, 0.6, 0.5 if snowy else 0.0)
-	var plank_a := mat(Color("#8a5f3a"), "streak", 0.16, Vector3(1, 6, 1), 0.55)
-	var plank_b := mat(Color("#7a5232"), "streak", 0.16, Vector3(1, 6, 1), 0.55)
-	var beam := mat(Color("#5a3a20"), "streak", 0.16, Vector3(6, 1, 1), 0.5)
-	var roof_col := Color("#9c7a3e")
-	var roof := mat(roof_col, "streak", 0.18, Vector3(1, 1, 6), 0.6, 0.9 if snowy else 0.0)
-	# footing of individual stones
-	mi(root, box(Vector3(length + 4, 3, depth + 4)), stone2, Vector3(0, 1.5, 0))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 55
-	for side in [-1, 1]:
-		for i in int(length / 5.5):
-			var x := -length / 2 + 2.5 + i * 5.5
-			boulder(root, Vector3(x, 3.4, side * (depth / 2 + 2.2)), 2.9, stone if i % 2 == 0 else stone2, 60 + i * 2 + side, 0.7, rng.randf_range(0, 90))
-	# vertical plank walls with corner posts and a sill beam
-	mi(root, box(Vector3(length - 1, 14, depth - 1)), plank_b, Vector3(0, 11.5, 0))
-	var n := int(length / 3.4)
-	for side in [-1, 1]:
-		for i in n:
-			var x := -length / 2 + 1.7 + i * 3.4
-			mi(root, box(Vector3(3.1, 14, 0.9)), plank_a if i % 2 == 0 else plank_b, Vector3(x, 11.5, side * depth / 2), Vector3(0, 0, rng.randf_range(-0.8, 0.8)))
-		mi(root, box(Vector3(length + 1, 1.4, 1.6)), beam, Vector3(0, 5, side * (depth / 2 + 0.3)))
-	for sx in [-1, 1]:
-		for sz in [-1, 1]: mi(root, box(Vector3(2.4, 16, 2.4)), beam, Vector3(sx * length / 2, 12.5, sz * depth / 2))
-	# roof: thatch prism with overhang, ridge beam, fringes along both eaves, crossed gable horns
-	var pr := PrismMesh.new()
-	pr.size = Vector3(depth + 10, 21, length + 9)
-	mi(root, pr, roof, Vector3(0, 29, 0), Vector3(0, 90, 0))
-	mi(root, cyl(1.0, 1.0, length + 10, 6), beam, Vector3(0, 39.6, 0), Vector3(0, 0, 90))
-	var fringe := mat(roof_col.darkened(0.12), "streak", 0.3, Vector3(1, 4, 1), 0.5, 0.4 if snowy else 0.0)
-	for side in [-1, 1]:
-		for i in int((length + 8) / 3.0):
-			mi(root, cyl(1.4, 0.0, 3.5, 5), fringe, Vector3(-length / 2 - 4 + i * 3.0, 17.5, side * (depth / 2 + 5)))
-	var red := mat(Color("#b03a2b"), "fine", 0.2)
-	for side in [-1, 1]:
-		mi(root, box(Vector3(1.6, 12, 1.6)), red, Vector3(side * (length / 2 + 4), 41, 3), Vector3(30, 0, 0))
-		mi(root, box(Vector3(1.6, 12, 1.6)), red, Vector3(side * (length / 2 + 4), 41, -3), Vector3(-30, 0, 0))
-	# door with frame, shuttered windows, props
-	mi(root, box(Vector3(8, 11, 1.2)), mat(Color("#2a1a0e"), "fine"), Vector3(0, 10, depth / 2 + 0.7))
-	for side in [-1, 1]: mi(root, box(Vector3(1.2, 12, 1.4)), beam, Vector3(side * 4.6, 10.5, depth / 2 + 0.9))
-	mi(root, box(Vector3(10.4, 1.4, 1.6)), beam, Vector3(0, 16.2, depth / 2 + 0.9))
-	for wx in [-length * 0.3, length * 0.3]:
-		mi(root, box(Vector3(5, 4, 0.8)), mat(Color("#1e140a"), "fine"), Vector3(wx, 13, depth / 2 + 0.6))
-		mi(root, box(Vector3(2.5, 4.2, 0.4)), plank_a, Vector3(wx - 3.6, 13, depth / 2 + 1.1), Vector3(0, 35, 0))
-	_woodpile(root, Vector3(length / 2 + 7, 0, 4), 90)
-	_pot(root, Vector3(-length * 0.35, 0, depth / 2 + 5), 1.1)
-	_pot(root, Vector3(-length * 0.35 + 5, 0, depth / 2 + 6), 0.85)
-	return root
 
 func _post(style: int, snowy: bool) -> Node3D:
 	var root := Node3D.new()
@@ -1434,9 +1313,9 @@ func _cookhouse(snowy: bool) -> Node3D:
 
 ## The Longhouse building (an upgrade of the large hut): the era-3 longhouse home, stretched
 ## into a long hall.
-func _longhall(snowy: bool) -> Node3D:
+func _longhall(snowy: bool, w := 1) -> Node3D:
 	var root := Node3D.new()
-	var lh := _longhouse(true, snowy)
+	var lh: Node3D = ArtHomes.new(self).longhouse(true, w, snowy)
 	lh.scale = Vector3(1.3, 1.0, 1.05)
 	root.add_child(lh)
 	return root
