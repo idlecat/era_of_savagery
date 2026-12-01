@@ -33,6 +33,7 @@ const D = preload("res://scripts/data.gd")
 const MapGen = preload("res://scripts/mapgen.gd")
 const Scenarios = preload("res://scripts/scenarios.gd")
 const Cultures = preload("res://scripts/cultures.gd")
+const Parallel = preload("res://tools/parallel.gd")
 
 ## The target bands: [low, high] share of runs (or a value), docs/make_it_fun.md G1.
 const BANDS := {"near_miss": [0.6, 0.9], "famine": [0.1, 0.25]}
@@ -74,7 +75,7 @@ func _initialize() -> void:
 		_work(games)
 		return
 	var t0 := Time.get_ticks_msec()
-	var jobs := mini(int(a.get("jobs", str(OS.get_processor_count()))), games.size())
+	var jobs := mini(int(a.get("jobs", str(Parallel.default_jobs()))), games.size())
 	var rows: Array = _play_parallel(games, jobs) if jobs > 1 else _play_here(games)
 	_report(rows, pols)
 	if a.has("out"):
@@ -110,60 +111,31 @@ func _work(games: Array) -> void:
 	quit()
 
 ## Plays the games `jobs` at a time, each in its own headless Godot running this script as a
-## worker, and returns their rows in the games' order. A worker's output is shown only where
-## it says more than the engine's leak notes at exit; a game whose worker fails is left out.
+## worker (tools/parallel.gd), and returns their rows in the games' order. A worker's output
+## is shown only where it says more than the engine's notes at exit; a game whose worker
+## fails is left out.
 func _play_parallel(games: Array, jobs: int) -> Array:
 	var dir := OS.get_user_data_dir().path_join("metrics_jobs/%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(dir)
 	var pass_on: Array = Array(OS.get_cmdline_user_args()).filter(func(s): return not (s.begins_with("--jobs") or s.begins_with("--out") or s.begins_with("--baseline") or s.begins_with("--write-baseline")))
-	var base: Array = ["--headless", "--quiet", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/metrics.gd", "--"] + pass_on
+	var files: Array = []
+	var arg_lists: Array = []
+	for i in games.size():
+		files.append(dir.path_join("game_%d.bin" % i))
+		arg_lists.append(pass_on + ["--worker=" + files[i], "--game=%d" % i])
 	var rows: Array = []
 	rows.resize(games.size())
-	var running := {} # game index -> {pid, stdio, stderr, log, file}
-	var next := 0
-	while next < games.size() or not running.is_empty():
-		while next < games.size() and running.size() < jobs:
-			var file := dir.path_join("game_%d.bin" % next)
-			var p := OS.execute_with_pipe(OS.get_executable_path(), base + ["--worker=" + file, "--game=%d" % next], false)
-			if p.is_empty():
-				push_error("metrics: could not start a worker for %s seed %d" % games[next])
-			else:
-				running[next] = {"pid": p["pid"], "stdio": p["stdio"], "stderr": p["stderr"], "log": PackedByteArray(), "file": file}
-			next += 1
-		OS.delay_msec(20)
-		for i in running.keys():
-			var w: Dictionary = running[i]
-			for pipe in [w["stdio"], w["stderr"]]: # (drained as it goes, so a chatty worker never blocks on a full pipe)
-				while true:
-					var b: PackedByteArray = pipe.get_buffer(65536)
-					if b.is_empty(): break
-					w["log"].append_array(b)
-			if OS.is_process_running(w["pid"]): continue
-			running.erase(i)
-			var said := _worker_log(w["log"].get_string_from_utf8())
-			if said != "": printerr("--- %s seed %d says:\n%s" % [games[i][0], games[i][1], said])
-			var r = null
-			var f := FileAccess.open(w["file"], FileAccess.READ)
-			if f:
-				r = f.get_var()
-				f.close()
-			DirAccess.remove_absolute(w["file"])
-			if r is Dictionary:
-				rows[i] = r
-				print("  %s seed %d: %s" % [games[i][0], games[i][1], _short(r)])
-			else: push_error("metrics: %s seed %d gave no result (its worker failed)" % games[i])
+	Parallel.run("res://tools/metrics.gd", arg_lists, jobs, func(i: int, _ok: bool, text: String):
+		if text.strip_edges() != "": printerr("--- %s seed %d says:\n%s" % [games[i][0], games[i][1], text.strip_edges()])
+		var f := FileAccess.open(files[i], FileAccess.READ)
+		if f:
+			rows[i] = f.get_var()
+			f.close()
+			DirAccess.remove_absolute(files[i])
+		if rows[i] is Dictionary: print("  %s seed %d: %s" % [games[i][0], games[i][1], _short(rows[i])])
+		else: push_error("metrics: %s seed %d gave no result (its worker failed)" % games[i]))
 	DirAccess.remove_absolute(dir)
-	return rows.filter(func(r): return r != null)
-
-## A worker's output without the engine's leak notes at exit (and the "at:" lines under them).
-func _worker_log(text: String) -> String:
-	var out: Array = []
-	var skip_at := false
-	for line in text.split("\n", false):
-		if skip_at and line.strip_edges().begins_with("at:"): continue
-		skip_at = "leaked at exit" in line or "still in use at exit" in line
-		if not skip_at: out.append(line)
-	return "\n".join(out)
+	return rows.filter(func(r): return r is Dictionary)
 
 func _load_policy(id: String) -> Dictionary:
 	var path := "res://tests/policies/%s.json" % id

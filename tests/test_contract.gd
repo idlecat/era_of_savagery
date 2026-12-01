@@ -1,5 +1,8 @@
 ## Headless end-to-end test of the Task Contract loop (offline persona engine).
-## Run: godot --headless --path . --script res://tests/test_contract.gd
+## Run: godot --headless --path . --script res://tests/test_contract.gd [-- --only=life,smoke] [--jobs=N]
+## --jobs: the tests run in N processes at once (default: the machine's cores), in batches
+## balanced by each test's time in the last run (user://test_times.json); --jobs=1 runs them
+## all here, one after another. Each test starts from seed(42) either way.
 extends SceneTree
 
 const Sim = preload("res://scripts/sim.gd")
@@ -18,6 +21,8 @@ const SaveGame = preload("res://scripts/save_game.gd")
 const _Main = preload("res://scripts/main.gd")
 const _HUD = preload("res://scripts/hud.gd")
 const _World = preload("res://scripts/world_view.gd")
+const Parallel = preload("res://tools/parallel.gd")
+const TIMES_PATH := "user://test_times.json"
 
 var failures := 0
 var _sims: Array = [] # every sim _new_sim() made: disposed after each test (they hold each other through `sim`)
@@ -68,29 +73,115 @@ func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
 	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks]
-	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests
+	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
+	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
+	var exact: Array = []
+	var worker := ""
+	var jobs := Parallel.default_jobs()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="): only = a.trim_prefix("--only=").split(",", false)
-	var listed: Array = all.map(func(t): return t.get_method())
-	var unlisted: Array = get_script().get_script_method_list().map(func(m): return m["name"]).filter(func(n): return n.begins_with("test_") and not n in listed)
-	check(unlisted.is_empty(), "every test_* function is in the list above (missing: %s)" % ", ".join(unlisted))
+		elif a.begins_with("--tests="): exact = a.trim_prefix("--tests=").split(",", false)
+		elif a.begins_with("--worker="): worker = a.trim_prefix("--worker=")
+		elif a.begins_with("--jobs="): jobs = maxi(1, int(a.trim_prefix("--jobs=")))
+	var chosen: Array = all.filter(func(t): return (only.is_empty() or only.any(func(o): return o in t.get_method())) and (exact.is_empty() or t.get_method() in exact))
+	if worker == "":
+		var listed: Array = all.map(func(t): return t.get_method())
+		var unlisted: Array = get_script().get_script_method_list().map(func(m): return m["name"]).filter(func(n): return n.begins_with("test_") and not n in listed)
+		check(unlisted.is_empty(), "every test_* function is in the list above (missing: %s)" % ", ".join(unlisted))
+		if jobs > 1 and chosen.size() > 1:
+			_run_parallel(chosen, jobs)
+			return
 	# A script error doesn't throw (the function just stops and the run goes on), so every
 	# error the engine reports during a test fails it.
 	var errs := ErrorCount.new()
 	OS.add_logger(errs)
-	for t in all:
-		if not only.is_empty() and not only.any(func(o): return o in t.get_method()): continue
+	var times := {}
+	for t in chosen:
 		seed(42)
 		var before := errs.n
 		errs.last = ""
+		var t0 := Time.get_ticks_usec()
 		t.call()
 		for sm in _sims: sm.dispose() # (a test that forgot to free its sim leaks no more than one test's worth)
 		_sims.clear()
+		times[t.get_method()] = (Time.get_ticks_usec() - t0) / 1e6
 		check(errs.n == before, "%s raised no engine error (%d: %s)" % [t.get_method(), errs.n - before, errs.last])
 	OS.remove_logger(errs)
+	if worker != "":
+		var f := FileAccess.open(worker, FileAccess.WRITE)
+		f.store_var({"failures": failures, "times": times})
+		f.close()
+		quit(1 if failures > 0 else 0)
+		return
+	_save_times(times)
 	print("\n%s (%d failures)" % ["ALL PASSED" if failures == 0 else "FAILED", failures])
 	quit(1 if failures > 0 else 0)
+
+## Runs the chosen tests in batches, `jobs` processes at a time (tools/parallel.gd): the
+## batches are balanced by each test's time in the last run, the slowest go first, and each
+## batch's output is printed as it ends; the FAIL lines are gathered at the end.
+func _run_parallel(chosen: Array, jobs: int) -> void:
+	var t_start := Time.get_ticks_msec()
+	var est := _load_times()
+	var names: Array = chosen.map(func(t): return t.get_method())
+	names.sort_custom(func(x, y): return float(est.get(x, 1.0)) > float(est.get(y, 1.0)) or (float(est.get(x, 1.0)) == float(est.get(y, 1.0)) and x < y))
+	var n := mini(names.size(), jobs * 2) # (more batches than processes: a slow guess evens out)
+	var batches: Array = []
+	var load: Array = []
+	for i in n:
+		batches.append([])
+		load.append(0.0)
+	for name in names: # (the slowest test into the lightest batch)
+		var lo := 0
+		for i in n:
+			if load[i] < load[lo]: lo = i
+		batches[lo].append(name)
+		load[lo] += float(est.get(name, 1.0))
+	var dir := OS.get_user_data_dir().path_join("test_jobs/%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(dir)
+	var arg_lists: Array = []
+	for i in n: arg_lists.append(["--worker=" + dir.path_join("batch_%d.bin" % i), "--tests=" + ",".join(batches[i])])
+	var times := {}
+	var fails: Array = []
+	Parallel.run("res://tests/test_contract.gd", arg_lists, jobs, func(i: int, ok: bool, text: String):
+		print("\n------ batch %d of %d: %s" % [i + 1, n, ", ".join(batches[i])])
+		print(text.strip_edges())
+		for line in text.split("\n", false):
+			if line.strip_edges().begins_with("FAIL ") or "SCRIPT ERROR" in line: fails.append(line.strip_edges())
+		var file: String = arg_lists[i][0].trim_prefix("--worker=")
+		var f := FileAccess.open(file, FileAccess.READ)
+		var res = f.get_var() if f else null
+		if f: f.close()
+		DirAccess.remove_absolute(file)
+		if res is Dictionary:
+			failures += int(res["failures"])
+			times.merge(res["times"], true)
+		if not res is Dictionary or (not ok and int(res["failures"]) == 0):
+			failures += 1
+			fails.append("FAIL batch %d (%s) ended without its result" % [i + 1, ", ".join(batches[i])]))
+	DirAccess.remove_absolute(dir)
+	_save_times(times)
+	if not fails.is_empty():
+		print("\n------ the failures:")
+		for line in fails: print("  " + line)
+	print("\n%s (%d failures; %d tests in %d processes, %d at a time, %.0f s)" % ["ALL PASSED" if failures == 0 else "FAILED", failures, names.size(), n, jobs, (Time.get_ticks_msec() - t_start) / 1000.0])
+	quit(1 if failures > 0 else 0)
+
+## Each test's time in seconds the last time it ran (name -> s).
+func _load_times() -> Dictionary:
+	if not FileAccess.file_exists(TIMES_PATH): return {}
+	var d = JSON.parse_string(FileAccess.get_file_as_string(TIMES_PATH))
+	return d if d is Dictionary else {}
+
+func _save_times(times: Dictionary) -> void:
+	if times.is_empty(): return
+	var all := _load_times()
+	all.merge(times, true)
+	var f := FileAccess.open(TIMES_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(all, " ", true))
+		f.close()
 
 func _new_sim():
 	var s = Sim.new()
