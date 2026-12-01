@@ -552,12 +552,44 @@ Each phase leaves the game working and is checked before the next.
 2. **The capture, one thread.** `world_view` draws people from records captured once a
    frame, then the buildings and the rest; the sim untouched by DRAW. Check: screenshots
    identical to before (every `--demo`), `test_*` unchanged.
-3. **The sim thread.** The ticks move to a persistent thread; SYNC and DRAW as in §8.3;
+3. **The sim thread** (*tried and dropped, §8.6*). The ticks move to a persistent thread; SYNC and DRAW as in §8.3;
    orders, LLM replies and saves in SYNC; `sim.dispose()` stops the thread. Check: `--perf`
    (the frame = SYNC + DRAW), a long play at 4x and 12x, the suite, a test that plays the
    same seed through the threaded loop and the plain one to the same fingerprint.
 
-### 8.6 Open questions
+### 8.6 Tried: the sim on its own thread, between frames (2026-11-30, dropped)
+
+After phase 1 and the drawing's savings (a release frame at 300 people: ~20.5 ms, ~48 fps),
+a lighter form of phase 3 was built and measured, without the capture of 8.4:
+
+- **The design.** The frame's ticks were handed to a persistent thread at the very end of
+  the frame (a deferred call queued by a node that processes last: it runs after every
+  item's `_draw`, checked in every frame), and waited for at the start of the next (the
+  first handler of `SceneTree.process_frame`, and the `_input` of the tree's last node:
+  Godot calls `_input` before the GUI, so no handler ever ran while the sim ticked). What
+  the sim emitted while ticking was held and handed to its listeners on the main thread
+  after the batch (a relay for the HUD's and audio's 14 connections and audio's
+  `on_signal` ones from config/audio.json). The window it could use, measured before: ~7 ms
+  a frame between the end of the drawing and the next frame.
+- **What it measured** (release, alternating runs with `--sim-thread=off`, which ran the same
+  batch at the same point on the main thread): no gain, ~20.5 ms a frame either way. A
+  native sample (`sample`) of the running game showed why: the sim's thread was busy ~51%
+  of the time (~10 ms a frame) for ticks that took ~5 ms on the main thread, and the main
+  thread waited for it ~30% of its time. Two threads running GDScript at once slow each
+  other wherever they touch the same objects (§1.1), and the sim and the drawing share a
+  great deal even when neither writes what the other reads: `data.gd`'s tables, the
+  configs, the scripts themselves.
+- **So the sim stays on the main thread.** Overlapping it with the drawing in GDScript would
+  need the two to share nothing, which they can't. What did pay was the render on its own
+  thread (an engine thread, no GDScript) and making the serial work cheaper.
+- **What sets the frame now** (release, 300 people, ~20.5 ms): our scripts ~9 ms (the sim's
+  ticks ~5 averaged over frames, `world_view` ~4.4, the items' and layers' drawing ~3, the HUD
+  ~0.4) and the engine's own per-frame work for ~6000 canvas items (one per person, tree,
+  building and stake, for the depth sort) with the wait for the render thread. A smaller
+  window was not faster in the runs made (the machine was busy then: load average 15–22),
+  so the GPU's pixels are not the limit. The next lever is the number of canvas items.
+
+### 8.7 Open questions
 
 - **Input before the sim is idle**: wait for the sim at the frame's start (simple; the wait
   is short when the tick fits in the frame), or queue the HUD's sim calls (more
