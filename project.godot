@@ -24,4 +24,5 @@ window/stretch/aspect="expand"
 textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
+driver/threads/thread_model.macos=2
 environment/defaults/default_clear_color=Color(0.1, 0.12, 0.09, 1)
