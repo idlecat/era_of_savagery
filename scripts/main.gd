@@ -38,7 +38,21 @@ var ready_done := false
 func _exit_tree() -> void:
 	if sim: sim.dispose()
 
+## `--bench=300,500 [--secs=10] [--walls]`: time the tick and quit, before anything of the
+## game starts. The way to time an exported release build, which runs no tool scripts
+## (tools/bench.gd, docs/turn_model.md step 0).
+func _bench() -> bool:
+	var args := {}
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=", true, 1)
+		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if not args.has("bench"): return false
+	preload("res://tools/bench.gd").run_cli(args)
+	get_tree().quit()
+	return true
+
 func _ready() -> void:
+	if _bench(): return
 	randomize()
 	var lang := I.load_pref()
 	for arg in OS.get_cmdline_user_args():

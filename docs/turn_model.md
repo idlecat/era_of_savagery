@@ -233,6 +233,21 @@ bands, and the tick is timed in a release export against the same step's serial 
    Ford grown to N people, warmed up, timed) and prints and quits. First numbers: today's
    serial tick in the release build, the baseline every later step is compared with
    (the editor's 14–16 ms at 300 and 23 ms at 500 are not comparable).
+
+   *Done 2026-11-30* (`tools/bench.gd`, shared with `tools/perf.gd`; `main.gd --bench`).
+   Exported with the `macOS` preset to a scratch folder and run as
+   `"Era of Savagery.app/Contents/MacOS/Era of Savagery" --headless -- --bench=200,300,500 --secs=10`
+   on the same machine, against `$GODOT --headless --path . -- --bench=...` on the same tree:
+
+   | People | Editor binary | Release export | Release faster by |
+   |---|---|---|---|
+   | 200 | 8.76 ms | **6.86 ms** | 1.28× |
+   | 300 | 12.98 ms | **10.04 ms** | 1.29× |
+   | 500 | 21.23 ms | **16.59 ms** | 1.28× |
+
+   The release column is the serial baseline. (The editor's 12.98 ms at 300 against
+   section 1's 14–16 ms is run-to-run spread on a busy machine, ~10%: compare runs made
+   back to back.)
 1. **The frame.** The turn's phases in `_tick()`, the snapshot, the workers, fixed
    chunks, delta sums and requests. Personal needs as the first kernel: hunger, warmth,
    cold, healing, sickness. The food bite from the store becomes a request settled in

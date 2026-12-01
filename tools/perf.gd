@@ -5,9 +5,7 @@
 ## attached through --remote-debug): each measured loop is profiled, and perf.gd waits for the
 ## profiler to have its table before it goes on.
 extends SceneTree
-const Sim = preload("res://scripts/sim.gd")
-const D = preload("res://scripts/data.gd")
-const Scenarios = preload("res://scripts/scenarios.gd")
+const Bench = preload("res://tools/bench.gd")
 var profiling := false
 var acked := false
 
@@ -40,38 +38,13 @@ func _hand_over(pop: int, ms: float) -> void:
 
 var last_ticks := 0
 
-## Mean ms of a 0.05 s tick with `pop` people at work (a warm-up first).
-## The tick's cost with `pop` people (`walls`: a finished palisade round the town, with gates:
-## every errand out of it goes through them or round it, walls.gd).
+## Mean ms of a 0.05 s tick with `pop` people at work (tools/bench.gd: the town, the warm-up),
+## each measured loop under the profiler when profiling.
 func measure(pop: int, secs: float, walls := false) -> float:
-	Scenarios.apply("the_ford")
-	seed(7)
-	var sim = Sim.new()
-	sim.hz.level = "normal"
-	sim.new_game()
-	var st = sim.living()[0]
-	sim.appoint(st, "steward")
-	sim.stock["food"] = 5000.0
-	sim.stock["wood"] = 5000.0
-	sim.research("farming")
-	sim.research("pottery")
-	var i := 0
-	while sim.pop_cap() < pop + 20 and i < 400: # (beds for them)
-		var p: Vector2 = sim.dry_spot(D.VILLAGE + Vector2.from_angle(i * 0.7) * (160.0 + i * 3.0))
-		var h = sim.add_structure("longhouse", p)
-		sim.complete_structure(h, null)
-		i += 1
-	while sim.living().size() < pop: sim.folk.add_family(6)
-	if walls: sim.walls.around("palisade", D.VILLAGE, sim.buildings_of(D.VILLAGE), "village", true)
-	sim.time = D.DAY_LEN * 0.3
-	for k in 200: sim.tick(0.05) # (warm up: the Steward hands out work)
+	var sim = Bench.prepare(pop, walls)
 	var t0 := Time.get_ticks_usec()
-	var n := int(secs / 0.05)
 	if profiling: EngineDebugger.profiler_enable("servers", true, [16384, false])
-	for k in n:
-		sim.paused = false
-		if sim.pending_event != "": sim.resolve_event(sim.pending_event, 0)
-		sim.tick(0.05)
+	var n: int = Bench.ticks(sim, secs)
 	if profiling: EngineDebugger.profiler_enable("servers", false, [])
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n
 	last_ticks = n
