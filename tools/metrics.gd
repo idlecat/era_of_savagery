@@ -58,6 +58,21 @@ var SOCIETY: Dictionary = preload("res://scripts/config.gd").load_cfg("society")
 
 var a := {}
 
+## A runtime error stops _initialize() before it reaches quit(), and the tree would then idle
+## on forever (a hung run, on CI until its timeout): the first frame after it ends the run as
+## a failure instead.
+var _finished := false
+
+func _end(code := 0) -> void:
+	_finished = true
+	quit(code)
+
+func _process(_delta: float) -> bool:
+	if _finished: return false
+	printerr("%s stopped before it finished (see the error above)" % get_script().resource_path)
+	quit(1)
+	return true
+
 func _initialize() -> void:
 	for s in OS.get_cmdline_user_args():
 		var kv := s.trim_prefix("--").split("=", true, 1)
@@ -86,7 +101,7 @@ func _initialize() -> void:
 		f.store_string(csv)
 		f.close()
 	print("metrics: %d runs in %.0fs%s" % [rows.size(), (Time.get_ticks_msec() - t0) / 1000.0, (", %d at a time" % jobs) if jobs > 1 else ""])
-	quit()
+	_end()
 
 ## Plays the games one after another in this process.
 func _play_here(games: Array) -> Array:
@@ -102,13 +117,13 @@ func _work(games: Array) -> void:
 	var i := int(a.get("game", "-1"))
 	if i < 0 or i >= games.size():
 		push_error("metrics worker: no game %d" % i)
-		quit(1)
+		_end(1)
 		return
 	var r := _play(_load_policy(games[i][0]), games[i][1])
 	var f := FileAccess.open(a["worker"], FileAccess.WRITE)
 	f.store_var(r) # (binary: keeps the dictionaries' key order and the numbers' types, which the report reads)
 	f.close()
-	quit()
+	_end()
 
 ## Plays the games `jobs` at a time, each in its own headless Godot running this script as a
 ## worker (tools/parallel.gd), and returns their rows in the games' order. A worker's output

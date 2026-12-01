@@ -25,6 +25,21 @@ const Parallel = preload("res://tools/parallel.gd")
 const TIMES_PATH := "user://test_times.json"
 
 var failures := 0
+
+## A runtime error stops _initialize() before it reaches quit(), and the tree would then idle
+## on forever (a hung run, on CI until its timeout): the first frame after it ends the run as
+## a failure instead.
+var _finished := false
+
+func _end(code := 0) -> void:
+	_finished = true
+	quit(code)
+
+func _process(_delta: float) -> bool:
+	if _finished: return false
+	printerr("%s stopped before it finished (see the error above)" % get_script().resource_path)
+	quit(1)
+	return true
 var _sims: Array = [] # every sim _new_sim() made: disposed after each test (they hold each other through `sim`)
 
 func check(cond: bool, msg: String) -> void:
@@ -112,11 +127,11 @@ func _initialize() -> void:
 		var f := FileAccess.open(worker, FileAccess.WRITE)
 		f.store_var({"failures": failures, "times": times})
 		f.close()
-		quit(1 if failures > 0 else 0)
+		_end(1 if failures > 0 else 0)
 		return
 	_save_times(times)
 	print("\n%s (%d failures)" % ["ALL PASSED" if failures == 0 else "FAILED", failures])
-	quit(1 if failures > 0 else 0)
+	_end(1 if failures > 0 else 0)
 
 ## Runs the chosen tests in batches, `jobs` processes at a time (tools/parallel.gd): the
 ## batches are balanced by each test's time in the last run, the slowest go first, and each
@@ -166,7 +181,7 @@ func _run_parallel(chosen: Array, jobs: int) -> void:
 		print("\n------ the failures:")
 		for line in fails: print("  " + line)
 	print("\n%s (%d failures; %d tests in %d processes, %d at a time, %.0f s)" % ["ALL PASSED" if failures == 0 else "FAILED", failures, names.size(), n, jobs, (Time.get_ticks_msec() - t_start) / 1000.0])
-	quit(1 if failures > 0 else 0)
+	_end(1 if failures > 0 else 0)
 
 ## Each test's time in seconds the last time it ran (name -> s).
 func _load_times() -> Dictionary:
