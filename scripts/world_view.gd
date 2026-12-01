@@ -523,7 +523,7 @@ func _refresh_fog() -> void:
 	for k in n:
 		data[k * 2] = 0
 		data[k * 2 + 1] = 0 if not sim.fog_enabled or sim.visible[k] == 1 else (120 if sim.explored[k] == 1 else 255)
-	fog_img.set_data(sim.fog_w, sim.fog_h, false, Image.FORMAT_LA8, data)
+	fog_img = Image.create_from_data(sim.fog_w, sim.fog_h, false, Image.FORMAT_LA8, data) # (a new image each time: with rendering on its own thread the texture is updated later there, so the one handed over must not be rewritten here meanwhile)
 	fog_tex.update(fog_img)
 
 ## The photographic ground (CC0, assets/textures/terrain): each texture with mipmaps (for
@@ -568,7 +568,7 @@ func _refresh_wear() -> void:
 		data[k * 4 + 1] = 98
 		data[k * 4 + 2] = 66
 		data[k * 4 + 3] = int(clampf(maxf((w - 0.12) * 1.1, 0.5 if look == 1 else 0.0), 0.0, 0.62) * 255)
-	wear_img.set_data(sim.wear_w, sim.wear_h, false, Image.FORMAT_RGBA8, data)
+	wear_img = Image.create_from_data(sim.wear_w, sim.wear_h, false, Image.FORMAT_RGBA8, data) # (a new image each time, as the fog's)
 	wear_tex.update(wear_img)
 
 ## How far into a part of the day it is, 0..1 (a part may wrap past midnight).
