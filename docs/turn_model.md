@@ -598,7 +598,28 @@ a lighter form of phase 3 was built and measured, without the capture of 8.4:
   visual profiler. The machine was loaded by other work during these runs (load average
   up to 38), so they should be repeated on a quiet machine before anything is built on them.
 
-### 8.7 Open questions
+### 8.7 Frame times by scene, not averages (2026-11-30)
+
+`--perf` now prints each second's frame-time spread (median, p95, p99, worst, frames over
+16.7 ms), and the town demo takes `--night`, `--weather=<kind>`, `--wolves=N`, `--speed=1..4`,
+so the scenes a player meets can be measured, not only a town by day. Release build, 300
+people:
+
+- **Nights froze**: for seconds at a time frames took 200–275 ms (4–8 fps). Not the ticks:
+  `world_view`'s lights (76 ms a frame) and glow (76 ms) and the people's pictures each
+  asked, per person, whether they carry a torch, and `near_warmth()` asked outside a tick
+  (no lists held) builds the fires' grid again at every call. Now worked out once a frame
+  with the lists held (`_find_torches()`): nights run at 38–51 fps, like days. Anything
+  the drawing asks of the sim per person must be asked with the lists held, or once a frame.
+- **Fast speeds**: the fast night and 4x ran up to 24 and 8 ticks in one frame. A frame now
+  ticks at most `TICK_BUDGET_MS` (12 ms) and drops the rest, so they run as fast as the
+  machine can and keep drawing (4x: ~30 fps, about 3x in fact).
+- **By day** the median frame is 20–28 ms and p95 ~40 ms: a frame with a tick costs
+  noticeably more than one without (a tick lands on about every other frame). Storms and
+  a fight with a wolf pack are no worse than a quiet day.
+- **Left**: a few single frames of 150–180 ms in a run (at nightfall and morning).
+
+### 8.8 Open questions
 
 - **Input before the sim is idle**: wait for the sim at the frame's start (simple; the wait
   is short when the tick fits in the frame), or queue the HUD's sim calls (more
