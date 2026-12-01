@@ -1,0 +1,278 @@
+# The turn model: tasks, write rules and parallel turns
+
+Written 2026-11-30, after a report: with 300+ people the game becomes very slow, and the
+sim uses one core of ten.
+
+## 1. What happens now
+
+- **The tick is serial.** `sim._tick()` walks `units` in order and calls `update_unit()`
+  on each (every other tick for people out of danger: rules.json `lod`, `sim.hot()`).
+  Each person reads the live state left by the people before them in the same tick and
+  writes to it at once: the stores (`stock`), node claims, the Steward's hand count,
+  culture drift (`evo.drift`), practice (`evo.practice`), the food ledger (`note_food`),
+  signals.
+- **Cost.** `tools/perf.gd`: 10.2 ms a tick at 200 people, 14–16 ms at 300, 23 ms at 500
+  (editor binary). `main.gd` runs 20 ticks a game second, and each frame runs all the
+  ticks its game time needs. At 300 people that is ~0.3 s of CPU per real second at 1×,
+  ~1.2 s at 4× and ~3.6 s in the night fast-forward (12×): the game cannot keep up,
+  frames take ~120 ms and it stutters. Most of the cost is GDScript running many small
+  per-person rules (`update_unit` ~70 µs a person), not one bad loop.
+- **One core.** The only other thread is audio rendering (`audio.gd`, `WorkerThreadPool`).
+
+### 1.1 What threads can do in GDScript (measured, 2026-11-30, M-series, 8+2 cores)
+
+Throwaway probes ran the same work on 1 to 8 threads; results were identical for every
+thread count.
+
+| Work on each thread | Editor binary | Release export, 8 raw threads |
+|---|---|---|
+| Inline math | 2.5× | 7.4× |
+| A GDScript **static** function on per-thread data | 0.9–1.1× | 7.5× |
+| Methods on a per-thread object | 0.9× | 6.0× |
+| Methods on **one shared object** (`sim.x()`, `u.x()`) | 0.7× | 0.12× (8× slower) |
+| Today's queries as written (`D.river_dist`, `sim.near_warmth`, `units_near`, `RULES[...]`) | 1.0–1.3× | — |
+
+What follows from it:
+
+1. **The editor binary does not run GDScript calls in parallel** (its debug build
+   tracks every call, which serialises the threads). Only a release export scales. The
+   editor, the tests and the tools still run the parallel code correctly, at serial
+   speed. The release build is also ~1.3–1.5× faster on one core (measured on the
+   probes, not yet on the tick).
+2. **Workers must not touch the sim's objects, not even to read.** Calls on one shared
+   object from several threads collapse. No lock is involved: merely touching a shared
+   object from several threads is the cost. Every rule written as `sim.foo()`,
+   `u.bar()` or `RULES[...]` is off-limits inside a worker.
+3. **What scales is static functions over packed arrays**: each worker copies its
+   inputs (`PackedVector2Array`, `PackedFloat32Array`...) into locals once, runs static
+   functions and writes to its own output.
+4. **Our own persistent threads, not `WorkerThreadPool`.** With the project's settings
+   `add_group_task` topped out at ~2.5× even for pure math; long-lived threads woken by a
+   `Semaphore` reached 7.4×.
+
+## 2. The model
+
+**A person does a task until it is finished or something aborts it.** Deciding is rare
+and serial; carrying on is common, local and parallel.
+
+### 2.1 State, split two ways
+
+Splitting the state does not avoid congestion: in this design no thread waits on
+another, and the measured cost (1.1, point 2) comes from touching shared objects at all,
+which only the snapshot removes. The splits serve two other ends.
+
+**By who may write it: the write rules, for correctness and determinism.**
+
+| Rule | What | How it is written |
+|---|---|---|
+| **Owner only** | one person's own state: position, hunger, hp, fatigue, morale, sickness, load, the task's progress | in place, by the worker that steps that person; never contested |
+| **Additive delta** | practice, culture drift, lore, yields into the stores, the food ledger's lines | a delta into the chunk's buffer, summed in chunk order in COMMIT |
+| **Settled in COMMIT** | anything that must not go below zero or be taken twice: eating from the store, spending, a node's amount, a beast's hp, a bed | the worker reports a *request*; COMMIT grants it in `units` order against the live value and clamps (300 people each seeing 1 food in the snapshot must not eat 300) |
+| **Claims** | a tree, a bush, a site, a field, a target | taken in the serial DECIDE step and held for the task's life (as `sim.node_claims()` does now); since claims are serial, a thing is contested only when it runs out mid-task, which comes back as an event |
+
+**By how often it changes: the change-rate tiers, to keep the serial snapshot cheap.**
+Whatever runs on the main thread caps the speed-up, so the copy each turn must stay small.
+
+| Tier | What | Packed |
+|---|---|---|
+| **Static** | river segments (`D._sa/_sb/_sr` already), walls and gates, warmth sources, the cells buildings see, homes | when they change (`buildings_changed()`, `homes_changed()`, `sites_changed()`), not each turn |
+| **Global factors** | `hz.hunger_mult()`, `inv.mul("hunger")`, `soc.hunger_mult()`, traditions in force, cold rates, darkness, flood width, the configs' tuning numbers | once a turn: a few dozen numbers. Today `unit_needs()` asks for each of these per person |
+| **Per person** | the owner-only fields | once a turn: the only O(n) copy, and none at all once the fields live in the arrays (4) |
+
+### 2.2 A task
+
+A task is today's `u.job` with three things made explicit:
+
+- **Its claim**: what it holds (a node, a site, a bed, a target), taken when it is
+  decided and given back when it ends.
+- **Its progress**: a pure step, `(local, snapshot, dt) → (local', deltas, requests,
+  events)`: walk, chop, pick, eat, heal. Events are codes: `node_empty`, `arrived`,
+  `done`.
+- **Its abort conditions**: data, not code, in the shape the contracts use already
+  (`enemy_attack`, `hp_below_N%`): under attack, freezing, starving, flood, darkness for
+  day-only work, the target gone, the claim used up, and its time up (`max_duration`,
+  which ends the task rather than aborting it: section 7). Configured per task type in a
+  rules file; code provides the named conditions as kernels (section 4).
+
+Resuming after an abort stays as it is: `set_aside()` / `end_errand()` and `resume_job`.
+
+### 2.3 The turn
+
+```
+1. SNAPSHOT  (main thread)  pack the global factors and the per-person fields
+2. CHECK     (parallel)     everyone, every turn: does an abort condition hold? → reason or none
+3. APPLY     (main thread)  aborts, in units order: set_aside, react.trigger, release claims
+4. DECIDE    (main thread)  the free (task done or aborted): choose the next task, serially
+5. PROGRESS  (parallel)     everyone due this turn (LOD): step the task → own fields, deltas,
+                            requests, events
+6. COMMIT    (main thread)  sum the deltas in chunk order; grant the requests in units order,
+                            clamped; apply damage and the hard transitions it causes (death,
+                            flight) the same turn; handle events (node empty, done); births,
+                            deaths, spawns and removals; signals, log lines, popups in units order
+```
+
+- **Deciding stays serial and stays as it is.** In the 300-person profile `find_node` ran
+  1.7 times a tick and `hands_now` 1.2: a couple of decisions per tick out of 300. Each
+  decision sees the hands already counted, exactly as the Steward works today
+  (`society.choose_for()`, `set_to_work()`, `trade_pays()`), so the allocation rule
+  (the invisible hand, `docs/society.md`) is unchanged, and there is no herding (everyone
+  rushing to the same best-paid work from one snapshot).
+- **The snapshot is stale within a turn, on purpose.** Two people walking to the same
+  spot or drawing on the same node both see the state before the turn. Movement is not
+  exclusive, so that is harmless; what is exclusive goes through the "settled in COMMIT"
+  rule, and a thing used up becomes an event that the next CHECK turns into an abort.
+- **Reactions are one turn late.** "Someone screams, a neighbour runs to help" happens
+  one 0.05 s turn later. Fights become simultaneous: two fighters can kill each other in
+  the same turn.
+
+### 2.4 Level of detail
+
+Today a calm person is updated every `lod.every` ticks with that many times the step,
+and anything urgent (a hit sets `last_hit_t`, so `hot()`) makes them update every tick.
+In the turn the two halves are split:
+
+- **CHECK runs for everyone every turn**, whatever their LOD. It is cheap and parallel,
+  and an interrupt (attacked, hp below a line, the target gone, the flood) must not wait
+  up to `lod.every` turns.
+- **PROGRESS keeps the LOD rhythm**: a calm person is stepped every `lod.every` turns with
+  `dt × lod.every`, which suits continuous rates (hunger, walking, chopping). A person
+  whose CHECK found an abort, or who is `hot()`, is stepped every turn.
+
+## 3. Determinism
+
+The game must play the same from the same seed for any number of threads
+(`test_determinism`, `tools/replay.gd`).
+
+- **Kernels are pure**: they read the snapshot and their own person, write only their
+  chunk's outputs. Same floating-point operations in the same order give the same bits
+  (the probes confirmed it).
+- **Fixed chunks.** People are split into chunks of a fixed size (e.g. 64) whatever the
+  thread count. Each chunk sums its own deltas; COMMIT adds the chunk sums in chunk
+  order. Float addition depends on order, so this is what makes 1 thread and 8 threads
+  give the same game.
+- **No global RNG in a kernel.** Randomness comes from a hash of `(game seed, person id,
+  turn number)`, like the weapon knacks (`arms.gd`). The global `randf()` is used only
+  on the main thread.
+- **Everything with an order is on the main thread**: aborts, decisions, requests,
+  events, signals, deaths, in `units` order.
+- **A test** plays the same seeded game with `--threads=1` and `--threads=4` and compares
+  the save's hash day by day (as `tools/replay.gd` does). In the editor binary both run
+  at serial speed, but the threads are real, so the test checks the threading too.
+
+## 4. In GDScript
+
+- **Per-person fields as packed arrays.** Kernels read a structure of arrays
+  (`pos: PackedVector2Array`, `hunger: PackedFloat32Array`, `task: PackedInt32Array`...),
+  never `E.Unit`. Step 1 mirrors the fields each turn (pack in SNAPSHOT, unpack in
+  COMMIT); once the copy shows in the profile, the fields move into the arrays for good
+  and `E.Unit` reads them by index. Saving keeps working either way (the arrays are
+  lowercase script vars, so `save_game.gd` saves them).
+- **Packed arrays are values, not references.** `var a := hunger; a[i] = x` writes into
+  a copy, and the write is lost without an error; a getter that returns a packed array
+  returns a copy too. So a worker never writes into a shared packed array: each chunk
+  builds its own output arrays and stores them into a slot of a plain `Array` (a
+  reference type), `results[chunk] = out`, which COMMIT reads. Inputs are copied into
+  locals once per chunk, not per person.
+- **Indices are frozen for the turn.** A person's index is their place in `units` at
+  SNAPSHOT. Births, newcomers, deaths that remove someone from a list, spawns and the
+  predators' `filter()` all wait for COMMIT, so no index moves mid-turn. The tables that
+  rebuild themselves when a list changes (`unit_by_id()`, `node_by_id()`) are rebuilt
+  there, never inside a worker.
+- **Kernels are static functions** in their own scripts (`scripts/turn/*.gd`): no `sim`,
+  no `self` state, no `RULES[...]`. Their tuning numbers come in the snapshot, copied
+  once a turn from the configs, so the rules stay data (CLAUDE.md, configuration over
+  hardcoding).
+- **Intents, requests and outcomes are numbers**, not dictionaries: an action code, a
+  target id, amounts, an event code per person.
+
+### 4.1 The workers
+
+- **N persistent `Thread`s**, started with the sim and stopped in `sim.dispose()`
+  (`test_dispose` checks nothing is left; a stop flag, one post to each worker's start
+  semaphore, then `wait_to_finish()`).
+- **One phase at a time.** For CHECK and PROGRESS, the main thread sets the phase and the
+  snapshot, posts each worker's own *start* semaphore once, then waits on one *done*
+  semaphore N times. A worker runs the phase, posts *done* once, and waits on its start
+  semaphore again. No worker can run ahead into the next phase: it cannot start until
+  the main thread posts again, and the main thread posts only after all N are done.
+- **Chunks are assigned, not taken.** Worker `t` runs chunks `t, t+N, t+2N...`: no
+  shared counter, no mutex. Results go to fixed slots by chunk, so which worker ran a
+  chunk does not matter.
+- **How many.** `--threads=N` overrides; the default is the performance cores
+  (`OS.get_processor_count()` counts all cores, efficiency ones too, so leave a couple
+  for the main thread and the renderer: `max(1, cores - 2)`). `N = 1` runs the phases
+  inline on the main thread with no threads at all. In a debug build (`OS.is_debug_build()`:
+  the editor, the tests, the tools) the threads bring no speed (1.1, point 1); the
+  default there is 1, and the determinism test sets 4 explicitly. Headless and exported
+  builds use the same code.
+
+## 5. What it changes
+
+- **Replays.** PROGRESS reads the snapshot, not the state left by the person before, so
+  the replay fingerprints change once per migration step. Decisions keep their serial
+  behaviour, so the balance should move little: after each step run the metrics and the
+  balance canary (`tools/metrics.gd --baseline`), and write a new baseline if they hold.
+- **A game master** sees nothing new: the verbs (`story.run()`, `set_to_work`,
+  `react.trigger`) are main-thread calls applied between turns, and the signals come
+  out in COMMIT in a fixed order.
+- **Expected gain** (release build, 300–500 people): CHECK and PROGRESS are nearly all of
+  today's per-person cost (needs, warmth, cold, healing, movement, routing, `_night_rest`,
+  `hot()`). What stays serial is SNAPSHOT, DECIDE (a couple per turn), COMMIT, and the
+  systems that run once a turn (hazards, rivals, the director, the Steward). To be
+  measured, not promised: step 0 makes it measurable.
+
+## 6. Steps
+
+Each step: the replay fingerprints change once, the suite passes, a metrics run holds its
+bands, and the tick is timed in a release export against the same step's serial build.
+
+0. **A timing harness for the release build.** Release templates refuse `--path`,
+   `--main-pack` and `--script`, so `tools/perf.gd` cannot run there; the exported game
+   still reads its own arguments (`OS.get_cmdline_user_args()`). A `--bench=300,500
+   [--secs=10] [--threads=N]` flag in `main.gd` runs `perf.gd`'s measurement (seeded The
+   Ford grown to N people, warmed up, timed) and prints and quits. First numbers: today's
+   serial tick in the release build, the baseline every later step is compared with
+   (the editor's 14–16 ms at 300 and 23 ms at 500 are not comparable).
+1. **The frame.** The turn's phases in `_tick()`, the snapshot, the workers, fixed
+   chunks, delta sums and requests. Personal needs as the first kernel: hunger, warmth,
+   cold, healing, sickness. The food bite from the store becomes a request settled in
+   COMMIT. The determinism test (1 thread against 4).
+2. **Movement**: `step_move`, `approach`, routing over fords (`D.route`) and round walls
+   (`walls.gd`). Reads only static data, writes only the mover's position.
+3. **Abort conditions as data**: the night rest (`_night_rest`), freezing, starving,
+   attacked, flood (`weigh.hold_at_flood`), the target gone. CHECK runs them every turn;
+   APPLY calls the existing `set_aside()` and `react.trigger()`.
+4. **Work progress**: gather, build, field, tend, craft, hunt: claims held for the task's
+   life, yields and practice as deltas, takes from nodes as requests, "used up" and
+   "done" as events. The per-person fields move into the packed arrays for good.
+5. **What is left of `update_unit`** (life acts, festivals, children's play, reactions'
+   own steps) moved over one by one; then the predators and the deer as kernels of
+   their own.
+6. **The sim beside the drawing** (optional, later): the sim on its own thread,
+   publishing a packed snapshot that `world_view` draws from, and HUD and game-master
+   verbs queued between turns.
+
+## 7. Decisions (2026-11-30)
+
+The questions this design left open, and how they were settled.
+
+- **Tasks have a time limit.** No task runs until an abort happens to fire: stale
+  priorities would linger. Every task type has a `max_duration` (today's `shift_end`,
+  given by `give_shift()`), checked by CHECK like any other condition. Running out is an
+  **end**, not an abort: the task finishes its current step the way a shift does now (a
+  gatherer with a load brings it home first: `last_load`), then the person is free and
+  DECIDE gives them what is needed now. Long, multi-stage tasks (expeditions, contracts)
+  are re-weighed at each stage or after their `max_duration`, whichever comes first.
+- **Hard transitions happen in COMMIT, the same turn.** A one-turn delay is fine for
+  social reactions and ordinary aborts, but not for death or incapacitation. Damage is a
+  request (several attackers can hit the same person in a turn): COMMIT sums it in
+  `units` order, and a person at 0 hp is killed there (`kill_unit`), their claims
+  released and their task cleared. Hard stops that follow from the blow, such as fleeing
+  below the `flee_below` line or a child running, are set there too, not left for the
+  next CHECK. The next snapshot marks the person dead or fleeing, so no dead or downed
+  person runs a PROGRESS step.
+- **The global tier is read once a turn.** Prices and hands per need stay fresh in the
+  serial DECIDE step, as today. Every other global value comes from the turn's
+  snapshot. A value is made fresher (per decision, or mid-turn) only when a specific
+  rule shows it is needed: an oscillation or a stale-state bug in `tools/metrics.gd`'s
+  reports or the replays, recorded here when it happens.
