@@ -127,6 +127,9 @@ var walls: Walls # walls of any shape that block everyone but at their gates (wa
 ## The turn's parallel phases (turn/turn.gd, docs/turn_model.md): threads, not game state,
 ## so a _cache (not saved). `set_threads()` for a test or the command line.
 var _cache_turn: Turn
+## The runner of the turn's parallel phases (turn/turn.gd): for a rule that hands a kernel
+## its work (life.gd's bonds), and for set_threads().
+func turn() -> Turn: return _cache_turn
 var story: Story # the scenario's scripted events (none on a random map)
 var inv: Inventions # everyday inventions and the tribe's achievements
 var cult: Culture # the culture's events, tales and legendary people (culture.gd)

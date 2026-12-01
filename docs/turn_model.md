@@ -363,6 +363,19 @@ bands, and the tick is timed in a release export against the same step's serial 
    10.0, 16.6, 35.8). Left for later: `_free_slot()` looks at everyone (~290 µs a call);
    the bonds' pass is still ~20 ms every tenth tick at 1000 (its pairs, not the scan): a
    pure pair search, a candidate for a kernel.
+1e. **The bonds' pair search, the second kernel** (*done 2026-11-30*,
+   `scripts/turn/bonds.gd`, `life.pairs_of()`). Once a game second the bonds' pass finds,
+   for each working person, the first 8 working people within 150 with a higher id, in
+   the people grid's order, and grows their bonds: ~18 ms in one tick at 1000 people, a
+   stutter. Who is a candidate doesn't change while bonds are added, so every worker's
+   partners are found first, by the kernel, on the grid packed into flat arrays (cell by
+   cell, as `units_near_where` scans it), and the bonds are then applied serially in the
+   same order. The apply reads its config once for the pass and changes a bond inline
+   (`add_bond()`'s arithmetic). The same games (replay fingerprints unchanged), and
+   `test_turn_threads` checks the kernel's partners on 4 threads against the one-at-a-
+   time search for all 303 workers of a town (2208 pairs, the same, in the same order).
+   Release, 1000 people: the pass 18.2 ms → 11–12 ms on 1 thread → **7.9 ms on 8**
+   (the search 5.9 → 1.1–1.4 ms; what is left is packing and the serial apply).
 2. **Movement**: `step_move`, `approach`, routing over fords (`D.route`) and round walls
    (`walls.gd`). Reads only static data, writes only the mover's position.
 3. **Abort conditions as data**: the night rest (`_night_rest`), freezing, starving,

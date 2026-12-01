@@ -89,10 +89,13 @@ func set_bond(a: E.Unit, b: E.Unit, v: float) -> void:
 ## Change a bond (both ways), and tell the chronicle when a friendship or a feud begins.
 func add_bond(a: E.Unit, b: E.Unit, d: float) -> void:
 	if a == null or b == null or a == b: return
-	var bc: Dictionary = C["bonds"]
 	var was := bond(a, b)
 	set_bond(a, b, was + d)
-	var now := bond(a, b)
+	_bond_crossed(a, b, was, bond(a, b))
+
+## A bond went from `was` to `now`: tell the chronicle if a friendship or a feud began.
+func _bond_crossed(a: E.Unit, b: E.Unit, was: float, now: float) -> void:
+	var bc: Dictionary = C["bonds"]
 	if was < float(bc["friend_at"]) and now >= float(bc["friend_at"]):
 		sim.add_log(tr("%s and %s have become friends.") % [tr(a.name), tr(b.name)], "story", [a, b])
 		sim.remember(a, tr("became friends with %s on Day %d") % [tr(b.name), sim.day()], 4, "friend")
@@ -168,7 +171,11 @@ func update(dt: float) -> void:
 		_morale(u, step)
 		_meal_call(u)
 		_needs_talk(u)
-	_bond_tick(alive, step)
+	if sim._cache_parts_on:
+		var t0 := Time.get_ticks_usec()
+		_bond_tick(alive, step)
+		sim.part("  of life: the bonds' pass (once a second)", Time.get_ticks_usec() - t0)
+	else: _bond_tick(alive, step)
 	_watch_passers(alive)
 	_wanderers(alive)
 	_strife(alive, step)
@@ -276,23 +283,106 @@ func _bond_tick(alive: Array, step: float) -> void:
 	var working := {}
 	for u in workers: working[u.id] = true
 	for u in alive: u.company = 0
-	for a in workers: # (pairs near each other, from the sim's grid: never everyone against everyone)
+	var pairs := pairs_of(workers, near, working, max_near) # (pairs near each other, from the sim's grid: never everyone against everyone)
+	_apply_pairs(workers, pairs, b, step)
+
+## The bonds' pass over the pairs found: company counted, bonds grown between those at the
+## same work, the same fight or the same dance (in workers order, as always). The config's
+## numbers are read once for the pass and a bond's change is made inline (as add_bond(),
+## the same arithmetic): a town of a thousand has thousands of pairs a second.
+func _apply_pairs(workers: Array, pairs: Array, b: Dictionary, step: float) -> void:
+	var friend_at := float(b["friend_at"])
+	var rival_at := float(b["rival_at"])
+	var g_work := float(b["work"])
+	var g_fight := float(b["fight"])
+	var g_dance := float(b["festival"])
+	for wi in workers.size():
+		var a: E.Unit = workers[wi]
 		var ja: Dictionary = a.job
-		var partners: Array = _partners(a, near, working, max_near)
-		for o in partners:
+		var ta: String = ja.get("type", "")
+		var a_bonds: Dictionary = a.bonds
+		for o in pairs[wi]:
 			var jo: Dictionary = o.job
-			var v := bond(a, o)
-			if v >= float(b["friend_at"]) or kin(a, o):
+			var v := float(a_bonds.get(o.id, 0.0)) # (bond(a, o))
+			if v >= friend_at or a.parent_id == o.id or o.parent_id == a.id: # (a friend, or kin)
 				a.company += 1
 				o.company += 1
-			elif v <= float(b["rival_at"]):
+			elif v <= rival_at:
 				a.company -= 10
 				o.company -= 10
 			var gain := 0.0
-			if ja.get("type", "") == jo.get("type", ""): gain = float(b["work"])
-			if ja.get("type", "") == "attack" and ja.get("target_id", -1) == jo.get("target_id", -2): gain = float(b["fight"])
-			if a.doing == "dance" and o.doing == "dance": gain = float(b["festival"])
-			if gain > 0.0: add_bond(a, o, gain * step)
+			if ta == jo.get("type", ""): gain = g_work
+			if ta == "attack" and ja.get("target_id", -1) == jo.get("target_id", -2): gain = g_fight
+			if a.doing == "dance" and o.doing == "dance": gain = g_dance
+			if gain <= 0.0 or a == o: continue
+			var nv := clampf(v + gain * step, -100.0, 100.0) # (add_bond(a, o, gain * step): set_bond both ways)
+			a_bonds[o.id] = nv
+			o.bonds[a.id] = nv
+			if (v < friend_at and nv >= friend_at) or (v > rival_at and nv <= rival_at): _bond_crossed(a, o, v, nv)
+
+## For each of `workers`, their first `limit` working partners within `r` (as _partners()):
+## found all at once by the bonds kernel on the turn's threads (turn/bonds.gd), from the
+## grid packed into flat arrays: a dense town of a thousand has hundreds in reach of each
+## worker. Who is a candidate doesn't change while the bonds are added, so finding every
+## worker's partners first gives the same pairs as finding them one worker at a time.
+## `serial`: find them one at a time with _partners() (the reference the kernel is tested
+## against).
+const Bonds = preload("res://scripts/turn/bonds.gd")
+func pairs_of(workers: Array, r: float, working: Dictionary, limit: int, serial := false) -> Array:
+	var out: Array = []
+	if serial or workers.is_empty() or limit <= 0:
+		for a in workers: out.append(_partners(a, r, working, limit))
+		return out
+	var g: Dictionary = sim.units_grid()
+	var cell: float = sim.GRID
+	var gx0 := 0
+	var gy0 := 0
+	var gx1 := -1
+	var gy1 := -1
+	for k in g:
+		if gx1 < gx0:
+			gx0 = k.x
+			gx1 = k.x
+			gy0 = k.y
+			gy1 = k.y
+		gx0 = mini(gx0, k.x)
+		gx1 = maxi(gx1, k.x)
+		gy0 = mini(gy0, k.y)
+		gy1 = maxi(gy1, k.y)
+	var w := gx1 - gx0 + 1 if gx1 >= gx0 else 0
+	var h := gy1 - gy0 + 1 if gy1 >= gy0 else 0
+	var people: Array = [] # (the grid's people, cell by cell: what the kernel's indices point at)
+	var pos := PackedVector2Array()
+	var ids := PackedInt64Array()
+	var ok := PackedByteArray()
+	var start := PackedInt32Array()
+	start.resize(w * h + 1)
+	for cy in h:
+		for cx in w:
+			start[cy * w + cx] = people.size()
+			for o in g.get(Vector2i(cx + gx0, cy + gy0), []):
+				people.append(o)
+				pos.append(o.pos)
+				ids.append(o.id)
+				ok.append(1 if not o.dead and working.has(o.id) else 0)
+	start[w * h] = people.size()
+	var wpos := PackedVector2Array()
+	var wid := PackedInt64Array()
+	for a in workers:
+		wpos.append(a.pos)
+		wid.append(a.id)
+	var ctx := {"wpos": wpos, "wid": wid, "pos": pos, "id": ids, "ok": ok, "start": start,
+		"gx0": gx0, "gy0": gy0, "w": w, "h": h, "cell": cell, "r": r, "limit": limit}
+	var parts: Array = sim.turn().run(Bonds.partners, ctx, workers.size())
+	for part in parts:
+		var found: PackedInt32Array = part
+		for i in range(0, found.size(), limit):
+			var mine: Array = []
+			for k in range(i, i + limit):
+				if found[k] < 0: break
+				mine.append(people[found[k]])
+			out.append(mine)
+	return out
 
 ## The first `limit` working people within `r` of `a` with a higher id: what
 ## sim.units_near_where(a.pos, r, (o.id > a.id and working), limit) gives, in the same grid

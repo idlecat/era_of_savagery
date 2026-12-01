@@ -6045,6 +6045,23 @@ func test_turn_threads() -> void:
 	var turn = sim._cache_turn
 	for sm in sims: sm.dispose()
 	check(turn._cache_workers.is_empty(), "dispose() stops the worker threads")
+	# the bonds' pair search as a kernel: the same pairs as looking one worker at a time
+	var town = Bench.prepare(300)
+	town.turn().set_threads(4, true)
+	town._cache_in_tick = true # (as in the bonds' pass: the grid of the tick)
+	var workers: Array = town.living().filter(func(u): return u.role != "child")
+	var working := {}
+	for u in workers: working[u.id] = true
+	var fast: Array = town.life.pairs_of(workers, 150.0, working, 8)
+	var slow: Array = town.life.pairs_of(workers, 150.0, working, 8, true)
+	var same := fast.size() == slow.size()
+	var pairs := 0
+	for i in mini(fast.size(), slow.size()):
+		if fast[i] != slow[i]: same = false
+		pairs += slow[i].size()
+	town._cache_in_tick = false
+	check(same and pairs > 500, "the bonds kernel on 4 threads finds the same partners, in the same order, for each of %d workers (%d pairs)" % [workers.size(), pairs])
+	town.dispose()
 
 func test_people_memo() -> void:
 	print("\n== Who is at what, kept for the tick: the same as counting afresh ==")

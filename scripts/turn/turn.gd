@@ -72,6 +72,7 @@ func run(job: Callable, ctx: Dictionary, n: int) -> Array:
 	var t := spread(job, n)
 	var out := _run(job, ctx, n, t)
 	var us := Time.get_ticks_usec() - t0
+	if sim and sim._cache_parts_on: sim.part("  of all: kernel phases (%d threads)" % t, us)
 	_cache_us += us
 	_cache_runs += 1
 	if n > 0: # (what a person costs on one thread, smoothed: on t threads the phase took about 1/t of it)
