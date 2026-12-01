@@ -1738,6 +1738,36 @@ Measured: 8 seeds × 60 days 103 people (91). Seed 2 over 200 days:
 The methods now lift the curve (328 against 265), and both still climb at day 200 (about one
 person a day); neither is a city yet, and food is still what binds in both (its shortfall 1.0).
 
+### 14.39 Succession and schism; emergence measured (vision_plan.md phases 4 and 5, 2026-11-30)
+
+**Succession.** An office lost to a death or a departure (not a dismissal) is state:
+`sim.offices_lost`, read by the condition `vacant`. The state dilemma `succession` offers the
+late holder's kin (the blood inherits, ranked +10), the ablest (lore for the Steward, the
+hardest hitter for the War Chief; ranked -5) or an empty seat; the story action `appoint`
+fills it or puts the loss to rest. **Schism**: a tribe of 60 or more whose spirit is at least
+0.3 short splits over a prophet of a spiritual temper: a shrine of their own, one faith, or
+the faithful leave (`depart`). **The era dilemmas** keep their trigger (the methods found)
+and now name the need most short (`lacks`, society.gd shortfalls).
+
+**The divergence report** (`tools/metrics.gd --emergence`) reduces each game to its
+structure (shares of the hands in the second half, Gini, methods, log size, war) and compares
+groups of policy × land with seeds within a group. Three new policies differ in structure, not
+food: `commons` (heavy tribute, levy, judges, tillers), `households` (light tribute, plots,
+open markets, peace, foragers), `warlike` (hunters, war contracts, harsh courts). On a
+standard random map over 30 days, steppe and woodland, two seeds each: distance between
+groups 0.150, within 0.085, ratio 1.76 (bands: 0.05-0.6, at least 1.25). War and the Gini
+set the groups apart most: woodland games are raided (war 0.4-0.7), warlike games eat less of
+their hands in food (0.59-0.62 against commons' 0.71-0.72).
+
+**The stylized facts** on the same games: growth presses against the land holds (food short
+0.57 on days growth stalls, 0.30 when it grows), inequality grows with keep holds (corr
+0.97). Two fail, recorded and not tuned: food's share *rises* with methods in the first 30
+days (corr +0.40: the first methods come while the band is still building its homes, so the
+share of food climbs as shelter is met; the fact is about the long climb, which these games
+are too short to show), and richer games are raided *less* (corr -0.30 over 12 games: the
+land decides raids more than wealth here, and woodland games are both poorer and raided more).
+Order past face-to-face size is n/a: no game reached 150 in 30 days.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

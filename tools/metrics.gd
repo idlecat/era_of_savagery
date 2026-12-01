@@ -10,6 +10,12 @@
 ##     of director.json: nothing on disk changes)
 ##     [--baseline=res://tests/balance_baseline.json [--write-baseline]] (G2, the balance canary: compare each
 ##     policy's summary with the baseline and warn where a metric moved past its tolerance, or write it anew)
+##     [--lands=steppe,woodland] (on a random --map: every policy and seed is played on each of these
+##     lands, a group of its own in the divergence report)
+##     [--emergence] (VISION.md §4, vision_plan phase 5: the divergence report, how far games under
+##     different policies and lands grow apart in structure, against seed-to-seed noise, and the
+##     stylized-facts check, history's shapes in the games' daily samples; on CI each out of
+##     band is a warning annotation, never a failure)
 ##     [--jobs=N] (games played at once, each in its own Godot process; default: the machine's cores.
 ##     Every game starts from its own seed in a fresh process, so the numbers don't depend on N;
 ##     --jobs=1 plays them one after another in this process)
@@ -80,12 +86,14 @@ func _initialize() -> void:
 	var runs := int(a.get("runs", "4"))
 	var seed0 := int(a.get("seed", "1"))
 	var pols: Array = str(a.get("policies", "steward,hoarder,feaster")).split(",", false)
-	var games: Array = [] # [policy id, seed], in the report's order
+	var games: Array = [] # [policy id, seed, land], in the report's order
+	var lands: Array = str(a.get("lands", a.get("land", "random"))).split(",", false)
 	for pid in pols:
 		if _load_policy(pid).is_empty():
 			push_error("no policy tests/policies/%s.json" % pid)
 			continue
-		for i in runs: games.append([pid, seed0 + i])
+		for ld in lands:
+			for i in runs: games.append([pid, seed0 + i, ld])
 	if a.has("worker"):
 		_work(games)
 		return
@@ -94,7 +102,7 @@ func _initialize() -> void:
 	var rows: Array = _play_parallel(games, jobs) if jobs > 1 else _play_here(games)
 	_report(rows, pols)
 	if a.has("out"):
-		var keys: Array = rows[0].keys().filter(func(k): return not k in ["forecasts", "causes", "challenges", "society"]) if not rows.is_empty() else []
+		var keys: Array = rows[0].keys().filter(func(k): return not k in ["forecasts", "causes", "challenges", "society", "daily", "structure"]) if not rows.is_empty() else []
 		var csv := ",".join(keys) + "\n"
 		for r in rows: csv += ",".join(keys.map(func(k): return str(r[k]).replace(",", ";"))) + "\n"
 		var f := FileAccess.open(a["out"], FileAccess.WRITE)
@@ -107,9 +115,9 @@ func _initialize() -> void:
 func _play_here(games: Array) -> Array:
 	var rows: Array = []
 	for g in games:
-		var r := _play(_load_policy(g[0]), g[1])
+		var r := _play(_load_policy(g[0]), g[1], g[2])
 		rows.append(r)
-		print("  %s seed %d: %s" % [g[0], g[1], _short(r)])
+		print("  %s seed %d %s: %s" % [g[0], g[1], g[2], _short(r)])
 	return rows
 
 ## A worker (--worker=<file> --game=<index>): plays one game of the list and writes its row there.
@@ -119,7 +127,7 @@ func _work(games: Array) -> void:
 		push_error("metrics worker: no game %d" % i)
 		_end(1)
 		return
-	var r := _play(_load_policy(games[i][0]), games[i][1])
+	var r := _play(_load_policy(games[i][0]), games[i][1], games[i][2])
 	var f := FileAccess.open(a["worker"], FileAccess.WRITE)
 	f.store_var(r) # (binary: keeps the dictionaries' key order and the numbers' types, which the report reads)
 	f.close()
@@ -141,14 +149,14 @@ func _play_parallel(games: Array, jobs: int) -> Array:
 	var rows: Array = []
 	rows.resize(games.size())
 	Parallel.run("res://tools/metrics.gd", arg_lists, jobs, func(i: int, _ok: bool, text: String):
-		if text.strip_edges() != "": printerr("--- %s seed %d says:\n%s" % [games[i][0], games[i][1], text.strip_edges()])
+		if text.strip_edges() != "": printerr("--- %s seed %d %s says:\n%s" % [games[i][0], games[i][1], games[i][2], text.strip_edges()])
 		var f := FileAccess.open(files[i], FileAccess.READ)
 		if f:
 			rows[i] = f.get_var()
 			f.close()
 			DirAccess.remove_absolute(files[i])
-		if rows[i] is Dictionary: print("  %s seed %d: %s" % [games[i][0], games[i][1], _short(rows[i])])
-		else: push_error("metrics: %s seed %d gave no result (its worker failed)" % games[i]))
+		if rows[i] is Dictionary: print("  %s seed %d %s: %s" % [games[i][0], games[i][1], games[i][2], _short(rows[i])])
+		else: push_error("metrics: %s seed %d (%s) gave no result (its worker failed)" % games[i]))
 	DirAccess.remove_absolute(dir)
 	return rows.filter(func(r): return r is Dictionary)
 
@@ -159,10 +167,10 @@ func _load_policy(id: String) -> Dictionary:
 	return p if p is Dictionary else {}
 
 # ------------------------------------------------------------ one game
-func _play(pol: Dictionary, sd: int) -> Dictionary:
+func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 	var m: String = a.get("map", "the_ford")
 	Cultures.apply(a.get("culture", ""))
-	if MapGen.SIZES.has(m): MapGen.generate(m, int(a.get("tribes", "3")), sd, a.get("land", "random"))
+	if MapGen.SIZES.has(m): MapGen.generate(m, int(a.get("tribes", "3")), sd, land)
 	else: Scenarios.apply(m)
 	seed(sd)
 	var sim = Sim.new()
@@ -180,7 +188,7 @@ func _play(pol: Dictionary, sd: int) -> Dictionary:
 		for u in sim.living():
 			if u.role == "" and (best == null or u.lv("lore") > best.lv("lore")): best = u
 		if best: sim.appoint(best, "steward")
-	var r := {"policy": pol["id"], "seed": sd, "days": 0, "alive": 0, "deaths": 0, "deaths_d20": 0, "starved": 0, "killed": 0, "other_deaths": 0, "left": 0,
+	var r := {"policy": pol["id"], "seed": sd, "land": land if MapGen.SIZES.has(m) else m, "days": 0, "alive": 0, "deaths": 0, "deaths_d20": 0, "starved": 0, "killed": 0, "other_deaths": 0, "left": 0,
 		"near_miss": false, "sick_wave": false, "hungry_sick": false, "famine": false, "hungry_hours": 0.0, "min_food_frac": 1.0,
 		"dilemmas": 0, "feats": 0, "interrupts": 0, "crises": 0, "sealed": 0, "seal_refused": 0,
 		"pauses_per_hour": 0.0, "max_gap_days": 0.0, "era2_day": -1, "ranks": 0, "first_rank_day": -1, "craft_gate_day": -1, "causes": [],
@@ -206,6 +214,7 @@ func _play(pol: Dictionary, sd: int) -> Dictionary:
 	var dead_seen := {}
 	var nat := {"work": 0.0, "walk": 0.0, "empty": 0.0, "switches": 0, "stuck": 0, "night": 0.0, "night_up": 0.0, "person_days": 0.0, "u": {}, "kills": {}}
 	var soc := {"state": {}, "cols": {}, "src": {}, "pos": {}, "adult_s": 0.0, "pop_s": 0.0, "n": 0}
+	var daily: Array = [] # one sample a day: the emergence reports' series (_day_sample)
 	while sim.time < end_t and not sim.living().is_empty():
 		# the player's seat, played by the policy
 		if sim.pending_event != "":
@@ -225,6 +234,7 @@ func _play(pol: Dictionary, sd: int) -> Dictionary:
 		if not sim.improve.asking.is_empty(): sim.improve.choose(sim.improve.asking["options"][0], "")
 		if sim.day() != last_day:
 			last_day = sim.day()
+			_day_sample(sim, soc, daily)
 			_rules(sim, pol, rule_t)
 			var cp: Dictionary = pol.get("contracts", {})
 			if not cp.is_empty() and sim.time - last_seal >= float(cp.get("every_days", 3)) * D.DAY_LEN and not sim.contracts.list.any(func(c): return sim.contracts.is_running(c)):
@@ -288,6 +298,9 @@ func _play(pol: Dictionary, sd: int) -> Dictionary:
 	soc["tools"] = {"stock": float(sim.stock.get("tools", 0.0)), "cov": sim.soc.coverage_of("tools") if sim.soc.can_make("tools") else -1.0,
 		"mult": sim.soc.tool_mult("food"), "makers": sim.living().filter(func(u): return u.career == "toolmaker").size()}
 	r["society"] = soc
+	_day_sample(sim, soc, daily)
+	r["daily"] = daily
+	r["structure"] = _structure(sim, daily, r)
 	r["min_food_days"] = snappedf(float(r.get("min_food_days", 99.0)), 0.01)
 	r["short_hours"] = snappedf(float(r.get("short_hours", 0.0)), 0.1)
 	sim.dispose()
@@ -437,6 +450,9 @@ func _report(rows: Array, pols: Array) -> void:
 	_naturalness(rows, pols)
 	_society_report(rows, pols)
 	if a.has("baseline"): _baseline(summ)
+	if a.has("emergence"):
+		_divergence(rows)
+		_facts(rows)
 	var allc: Array = []
 	for r in rows: allc.append_array(r["forecasts"])
 	if not allc.is_empty():
@@ -717,3 +733,193 @@ func _naturalness(rows: Array, pols: Array) -> void:
 			var b: Array = NATURAL_BANDS[k]
 			parts.append("%s %.2f%s" % [k, v, "" if v >= b[0] and v <= b[1] else (" LOW" if v < b[0] else " HIGH")])
 		print("  %-8s %s" % [pid, ", ".join(parts)])
+
+# ------------------------------------------------------------ emergence (VISION.md §4, vision_plan phase 5)
+## The needs whose share of the hands the emergence reports read (config/society.json jobs columns).
+const NEED_COLS := ["food", "shelter_warmth", "health", "safety", "order", "knowledge", "comfort_spirit"]
+## How far apart games must grow (the divergence report): `between`, the mean distance of the
+## structure between games of different groups (policy x land); `ratio`, that over the mean
+## distance between games of one group (seeds alone): the policies and lands must matter more
+## than chance. Distances are root-mean-square over STRUCTURE's features, each 0..1.
+const DIVERGENCE_BANDS := {"between": [0.05, 0.6], "ratio": [1.25, 1e9]}
+## The structure a game ends with: shares of the hands (the second half's mean), the purses'
+## Gini, the methods held (of METHODS_FULL), the size (log, a thousand = 1), war (raids
+## suffered and wars sealed, w / (w + 3)).
+const STRUCTURE := ["food", "order", "safety", "knowledge", "comfort_spirit", "shelter_warmth", "gini", "methods", "size", "war"]
+const METHODS_FULL := 20.0
+## The fewest points a fact needs before it is judged (else n/a).
+const FACT_MIN := 5
+
+## One day's sample: size, methods, the share of the hands per need since the last sample
+## (from the society sample's running sums), the purses' Gini, the share households keep,
+## food's shortfall, wealth and the raids suffered so far.
+func _day_sample(sim, soc: Dictionary, daily: Array) -> void:
+	var cum: Dictionary = soc["cols"].duplicate()
+	var prev: Dictionary = daily[-1]["cum"] if not daily.is_empty() else {}
+	var d := {}
+	var tot := 0.0
+	for k in cum:
+		d[k] = float(cum[k]) - float(prev.get(k, 0.0))
+		tot += d[k]
+	var share := {}
+	for k in NEED_COLS: share[k] = float(d.get(k, 0.0)) / tot if tot > 0.0 else -1.0
+	var raided := 0
+	for id in sim.rivals.clans: raided += sim.rivals.clans[id].get("ledger", []).filter(func(e): return e["kind"] == "raided").size()
+	daily.append({"day": sim.day(), "pop": sim.living().size(), "methods": sim.techs.keys().filter(func(t): return sim.techs[t]).size(),
+		"share": share, "gini": sim.soc.gini(), "keep": sim.soc.keep_now(), "short_food": float(sim.soc.shortfalls().get("food", 0.0)),
+		"wealth": sim.soc.wealth(), "raided": raided, "cum": cum})
+
+## The game's structure at its end (STRUCTURE), each feature 0..1.
+func _structure(sim, daily: Array, r: Dictionary) -> Dictionary:
+	var half: Array = daily.slice(daily.size() / 2).filter(func(x): return float(x["share"]["food"]) >= 0.0)
+	var st := {}
+	for k in NEED_COLS:
+		var v := 0.0
+		for x in half: v += float(x["share"][k])
+		st[k] = v / maxf(1.0, half.size())
+	st["gini"] = sim.soc.gini()
+	st["methods"] = clampf(float(daily[-1]["methods"]) / METHODS_FULL, 0.0, 1.0) if not daily.is_empty() else 0.0
+	st["size"] = clampf(log(1.0 + r["alive"]) / log(1000.0), 0.0, 1.0)
+	var w: float = float(daily[-1]["raided"]) if not daily.is_empty() else 0.0
+	if pol_kind_war(r): w += float(r["sealed"]) # (a warlike policy's contracts are wars)
+	st["war"] = w / (w + 3.0)
+	return st
+
+## Whether this game's policy seals war contracts (its sealed contracts are wars).
+func pol_kind_war(r: Dictionary) -> bool:
+	return "war" in _load_policy(r["policy"]).get("contracts", {}).get("kinds", [])
+
+func _dist(x: Dictionary, y: Dictionary) -> float:
+	var t := 0.0
+	for k in STRUCTURE: t += pow(float(x[k]) - float(y[k]), 2.0)
+	return sqrt(t / STRUCTURE.size())
+
+## A warning annotation on CI, a line here (the emergence reports never fail a run).
+func _warn(title: String, text: String) -> void:
+	print("  <- " + text)
+	if OS.get_environment("GITHUB_ACTIONS") == "true": print("::warning title=%s::%s" % [title, text])
+
+## The divergence report (VISION.md §4): the structure of each group (policy x land), how far
+## apart the groups are against how far seeds alone set games apart, and the bands.
+func _divergence(rows: Array) -> void:
+	var rs: Array = rows.filter(func(r): return r.has("structure"))
+	var groups := {}
+	for r in rs:
+		var g := "%s/%s" % [r["policy"], r["land"]]
+		if not groups.has(g): groups[g] = []
+		groups[g].append(r)
+	print("\nDivergence (VISION.md §4): the structure each group ends with (mean of its runs)")
+	print("  %-22s %s" % ["group", "  ".join(STRUCTURE.map(func(k): return "%6s" % str(k).left(6)))])
+	for g in groups:
+		var line: Array = []
+		for k in STRUCTURE:
+			var v := 0.0
+			for r in groups[g]: v += float(r["structure"][k])
+			line.append("%6.2f" % (v / groups[g].size()))
+		print("  %-22s %s" % [g, "  ".join(line)])
+	var within := []
+	var between := []
+	for i in rs.size():
+		for j in range(i + 1, rs.size()):
+			var same: bool = rs[i]["policy"] == rs[j]["policy"] and rs[i]["land"] == rs[j]["land"]
+			(within if same else between).append(_dist(rs[i]["structure"], rs[j]["structure"]))
+	if groups.size() < 2 or between.is_empty():
+		print("  n/a: one group only (give several --policies or --lands)")
+		return
+	var mb: float = between.reduce(func(s, x): return s + x, 0.0) / between.size()
+	var mw: float = within.reduce(func(s, x): return s + x, 0.0) / within.size() if not within.is_empty() else -1.0
+	var ratio := mb / mw if mw > 0.0 else -1.0
+	print("  distance between groups %.3f (%d pairs), within a group %s (%d pairs): ratio %s" % [mb, between.size(), ("%.3f" % mw) if mw >= 0.0 else "n/a", within.size(), ("%.2f" % ratio) if ratio >= 0.0 else "n/a (one run a group)"])
+	var b: Array = DIVERGENCE_BANDS["between"]
+	if mb < b[0]: _warn("Divergence", "the groups end too alike: distance %.3f, band %.2f-%.2f (the rules too narrow, or a hidden script decides)" % [mb, b[0], b[1]])
+	elif mb > b[1]: _warn("Divergence", "the groups end too far apart: distance %.3f, band %.2f-%.2f" % [mb, b[0], b[1]])
+	else: print("  between groups: in band (%.2f-%.2f)" % [b[0], b[1]])
+	if ratio >= 0.0:
+		if ratio < float(DIVERGENCE_BANDS["ratio"][0]): _warn("Divergence", "policies and lands matter little more than chance: ratio %.2f, at least %.2f wanted" % [ratio, DIVERGENCE_BANDS["ratio"][0]])
+		else: print("  ratio: in band (at least %.2f)" % DIVERGENCE_BANDS["ratio"][0])
+
+## Pearson's correlation of two series (NAN with fewer than FACT_MIN points or no spread).
+func _corr(xs: Array, ys: Array) -> float:
+	var n := xs.size()
+	if n < FACT_MIN: return NAN
+	var mx := 0.0
+	var my := 0.0
+	for i in n:
+		mx += xs[i]
+		my += ys[i]
+	mx /= n
+	my /= n
+	var sxy := 0.0
+	var sxx := 0.0
+	var syy := 0.0
+	for i in n:
+		sxy += (xs[i] - mx) * (ys[i] - my)
+		sxx += pow(xs[i] - mx, 2.0)
+		syy += pow(ys[i] - my, 2.0)
+	if sxx < 1e-9 or syy < 1e-9: return NAN
+	return sxy / sqrt(sxx * syy)
+
+## The mean of the games' correlations of two daily series (NAN where none could be judged).
+func _mean_corr(rows: Array, fx: Callable, fy: Callable) -> Array:
+	var t := 0.0
+	var n := 0
+	for r in rows:
+		var ds: Array = r["daily"].filter(func(x): return float(x["share"]["food"]) >= 0.0)
+		var c := _corr(ds.map(fx), ds.map(fy))
+		if is_nan(c): continue
+		t += c
+		n += 1
+	return [t / n if n > 0 else NAN, n]
+
+## The stylized-facts check (VISION.md §4): history's shapes in the games' own daily samples.
+## Each fact holds, fails (a warning on CI) or is n/a where the games are too short to say.
+func _facts(rows: Array) -> void:
+	var rs: Array = rows.filter(func(r): return r.has("daily"))
+	print("\nStylized facts (VISION.md §4, over %d games):" % rs.size())
+	var facts: Array = []
+	# food's share of the hands falls as methods arrive
+	var f1 := _mean_corr(rs, func(x): return float(x["methods"]), func(x): return float(x["share"]["food"]))
+	facts.append(["food's share of the hands falls as methods arrive", "corr(methods, food share) %s in %d games" % [_f(f1[0]), f1[1]], NAN if is_nan(f1[0]) else (1.0 if f1[0] < 0.0 else 0.0)])
+	# order costs more past face-to-face size
+	var small: Array = []
+	var large: Array = []
+	for r in rs:
+		for x in r["daily"]:
+			if float(x["share"]["order"]) < 0.0: continue
+			if int(x["pop"]) < 50: small.append(float(x["share"]["order"]))
+			elif int(x["pop"]) >= 150: large.append(float(x["share"]["order"]))
+	var ok2 := NAN if small.size() < FACT_MIN or large.size() < FACT_MIN else (1.0 if _avg(large) > _avg(small) else 0.0)
+	facts.append(["order costs more past face-to-face size", "order's share under 50 people %s (%d days), past 150 %s (%d days)" % [_f(_avg(small)), small.size(), _f(_avg(large)), large.size()], ok2])
+	# growth presses against the land: food is shorter when growth stalls
+	var stalled: Array = []
+	var growing: Array = []
+	for r in rs:
+		var ds: Array = r["daily"]
+		for i in range(1, ds.size()):
+			(stalled if int(ds[i]["pop"]) <= int(ds[i - 1]["pop"]) else growing).append(float(ds[i]["short_food"]))
+	var ok3 := NAN if stalled.size() < FACT_MIN or growing.size() < FACT_MIN else (1.0 if _avg(stalled) > _avg(growing) else 0.0)
+	facts.append(["growth presses against the land", "food short %s on days growth stalls (%d), %s on days it grows (%d)" % [_f(_avg(stalled)), stalled.size(), _f(_avg(growing)), growing.size()], ok3])
+	# richer places draw raiders
+	var wx: Array = []
+	var ry: Array = []
+	for r in rs:
+		if r["daily"].is_empty(): continue
+		var w := 0.0
+		for x in r["daily"]: w += float(x["wealth"])
+		wx.append(w / r["daily"].size())
+		ry.append(float(r["daily"][-1]["raided"]) / maxf(1.0, float(r["days"])))
+	var c4 := _corr(wx, ry)
+	facts.append(["richer places draw raiders", "corr(wealth, raids a day) %s over %d games" % [_f(c4), wx.size()], NAN if is_nan(c4) else (1.0 if c4 > 0.0 else 0.0)])
+	# inequality grows with the share households keep
+	var f5 := _mean_corr(rs, func(x): return float(x["keep"]), func(x): return float(x["gini"]))
+	facts.append(["inequality grows with private keep", "corr(keep, Gini) %s in %d games" % [_f(f5[0]), f5[1]], NAN if is_nan(f5[0]) else (1.0 if f5[0] > 0.0 else 0.0)])
+	for f in facts:
+		var verdict := "n/a (too little to judge)" if is_nan(f[2]) else ("holds" if f[2] > 0.5 else "FAILS")
+		print("  %-50s %-10s %s" % [f[0], verdict, f[1]])
+		if verdict == "FAILS": _warn("Stylized fact", "%s fails: %s" % [f[0], f[1]])
+
+func _avg(xs: Array) -> float:
+	return xs.reduce(func(s, x): return s + x, 0.0) / xs.size() if not xs.is_empty() else NAN
+
+func _f(x: float) -> String:
+	return "n/a" if is_nan(x) else "%.2f" % x

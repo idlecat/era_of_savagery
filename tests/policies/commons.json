@@ -1,0 +1,12 @@
+{
+ "id": "commons",
+ "desc": "A tribe of the commons (phase 5, the divergence report): heavy tribute, the fields held in common, a levy for the public works and judges as soon as their methods allow; tillers, wary of the clans; the first option of every dilemma.",
+ "steward": true,
+ "dilemmas": "first",
+ "emergency": "first",
+ "rules": [
+  {"once": true, "set": {"tribute": "heavy", "way_of_life": "tillers"}},
+  {"once": true, "when": {"tech": "code"}, "set": {"labour": "levy"}},
+  {"once": true, "when": {"tech": "law"}, "set": {"courts": "judges"}}
+ ]
+}

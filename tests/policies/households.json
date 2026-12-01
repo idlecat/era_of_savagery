@@ -1,0 +1,12 @@
+{
+ "id": "households",
+ "desc": "A tribe of households (phase 5, the divergence report): light tribute, family plots, free labour and open markets as soon as their methods allow; foragers at peace with the clans; the last option of every dilemma.",
+ "steward": true,
+ "dilemmas": "last",
+ "emergency": "last",
+ "rules": [
+  {"once": true, "set": {"tribute": "light", "way_of_life": "foragers", "clans": "peace"}},
+  {"once": true, "when": {"tech": "plough"}, "set": {"land": "household"}},
+  {"once": true, "when": {"tech": "money"}, "set": {"markets": "open"}}
+ ]
+}

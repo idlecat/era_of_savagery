@@ -1,0 +1,12 @@
+{
+ "id": "warlike",
+ "desc": "A warlike tribe (phase 5, the divergence report): hunters, warlike toward the clans, harsh courts when law allows, every beast hunted; war contracts against the first clan met.",
+ "steward": true,
+ "dilemmas": "first",
+ "emergency": "first",
+ "contracts": {"every_days": 5, "kinds": ["war"], "directive": "Take what they have"},
+ "rules": [
+  {"once": true, "set": {"way_of_life": "hunters", "clans": "warlike", "hunt": "all"}},
+  {"once": true, "when": {"tech": "law"}, "set": {"courts": "harsh"}}
+ ]
+}

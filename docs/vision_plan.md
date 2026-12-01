@@ -160,6 +160,10 @@ it exists.
   dilemmas' fixed texts, and the done test: the town's ceiling (215) was a mispriced site,
   fixed 2026-11-30 (§14.38); seed 2 reaches 328 by day 200 (265 without the late methods),
   still climbing, not yet a city.*
+- *Succession and schism built 2026-11-30 (society.md §14.39): an office lost to a death or a
+  departure is the state `vacant`, and the succession fills it (the blood, the ablest, or
+  empty); a large tribe short of spirit splits over a prophet. An era's dawn names the need
+  most short. Still open: the done test, a city by policies and dilemmas alone.*
 
 **Phase 5: measure emergence.**
 - A **divergence report** in `tools/metrics.gd`: games under different policy sets
@@ -167,6 +171,10 @@ it exists.
   institutions held, size, wars). Bands for how far apart they must be.
 - A **stylized-facts check** (VISION.md §4) against the model's own runs.
 - Done when both run in CI beside the balance canary (warnings, not failures).
+- *Built 2026-11-30 (society.md §14.39): `tools/metrics.gd --emergence` (the divergence
+  report and five stylized facts; `--lands`), the policies `commons`, `households` and
+  `warlike`, and a CI step beside the canary that warns. First reading: the groups diverge
+  (ratio 1.76); food's share against methods and wealth against raids fail in 30-day games.*
 
 ## 6. Decisions still open
 

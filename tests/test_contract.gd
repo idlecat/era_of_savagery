@@ -6916,6 +6916,43 @@ func test_state_dilemmas() -> void:
 	check(sim._state_dilemma() != "strike", "and it does not come again at once")
 	# overpopulation waits for the food to run short
 	check(sim.RULES["triggers"]["overpop"].has("short"), "overpopulation is a condition on the state, not a size alone")
+	sim.stock["food"] = 0.0
+	sim.soc._cache_short_t = -99.0
+	var ev: String = str(sim.event_def("era2").get("text", ""))
+	check(not ev.contains("%") and ev.contains(sim.tr(sim.DILEMMAS["era2"]["lacks"]["food"])), "an era's dawn names what the tribe lacks most (%s)" % ev.left(120))
+	# succession: the Steward dies, their kin and the ablest may take the seat
+	var grown: Array = sim.living().filter(func(u): return u.role == "")
+	var holder = grown[0]
+	var kin = grown[1]
+	kin.parent_id = holder.id
+	check(sim.appoint(holder, "steward"), "a Steward is appointed")
+	check(not sim.story.holds({"vacant": "any"}), "a filled office is not vacant")
+	sim.dismiss("steward")
+	check(sim.lost_office() == "", "an office given up is not a succession")
+	sim.appoint(holder, "steward")
+	sim.kill_unit(holder, null)
+	check(sim.lost_office() == "steward" and sim.story.holds({"vacant": "steward"}), "the Steward's death leaves the seat lost")
+	check(sim._state_dilemma() == "succession", "the state raises the succession")
+	var sv: Dictionary = sim.event_def("succession")
+	check(not str(sv.get("text", "")).contains("%") and str(sv["text"]).contains(sim.tr(kin.name)), "it names the kin who would inherit")
+	var ranked0: float = sim.evo.culture["ranked"]
+	sim.resolve_event("succession", 0)
+	check(sim.vice["steward"] == kin.id and kin.title == "Steward", "the blood inherits the seat")
+	check(sim.evo.culture["ranked"] > ranked0 and sim.lost_office() == "", "offices in families rank the tribe, and the loss is put to rest")
+	sim.kill_unit(kin, null)
+	sim.resolve_event("succession", 2)
+	check(sim.vice["steward"] == -1 and sim.lost_office() == "", "the Council may leave the seat empty")
+	# schism: a large tribe short of spirit, the faithful round a prophet
+	var mystics: Array = sim.living().filter(func(u): return u.role == "").slice(0, 3)
+	for u in sim.living(): u.traits[0] = "devout" if u in mystics else "cautious"
+	for e in rl["state_dilemmas"]["list"]:
+		if e["id"] in ["strike", "land_dispute", "founding"]: e["when"] = {"pop": 9999}
+		if e["id"] == "schism": e["when"] = {"pop": 1}
+	check(sim._state_dilemma() == "schism", "the state raises a schism")
+	var n0: int = sim.living().size()
+	sim.resolve_event("schism", 2)
+	check(mystics.all(func(u): return u.role == "leaving"), "letting them go sends the faithful away (%d of %d)" % [mystics.filter(func(u): return u.role == "leaving").size(), mystics.size()])
+	check(sim.living().filter(func(u): return u.role != "leaving").size() == n0 - mystics.size(), "and nobody else")
 	sim.dispose()
 
 func homeless_id_for(sim, dwellers: Array):

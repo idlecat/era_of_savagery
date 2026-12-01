@@ -159,9 +159,12 @@
  "era2": {
   "title": "Dawn of the Tribe & Agrarian Era",
   "text": [
-   "New wisdom changes how the tribe lives, and not everyone is glad. %s",
+   "New wisdom changes how the tribe lives, and not everyone is glad. What it lacks most is %s. %s",
+   "lack",
    "voices"
   ],
+  "lacks": {"food": "food to last the winter", "warmth": "warm clothes", "shelter": "roofs for every family", "health": "healers", "safety": "protection from raiders and beasts", "order": "order among the families", "spirit": "faith", "comfort": "comforts", "labour": "good tools"},
+  "lack_none": "nothing it cannot bear",
   "voices": {
    "warrior": "\"Digging in the dirt? We are hunters!\"",
    "agrarian": "\"Full stores mean no hungry winters.\"",
@@ -254,9 +257,12 @@
  "era3": {
   "title": "Dawn of the Bronze & Mythic Era",
   "text": [
-   "Great works are now within reach, and the elders argue over what the tribe should become. %s",
+   "Great works are now within reach, and the elders argue over what the tribe should become. What it lacks most is %s. %s",
+   "lack",
    "voices"
   ],
+  "lacks": {"food": "food to last the winter", "warmth": "warm clothes", "shelter": "roofs for every family", "health": "healers", "safety": "protection from raiders and beasts", "order": "order among the families", "spirit": "faith", "comfort": "comforts", "labour": "good tools"},
+  "lack_none": "nothing it cannot bear",
   "voices": {
    "warrior": "\"Arm every hand and no beast will trouble us again!\"",
    "mystic": "\"Raise the great totems so the ancestors see us.\"",
@@ -930,5 +936,13 @@
   "text": ["%s's family has grown rich. They offer to raise a shrine for the whole tribe, if their name is carved on it for all to see.", "rich"],
   "options": [
    {"label": "Accept their gift", "desc": "A shrine is raised, and one family stands above the others.", "do": [{"lay_out": "totem_shrine", "reason": "a rich family raises a shrine for the tribe."}, {"culture": {"ranked": 3}}, {"mood": 2}], "result": "The shrine is laid out, and the family's name is carved on its post."},
-   {"label": "Refuse", "desc": "No family's name stands over the tribe's gods.", "do": [{"culture": {"ranked": -2}}, {"mood": -1}], "result": "The Council refuses. The family keeps its wealth, and its pride is wounded."}]}
+   {"label": "Refuse", "desc": "No family's name stands over the tribe's gods.", "do": [{"culture": {"ranked": -2}}, {"mood": -1}], "result": "The Council refuses. The family keeps its wealth, and its pride is wounded."}]},
+ "succession": {"_doc": "Raised by the state (rules.json state_dilemmas, condition vacant): the Steward or the War Chief died or left and the seat is empty. Vars: office, role, late, heir and heir_who (the late holder's kin who may take it), has_heir, able and able_who (the ablest: lore for the Steward, the hardest hitter for the War Chief), has_able.", "title": "An Empty Seat", "text": ["%s was %s of the tribe, and the seat is empty. Of their kin, %s would take it; the elders say %s is the ablest of us.", "late", "office", "heir", "able"], "options": [
+   {"label": "The blood inherits", "desc": "The late holder's kin takes the seat: offices pass in families. (Ranked +10)", "needs": {"var": "has_heir"}, "do": [{"appoint": "$role", "who": "$heir_who"}, {"culture": {"ranked": 10}}], "else_do": [{"appoint": "$role", "who": "$able_who"}], "result": ["The seat passes to %s's kin.", "late"]},
+   {"label": "The ablest is chosen", "desc": "The elders choose the one best fit for it. (Ranked -5)", "needs": {"var": "has_able"}, "do": [{"appoint": "$role", "who": "$able_who"}, {"culture": {"ranked": -5}}, {"mood": 1}], "else_do": [{"appoint": "$role"}], "result": ["The elders choose %s.", "able"]},
+   {"label": "Leave the seat empty", "desc": "The Council keeps the office for itself, for now.", "do": [{"appoint": "$role"}], "result": "The seat stays empty. The Council will choose when it is ready."}]},
+ "schism": {"_doc": "Raised by the state: the tribe is large and its spirit short (society.gd shortfalls). The faithful of a spiritual temper (temper) gather round a prophet, at most followers of them. Vars: prophet, n, followers (their ids), has_followers.", "title": "A New Faith", "temper": "mystic", "followers": 4, "text": ["The old rites no longer fill so many hearts. %s says the spirits speak to them alone, and %d families gather at their fire at night.", "prophet", "n"], "options": [
+   {"label": "Give them a shrine", "desc": "The new faith gets a place of its own within the tribe. (Spiritual +10)", "do": [{"lay_out": "totem_shrine", "reason": "the followers of a new faith raise their shrine."}, {"culture": {"spiritual": 10}}, {"mood": 2}], "result": "A shrine of the new faith is laid out. Two fires burn at the rites now."},
+   {"label": "One tribe, one faith", "desc": "The old rites are the tribe's, and the prophet is told to be silent. (Ranked +5, Spiritual -5)", "do": [{"culture": {"ranked": 5, "spiritual": -5}}, {"mood": -3}], "result": "The prophet is silenced. The faithful go to the old rites and say nothing."},
+   {"label": "Let them go", "desc": "The prophet and the faithful leave to found their own band.", "needs": {"var": "has_followers"}, "do": [{"depart": true, "who": "$followers"}, {"culture": {"spiritual": -5}}], "else_do": [{"mood": -1}], "result": ["%s leads the faithful away.", "prophet"]}]}
 }

@@ -65,6 +65,7 @@ var popups: Array = [] # {pos, text, color, t, life, big}
 var log_lines: Array = [] # {day, text, kind}
 var techs := {}
 var vice := {"steward": -1, "warchief": -1}
+var offices_lost := {} # role -> {"id", "day"}: the holder died or left and nobody has the seat yet (the succession dilemma's state)
 var steward_policy := "balanced"
 var flags := {}
 var llm_calls := 0
@@ -3172,6 +3173,7 @@ func appoint(u: E.Unit, role: String) -> bool:
 	var old := unit_by_id(vice[role]) # (the one replaced steps down)
 	if old: vacate(old)
 	vice[role] = u.id
+	offices_lost.erase(role)
 	u.title = "Steward" if role == "steward" else "War Chief"
 	remember(u, tr("was appointed %s of the tribe on Day %d") % [tr(u.title), day()], 7)
 	evo.drift("ranked", 8.0)
@@ -3284,8 +3286,47 @@ func dismiss(role: String) -> bool:
 ## and its title are cleared together.
 func vacate(u: E.Unit) -> void:
 	for k in vice:
-		if vice[k] == u.id: vice[k] = -1
+		if vice[k] == u.id:
+			vice[k] = -1
+			if u.dead or u.gone or u.role == "leaving": offices_lost[k] = {"id": u.id, "day": day()} # (lost, not dismissed: a succession)
 	u.title = ""
+
+## The office lost to a death or a departure and still empty ("" = none): the succession
+## dilemma's state, the condition `vacant`.
+func lost_office() -> String:
+	for k in vice:
+		if vice[k] < 0 and offices_lost.has(k): return k
+	return ""
+
+## Fill a lost office by the state's succession (story action `appoint`): u takes the seat, or
+## with u null the Council leaves it empty and the loss is put to rest. False if u may not take it.
+func succeed(role: String, u: E.Unit) -> bool:
+	if not vice.has(role): return false
+	if u == null:
+		offices_lost.erase(role)
+		return true
+	return appoint(u, role)
+
+## Who would succeed to a lost office: the late holder's kin who may take it (`heir`) and the
+## ablest grown-up who may (`able`: the best at lore for the Steward, the hardest hitter for
+## the War Chief). Either may be null.
+func successors(role: String) -> Dictionary:
+	var late := unit_by_id(int(offices_lost.get(role, {}).get("id", -1)))
+	var pool: Array = living().filter(func(u): return u.role == "" and appoint_block(u, role) == "")
+	var heir: E.Unit = null
+	if late:
+		for u in pool:
+			if u.parent_id == late.id or (late.parent_id >= 0 and (u.id == late.parent_id or u.parent_id == late.parent_id)):
+				heir = u
+				break
+	var able: E.Unit = null
+	if role == "warchief":
+		var hh := hardest_hitters(pool, 1)
+		able = hh[0] if not hh.is_empty() else null
+	else:
+		for u in pool:
+			if able == null or u.lv("lore") > able.lv("lore"): able = u
+	return {"late": late, "heir": heir, "able": able}
 
 ## Free for other work: no job, or only an idle act of everyday life (life.gd).
 func is_idle(u: E.Unit) -> bool: return u.job.is_empty() or u.job.get("type", "") == "life" or u.job.get("leisure", false) # (a pastime, a carving or rites taken up idly, is free time)
@@ -3823,8 +3864,34 @@ func _dilemma_vars(id: String) -> Dictionary:
 		v["sick_who"] = "id:%d" % sick.id if sick else ""
 		v["herb"] = tr(D.FINDS[herb]["name"]) if herb != "" else tr("healing plants")
 		v["elder"] = tr(elder.name) if elder else tr("The elders")
+	if id == "succession": # (the office lost and who could take it: sim.successors())
+		var role := lost_office()
+		var sc := successors(role) if role != "" else {}
+		v["role"] = role
+		v["office"] = tr("Steward" if role == "steward" else "War Chief")
+		v["late"] = tr(sc["late"].name) if sc.get("late") else tr("The last holder")
+		v["has_heir"] = sc.get("heir") != null
+		v["heir"] = tr(sc["heir"].name) if sc.get("heir") else tr("none")
+		v["heir_who"] = "id:%d" % sc["heir"].id if sc.get("heir") else ""
+		v["has_able"] = sc.get("able") != null
+		v["able"] = tr(sc["able"].name) if sc.get("able") else tr("none")
+		v["able_who"] = "id:%d" % sc["able"].id if sc.get("able") else ""
+	if id == "schism": # (the faithful who would follow a prophet out: grown-ups of a spiritual temper, the best at lore first)
+		var faithful: Array = living().filter(func(u): return u.role == "" and arch(u) == str(DILEMMAS[id].get("temper", "mystic")))
+		faithful.sort_custom(func(a, b): return a.lv("lore") > b.lv("lore") or (a.lv("lore") == b.lv("lore") and a.id < b.id))
+		faithful = faithful.slice(0, int(DILEMMAS[id].get("followers", 4)))
+		v["prophet"] = tr(faithful[0].name) if not faithful.is_empty() else tr("A seer")
+		v["n"] = faithful.size()
+		v["has_followers"] = not faithful.is_empty()
+		v["followers"] = "ids:" + ",".join(faithful.map(func(u): return str(u.id)))
 	if id in ["era2", "era3"]:
 		v["era"] = tr(D.ERA_NAMES[evo.era])
+		var lacks: Dictionary = DILEMMAS[id].get("lacks", {}) # (the binding constraint: the need most short, in the dilemma's words)
+		var sf: Dictionary = soc.shortfalls()
+		var worst := ""
+		for need in lacks:
+			if worst == "" or float(sf.get(need, 0.0)) > float(sf.get(worst, 0.0)): worst = need
+		v["lack"] = tr(lacks[worst]) if worst != "" and float(sf.get(worst, 0.0)) > 0.0 else tr(str(DILEMMAS[id].get("lack_none", "nothing it cannot bear")))
 		var voices: Array = []
 		var seen := {}
 		for u in living():

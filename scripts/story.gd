@@ -91,6 +91,9 @@ func holds(w: Dictionary) -> bool:
 		for pid in w["policy"]:
 			if str(sim.policy.chosen.get(pid, sim.policy.defs().get(pid, {}).get("default", ""))) != str(w["policy"][pid]): return false
 	if w.has("level") and (not str(w["level"]) in sim.levels() or sim.tier_index(sim.soc.level()) < sim.tier_index(str(w["level"]))): return false # (the village at least at this level of society.json levels)
+	if w.has("vacant"): # (an office lost to a death or a departure and still empty: "any", "steward" or "warchief")
+		var lo: String = sim.lost_office()
+		if lo == "" or (str(w["vacant"]) != "any" and lo != str(w["vacant"])): return false
 	if w.has("oxen") and sim.oxen < int(w["oxen"]): return false
 	if w.has("friend_any") and bool(w["friend_any"]) != sim.rivals.clans.keys().any(func(id): return sim.rivals.clans[id]["met"] and sim.rivals.stance(id) in ["Friendly", "Trusted", "Allied", "Vassal"]): return false
 	if w.has("outposts") and sim.contracts.list.filter(func(k): return k.kind == "settle" and k.status == "done").size() < int(w["outposts"]): return false
@@ -152,7 +155,7 @@ const ACTIONS := ["event", "log", "arg", "kind", "alert", "at", "level", "spawn"
 	"mood", "devotion", "insight", "culture", "invent", "boon", "remember", "who", "impact", "xp", "panic", "weather",
 	"react", "feat", "tale", "join", "great_flood", "open", "hurt", "chosen", "festival", "births", "newcomers", "from", "guests",
 	"relation", "reason", "clan", "raid", "raid_delay_days", "vassal", "relation_min", "relation_max", "clear_treaties",
-	"grudge", "peace_days", "clan_pop", "clan_era", "absorb", "sound", "morale", "bond", "with", "say", "depart", "prepare", "slaughter", "ledger", "wield", "arms_xp", "merge", "career", "lay_out", "move_out", "share_out", "policy", "choice"]
+	"grudge", "peace_days", "clan_pop", "clan_era", "absorb", "sound", "morale", "bond", "with", "say", "depart", "prepare", "slaughter", "ledger", "wield", "arms_xp", "merge", "career", "lay_out", "move_out", "share_out", "policy", "choice", "appoint"]
 
 ## What each action key and condition key takes. Input from outside (a scenario, a config,
 ## a game master) is checked against these before it runs: an action with a value of the wrong
@@ -165,13 +168,13 @@ const ACTION_TYPES := {"event": "str", "log": "text", "arg": "str", "kind": "str
 	"hurt": "num", "chosen": "num", "festival": "dict", "births": "num", "guests": "num", "relation": "num", "reason": "text",
 	"clan": "str", "raid": "any", "raid_delay_days": "num", "vassal": "num", "relation_min": "num", "relation_max": "num",
 	"clear_treaties": "any", "grudge": "text", "peace_days": "num", "clan_pop": "num", "clan_era": "num", "absorb": "any", "sound": "str", "morale": "num", "bond": "num",
-	"with": "str", "say": "text", "depart": "any", "prepare": "nums", "slaughter": "num", "ledger": "str", "wield": "str", "arms_xp": "nums", "merge": "any", "career": "str", "newcomers": "any", "from": "str", "lay_out": "str", "move_out": "num", "share_out": "num", "policy": "str", "choice": "str"}
+	"with": "str", "say": "text", "depart": "any", "prepare": "nums", "slaughter": "num", "ledger": "str", "wield": "str", "arms_xp": "nums", "merge": "any", "career": "str", "newcomers": "any", "from": "str", "lay_out": "str", "move_out": "num", "share_out": "num", "policy": "str", "choice": "str", "appoint": "str"}
 const COND_TYPES := {"contract": "any", "time": "num", "day": "num", "pop": "num", "flag": "str", "found": "str", "met_any": "bool",
 	"met": "str", "tech": "str", "invention": "str", "find": "str", "era": "num", "season": "str", "built": "str", "devotion": "num",
 	"mood": "num", "food_frac": "num", "homeless": "num", "village_full": "num", "beds_free_below": "any", "wood": "num", "fewer": "counts", "deaths": "num", "culture": "nums",
 	"after": "str", "told": "str", "joined": "str", "happened": "str", "oxen": "num", "friend_any": "bool", "outposts": "num", "pop_below": "num", "career": "str", "can_settle": "bool", "store_below": "any",
 	"standard": "num", "wealth": "num", "output": "num", "level": "str",
-	"short": "nums", "gini": "num", "keep_below": "num", "civic_below": "num", "policy": "dict"}
+	"short": "nums", "gini": "num", "keep_below": "num", "civic_below": "num", "policy": "dict", "vacant": "str"}
 
 static func _num_ok(v) -> bool:
 	return (v is int or v is float) and not is_nan(float(v)) and absf(float(v)) <= 1e6
@@ -345,6 +348,10 @@ func run(actions: Array, c, vars: Dictionary = {}) -> void:
 		if a.has("festival"): sim.folk.hold(a["festival"], vars)
 		if a.has("births"): sim.birth_timer += float(a["births"])
 		if a.has("lay_out"): sim.improve.order(str(a["lay_out"]), tr(str(a.get("reason", "")))) # (a building site where the Steward would put it)
+		if a.has("appoint"): # (a lost office filled: "who" takes it, or nobody does and the loss is put to rest; "$var" names a var)
+			var role := str(vars.get(str(a["appoint"]).substr(1), "")) if str(a["appoint"]).begins_with("$") else str(a["appoint"])
+			var ppl: Array = people(str(a["who"]), vars) if str(a.get("who", "")) not in ["", "all"] else [] # (never "everyone": one person or none)
+			sim.succeed(role, ppl[0] if not ppl.is_empty() else null)
 		if a.has("move_out"): sim.move_to(int(a["move_out"])) # (a family moves to settlement n of places_summary(), from the most crowded other)
 		if a.has("newcomers"): # (families come to live with us: a number or a var)
 			var nn := _num(a["newcomers"], vars)
