@@ -129,14 +129,16 @@ func _start_workers() -> void:
 	stop()
 	_cache_quit = false
 	_cache_done = Semaphore.new()
+	# Every semaphore is made before any worker starts, and each worker is handed its own:
+	# a worker that read it from _cache_start while the main thread was still appending to it
+	# could read it from memory the append had just moved (a crash, seen once in ~30 runs).
+	for w in threads() - 1: _cache_start.append(Semaphore.new())
 	for w in threads() - 1:
-		_cache_start.append(Semaphore.new())
 		var th := Thread.new()
 		_cache_workers.append(th)
-		th.start(_work.bind(w + 1))
+		th.start(_work.bind(w + 1, _cache_start[w]))
 
-func _work(w: int) -> void:
-	var sem: Semaphore = _cache_start[w - 1]
+func _work(w: int, sem: Semaphore) -> void:
 	while true:
 		sem.wait()
 		if _cache_quit: return

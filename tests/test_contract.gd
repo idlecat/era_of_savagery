@@ -6042,6 +6042,13 @@ func test_turn_threads() -> void:
 		var w: bool = sim.in_hut(u) or (not sim.out_of_fuel() and ph["warm"][i] == 1)
 		if w != sim.near_warmth(u): agree = false
 	check(agree and n >= 150, "the warmth phase says what near_warmth() says, for each of %d people" % n)
+	# the workers started and stopped again and again, at every count (their start once raced)
+	var same_warm := true
+	var ref_warm: PackedByteArray = sim._warmth_phase()["warm"]
+	for k in 60:
+		sim._cache_turn.set_threads(2 + k % 7, true)
+		if sim._warmth_phase()["warm"] != ref_warm: same_warm = false
+	check(same_warm, "workers started and stopped 60 times at 2 to 8 threads give the same answers, and nothing breaks")
 	var turn = sim._cache_turn
 	for sm in sims: sm.dispose()
 	check(turn._cache_workers.is_empty(), "dispose() stops the worker threads")
