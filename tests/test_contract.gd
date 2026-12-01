@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -163,8 +163,13 @@ func _run_parallel(chosen: Array, jobs: int) -> void:
 	Parallel.run("res://tests/test_contract.gd", arg_lists, jobs, func(i: int, ok: bool, text: String):
 		print("\n------ batch %d of %d: %s" % [i + 1, n, ", ".join(batches[i])])
 		print(text.strip_edges())
+		var script_errors := 0
 		for line in text.split("\n", false):
 			if line.strip_edges().begins_with("FAIL ") or "SCRIPT ERROR" in line: fails.append(line.strip_edges())
+			if "SCRIPT ERROR" in line: script_errors += 1
+		if script_errors > 0: # (a script that doesn't compile: its batch may still report no failure, so it counts here)
+			failures += 1
+			fails.append("FAIL batch %d (%s) printed %d script errors" % [i + 1, ", ".join(batches[i]), script_errors])
 		var file: String = arg_lists[i][0].trim_prefix("--worker=")
 		var f := FileAccess.open(file, FileAccess.READ)
 		var res = f.get_var() if f else null
@@ -6066,8 +6071,46 @@ func test_turn_threads() -> void:
 	for i in mini(fast.size(), slow.size()):
 		if fast[i] != slow[i]: same = false
 		pairs += slow[i].size()
-	town._cache_in_tick = false
 	check(same and pairs > 500, "the bonds kernel on 4 threads finds the same partners, in the same order, for each of %d workers (%d pairs)" % [workers.size(), pairs])
+	# the pass's inline apply against add_bond(): the same bonds and company, clamps and thresholds
+	# crossed (a big step: many reach a friendship, some the ±100 bound)
+	var b: Dictionary = town.life.C["bonds"]
+	var alive: Array = town.living()
+	for k in alive.size(): # (a spread of old bonds, some rivals: every branch is taken)
+		var u = alive[k]
+		for o in slow[k % slow.size()] if k < slow.size() else []: town.life.set_bond(u, o, float((u.id * 7 + o.id * 3) % 140 - 60))
+	var saved := {}
+	for u in alive: saved[u.id] = [u.bonds.duplicate(), u.company]
+	for step in [1.0, 40.0]:
+		for u in alive:
+			u.bonds = saved[u.id][0].duplicate()
+			u.company = 0
+		for wi in workers.size(): # (the reference: the pass as written before, one call per pair)
+			var a = workers[wi]
+			for o in slow[wi]:
+				var v: float = town.life.bond(a, o)
+				if v >= float(b["friend_at"]) or town.life.kin(a, o):
+					a.company += 1
+					o.company += 1
+				elif v <= float(b["rival_at"]):
+					a.company -= 10
+					o.company -= 10
+				var gain := 0.0
+				if a.job.get("type", "") == o.job.get("type", ""): gain = float(b["work"])
+				if a.job.get("type", "") == "attack" and a.job.get("target_id", -1) == o.job.get("target_id", -2): gain = float(b["fight"])
+				if a.doing == "dance" and o.doing == "dance": gain = float(b["festival"])
+				if gain > 0.0: town.life.add_bond(a, o, gain * step)
+		var ref := {}
+		for u in alive: ref[u.id] = [u.bonds.duplicate(), u.company]
+		for u in alive:
+			u.bonds = saved[u.id][0].duplicate()
+			u.company = 0
+		town.life._apply_pairs(workers, slow, b, step)
+		var differ := 0
+		for u in alive:
+			if u.bonds != ref[u.id][0] or u.company != ref[u.id][1]: differ += 1
+		check(differ == 0, "the bonds' pass gives what add_bond() gives, a step of %.0f (%d people differ)" % [step, differ])
+	town._cache_in_tick = false
 	town.dispose()
 
 func test_people_memo() -> void:
@@ -6079,6 +6122,21 @@ func test_people_memo() -> void:
 	check(hits >= 50, "a town of 300 asks again within a tick (%d answers kept)" % hits)
 	check(sim.soc._cache_memo_wrong == 0, "and every kept answer equals a fresh count (%d differed)" % sim.soc._cache_memo_wrong)
 	sim.dispose()
+
+## Every script of the game compiles: a parse error in one the suite only preloads (main.gd,
+## the HUD, the world view: headless tests never run them) is printed but stops nothing,
+## so it is looked for here (a script that failed to compile can't be instantiated).
+func test_scripts_compile() -> void:
+	print("\n== Every script of the game compiles ==")
+	var bad: Array = []
+	var n := 0
+	for dir in ["res://scripts", "res://scripts/turn", "res://scenarios", "res://tools"]:
+		for f in DirAccess.get_files_at(dir):
+			if not f.ends_with(".gd"): continue
+			var scr: Script = load(dir.path_join(f))
+			n += 1
+			if scr == null or not scr.can_instantiate(): bad.append(dir.path_join(f))
+	check(n > 50 and bad.is_empty(), "the %d scripts compile %s" % [n, str(bad)])
 
 ## A fingerprint of the whole simulation (its saved state, hashed).
 func _fp(sim) -> String:

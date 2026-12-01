@@ -130,8 +130,16 @@ func wanted() -> Array:
 		if not (sim.soc.plan_wants(r) if at_village else sim.story.holds(r.get("when", {}))): continue # (the society model: how many is the price's to say)
 		if not ring and site_for(r) == Vector2.INF: continue
 		out.append(r)
-	out.sort_custom(func(a, b): return sim.soc.build_price(a) > sim.soc.build_price(b)) # (the society model: the building whose need is least covered first; the list's order no longer decides)
-	return out
+	# (the society model: the building whose need is least covered first; the list's order no
+	# longer decides.) Each price is worked out once (it walks the buildings and counts the
+	# hands), then the entries are put in the order the same comparison gives.
+	var price: Array = []
+	for r in out: price.append(sim.soc.build_price(r))
+	var order: Array = range(out.size())
+	order.sort_custom(func(i, j): return price[i] > price[j])
+	var sorted: Array = []
+	for i in order: sorted.append(out[i])
+	return sorted
 
 ## For a road entry ({"road": level id, "cells": n}): the busiest trails near the village to
 ## make into that road ([] if none worth it, it can't be built or paid for yet, or a road is

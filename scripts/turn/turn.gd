@@ -7,6 +7,20 @@
 ## writes into a shared packed array (a packed array is a value: the write would land in a
 ## copy). Which thread ran a chunk changes nothing, so the game is the same for any count.
 ##
+## What the threads share, and why it is safe (keep it so):
+## - The chunks' outputs: one plain Array (`_cache_out`), sized before a phase starts, each
+##   slot written by exactly one thread (its chunk's). Never resize, append to or erase from
+##   it during a phase, and never use a Dictionary for it: those move memory another thread
+##   may be writing into.
+## - What a worker needs is set before it is woken and not changed until all are done
+##   (`_cache_job`, `_cache_ctx`, `_cache_n`, `_cache_active`); each worker is handed its own
+##   semaphore when it starts (not read from an array the main thread is growing: that
+##   raced, and crashed).
+## - A worker must return from its chunks: the main thread waits for every woken worker with
+##   no timeout. A GDScript error inside a kernel stops that call and leaves its chunk's
+##   output null (it doesn't throw), so the worker still reports done; a kernel that loops
+##   forever would freeze the game, not fail a test.
+##
 ## Threads: `threads()` workers in all, the main thread being one of them. The default is
 ## 1 in a debug build (the editor binary runs GDScript calls one at a time, §1.1: threads
 ## bring nothing there) and the cores less two in a release build; `--threads=N` on the
