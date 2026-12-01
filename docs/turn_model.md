@@ -531,6 +531,24 @@ Each phase leaves the game working and is checked before the next.
    any frame rate; the sim's cost a second halves at normal speed. Check: `--perf`, the
    look of walking at 60 fps, the replay of a game played through `main.gd` at two frame
    rates.
+   *Done 2026-11-30.* `main.gd` banks the frame's game time and ticks whole STEPs (at most
+   a tenth of a real second's worth a frame, as before; behind, no debt carried). People and
+   beasts are drawn gliding (`world_view.glide()`, `upos(u)`, `ppos(p)`): when the sim has
+   moved them, from where they are drawn to where they now are, over as long as the step
+   they were given (`E.Unit._cache_dt`: the tick, or several for someone out of danger), on
+   a picture clock (`world_view.clock` = the sim's time and the carry), so someone updated
+   every other tick still walks smoothly; a jump farther than `GLIDE_SNAP` is drawn at once.
+   Measured (editor build, 300 people): the sim's share of a frame 12 → 6.5 ms; the frame
+   rate followed only a little (38 → 40–47 fps, runs here vary by ~10 fps), because the
+   frame is now the main thread's other work. `--perf` now also prints the items' and
+   layers' own drawing (their `_draw`, which the engine runs after `_process`) and the
+   render thread's CPU. A frame at 300 people (editor build, ~22 ms): `world_view._process`
+   7.4 ms (tracking, glides, syncing items, choosing sprites), the sim 6.5, our drawing
+   callbacks 4.4 (people 1.8, ground effects 1.2, the labels' overlay 1.1, glow 0.2), the
+   engine's own canvas work ~3.5, the HUD 0.5; the render thread ~2 ms of CPU beside it. At
+   full Retina size the GPU's pixels add ~4 ms of waiting (a 640×360 window: 12.5 → 8 ms of
+   "engine"). So phase 3 takes the sim's ~6.5 ms off the main thread, and the rest of the
+   way to 60 fps is our own drawing: `world_view._process` first.
 2. **The capture, one thread.** `world_view` draws people from records captured once a
    frame, then the buildings and the rest; the sim untouched by DRAW. Check: screenshots
    identical to before (every `--demo`), `test_*` unchanged.

@@ -34,6 +34,10 @@ class Unit:
 			overflow = true
 			return
 		dirty.append(u)
+	## The step of game time their last update covered (the tick, or several for someone out of
+	## danger: rules.json lod): the drawing glides them to where it took them over as long
+	## (world_view.gd glide). Not saved: a _cache.
+	var _cache_dt := 0.05
 	var job: Dictionary = {}: # empty = idle
 		set(v):
 			job = v

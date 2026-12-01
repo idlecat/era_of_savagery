@@ -399,16 +399,17 @@ func _process(delta: float) -> void:
 	for u in sim.units:
 		if u.buried: continue # (a grave never moves: no need to track it every frame)
 		var uk := _ukey(u)
-		_track(uk, u.pos)
+		var dp := glide(uk, u.pos, u._cache_dt)
+		_track(uk, dp)
 		if u.face != null and not moving.get(uk, false): # standing and looking at something (life.gd)
-			var dv: Vector2 = iso(u.face) - iso(u.pos)
+			var dv: Vector2 = iso(u.face) - iso(dp)
 			if dv.length() > 2.0:
 				heading[uk] = dv.normalized()
 				facing[uk] = 1 if dv.x > 0 else -1
 	if sim.guardian and not sim.guardian.dead: _track("g", sim.guardian.pos)
 	attacking.clear()
 	for p in sim.predators:
-		_track("p%d" % p.id, p.pos)
+		_track("p%d" % p.id, glide("p%d" % p.id, p.pos, tick_step))
 		if p.dead or p.fled or p.fleeing or p.kind == "hunter" or p.kind == "trader": continue
 		for u in sim.units_near(p.pos, 26.0): # (the grid, not every person per beast)
 			if not u.dead and u.pos.distance_to(p.pos) < 26.0:
@@ -694,6 +695,45 @@ func _ukey(u) -> String:
 ## walking until they have stood for as many frames as the slowest of those strides, or their
 ## stride would stop and start (feet frozen while they glide) and, on the still frames, they
 ## would turn to what they look at (`u.face`) and seem to walk backwards.
+## The game time the picture shows (main.gd sets it each frame: the sim's time and how far
+## into the next tick the clock is), and where people and beasts are drawn: the sim ticks 20
+## times a game second (someone out of danger moves only every few), so each is drawn
+## gliding from where they were drawn to where their last step took them, over as long as
+## that step covered (`_cache_dt`), not jumping at each tick (docs/turn_model.md §8.5).
+var clock := 0.0
+## --perf: the items' own drawing (their _draw, run by the engine after _process), by kind:
+## microseconds and how many were drawn, since main.gd's last report.
+var draw_us := {}
+var draw_n := {}
+var _glides := {} # key -> [from, to, start (clock), length (game s)]
+var _drawn := {} # key -> where it is drawn this frame (glide())
+const GLIDE_SNAP := 60.0 # (a step farther than this is a jump: a load, a move by hand: drawn at once)
+
+## Where `key` is drawn this frame, now that the sim has it at `p` after a step of `dur`
+## game seconds: on its way there from where it was drawn. Called once a frame per key.
+func glide(key: String, p: Vector2, dur: float) -> Vector2:
+	var g = _glides.get(key)
+	if g == null or clock < g[2]: # (new, or the clock went back: a load, a restart)
+		_glides[key] = [p, p, clock, 0.0]
+		_drawn[key] = p
+		return p
+	var cur: Vector2 = g[1] if g[3] <= 0.0 else g[0].lerp(g[1], clampf((clock - g[2]) / g[3], 0.0, 1.0))
+	if g[1] != p:
+		if cur.distance_squared_to(p) > GLIDE_SNAP * GLIDE_SNAP:
+			cur = p
+			_glides[key] = [p, p, clock, 0.0]
+		else: _glides[key] = [cur, p, clock, maxf(dur, 0.001)]
+	_drawn[key] = cur
+	return cur
+
+## The sim's tick in game seconds (main.gd STEP, set by it): a beast steps every tick.
+var tick_step := 0.05
+
+## Where person `u` is drawn this frame (glide()); their place in the sim if not drawn yet.
+func upos(u) -> Vector2: return _drawn.get(_ukey(u), u.pos)
+## Where beast or clansman `p` is drawn this frame.
+func ppos(p) -> Vector2: return _drawn.get("p%d" % p.id, p.pos)
+
 var still_frames := {} # key -> frames since it last moved
 var _move_hold := 1 # (the frames a walker may stand and still walk: set once a frame)
 func _frame_move_hold() -> void:
@@ -856,7 +896,7 @@ func _sync_lights() -> void:
 			add_child(l)
 			lights[key] = l
 		var tl: PointLight2D = lights[key]
-		tl.position = iso(u.pos) - Vector2(0, 30)
+		tl.position = iso(upos(u)) - Vector2(0, 30)
 		tl.texture_scale = 110.0 / 256.0
 		tl.energy = 0.25 * sim.night_amt * (1.0 + 0.1 * sin(t * 13 + u.id)) # (a small flame: well under a bonfire's pool)
 	for id in lights.keys():
@@ -937,7 +977,7 @@ func draw_glow() -> void:
 			"smelter": r = 38.0
 		if r > 0: _halo(iso(st.pos) - Vector2(0, 10), r, (0.1 + 0.16 * night) * (1.0 + 0.1 * sin(t * 9 + st.id)))
 	for u in sim.units:
-		if _has_torch(u) and _in_view(u.pos): _halo(iso(u.pos) - Vector2(0, 30), 18.0, 0.06 + 0.1 * night)
+		if _has_torch(u) and _in_view(u.pos): _halo(iso(upos(u)) - Vector2(0, 30), 18.0, 0.06 + 0.1 * night)
 	_draw_fireflies()
 	_draw_hearths()
 
@@ -1014,10 +1054,10 @@ func draw_overlay() -> void:
 		if p.dead or p.fled or not sim.is_visible(p.pos): continue
 		if p.clan != "":
 			var cc: Color = sim.rivals.clans[p.clan]["color"]
-			_draw_label(iso(p.pos) + Vector2(0, -46), tr(p.name), 12, cc.lightened(0.45), true)
-			if p.hp < p.max_hp - 0.5: _bar(iso(p.pos) + Vector2(0, 6), 24, p.hp / p.max_hp, cc.lightened(0.2))
+			_draw_label(iso(ppos(p)) + Vector2(0, -46), tr(p.name), 12, cc.lightened(0.45), true)
+			if p.hp < p.max_hp - 0.5: _bar(iso(ppos(p)) + Vector2(0, 6), 24, p.hp / p.max_hp, cc.lightened(0.2))
 		else:
-			_bar(iso(p.pos) + Vector2(0, 8), 32, p.hp / p.max_hp, Color("#ff9b3a"))
+			_bar(iso(ppos(p)) + Vector2(0, 8), 32, p.hp / p.max_hp, Color("#ff9b3a"))
 	for s in sim.hunt.shots: # arrows and sling stones in flight (hunt.gd)
 		if not sim.is_visible(s["to"]): continue
 		var k: float = s["t"] / s["life"]
@@ -1041,7 +1081,7 @@ func draw_overlay() -> void:
 			var u = e[1]
 			var words: bool = words_left > 0 or e[0] < 0.0
 			if words: words_left -= 1
-			_speech(iso(u.pos) + Vector2(0, -66 if u.role != "child" else -52), u, u.say_until - sim.time, words, e[0] < 0.0)
+			_speech(iso(upos(u)) + Vector2(0, -66 if u.role != "child" else -52), u, u.say_until - sim.time, words, e[0] < 0.0)
 	var small_left := POPUP_CAP
 	for i in range(sim.popups.size() - 1, -1, -1): # (newest first: they win the room)
 		var p: Dictionary = sim.popups[i]
@@ -1384,7 +1424,7 @@ func _draw_nature() -> void:
 			ci.draw_circle(Vector2(x, y), 1.8 + fmod(i * 0.29, 1.8), Color(0.42, 0.4, 0.38, 0.8))
 
 func _draw_wolf(p) -> void:
-	var b := iso(p.pos)
+	var b := iso(ppos(p))
 	var key := "p%d" % p.id
 	var f: float = facing.get(key, 1)
 	var walk: bool = moving.get(key, false)
@@ -2536,7 +2576,7 @@ func _carried(u) -> bool:
 	return c != null and not c.dead and c.job.get("phase", "") in ["carry"] and c.job.get("body_id", -1) == u.id
 
 func _draw_unit(u) -> void:
-	var b := iso(u.pos)
+	var b := iso(upos(u))
 	_scale_about(b, FIG_SCALE)
 	if u.buried: return
 	if u.dead and _carried(u): # across the bearer's shoulders, crosswise to the way they walk
@@ -3006,7 +3046,7 @@ func _label_room(p: Vector2, text: String, size: int, force := false) -> bool:
 	return true
 
 func _unit_base(u) -> Vector2:
-	var b := iso(u.pos) * 1.0
+	var b := iso(upos(u)) * 1.0
 	if u.role == "child": b += Vector2(0, 14) # (smaller figure, lower label)
 	return b
 
@@ -3103,7 +3143,7 @@ func _say_icon(kind: String, c: Vector2, a: float) -> void:
 			ci.draw_circle(c + Vector2(0, 4.2), 1.5, hot)
 
 func _draw_pred(p) -> void:
-	var b := iso(p.pos)
+	var b := iso(ppos(p))
 	_scale_about(b, FIG_SCALE)
 	if p.raid: _ell_line(b, 20, 8, Color(1, 0.3, 0.2, 0.7), 2)
 	if p.clan != "":
@@ -3334,7 +3374,7 @@ func _box_select(r: Rect2, add: bool) -> void:
 	selected_struct = -1
 	if not add: selected = []
 	for u in sim.units:
-		if not u.dead and not sim.in_hut(u) and r.has_point(iso(u.pos) - Vector2(0, 15)) and u.id not in selected: selected.append(u.id)
+		if not u.dead and not sim.in_hut(u) and r.has_point(iso(upos(u)) - Vector2(0, 15)) and u.id not in selected: selected.append(u.id)
 	selection_changed.emit()
 
 ## Send the selected (non-contract) people to auto-explore.
@@ -3495,45 +3535,59 @@ class Item extends Node2D:
 	var pose := "" # a person's: the sprite sig was drawn with (_unit_pose)
 	var stale := false # out of the view when its picture changed: draw again once it is back
 	func _draw() -> void:
+		var t0 := Time.get_ticks_usec() if wv.perf else 0
 		wv.ci = self
 		draw_set_transform(-position)
 		wv.draw_item(kind, obj)
 		wv.ci = wv
+		if wv.perf:
+			wv.draw_us[kind] = int(wv.draw_us.get(kind, 0)) + Time.get_ticks_usec() - t0
+			wv.draw_n[kind] = int(wv.draw_n.get(kind, 0)) + 1
 
 class Ground extends Node2D:
 	var wv
 	func _draw() -> void:
+		var t0 := Time.get_ticks_usec() if wv.perf else 0
 		wv.ci = self
 		wv.draw_terrain()
 		wv.ci = wv
+		if wv.perf: wv.draw_us["draw_terrain"] = int(wv.draw_us.get("draw_terrain", 0)) + Time.get_ticks_usec() - t0
 
 class PlazaLayer extends Node2D:
 	var wv
 	func _draw() -> void:
+		var t0 := Time.get_ticks_usec() if wv.perf else 0
 		wv.ci = self
 		wv.draw_plazas()
 		wv.ci = wv
+		if wv.perf: wv.draw_us["draw_plazas"] = int(wv.draw_us.get("draw_plazas", 0)) + Time.get_ticks_usec() - t0
 
 class GroundFX extends Node2D:
 	var wv
 	func _draw() -> void:
+		var t0 := Time.get_ticks_usec() if wv.perf else 0
 		wv.ci = self
 		wv.draw_ground_fx()
 		wv.ci = wv
+		if wv.perf: wv.draw_us["draw_ground_fx"] = int(wv.draw_us.get("draw_ground_fx", 0)) + Time.get_ticks_usec() - t0
 
 class Glow extends Node2D:
 	var wv
 	func _draw() -> void:
+		var t0 := Time.get_ticks_usec() if wv.perf else 0
 		wv.ci = self
 		wv.draw_glow()
 		wv.ci = wv
+		if wv.perf: wv.draw_us["draw_glow"] = int(wv.draw_us.get("draw_glow", 0)) + Time.get_ticks_usec() - t0
 
 class Ghost extends Node2D:
 	var wv
 	func _draw() -> void:
+		var t0 := Time.get_ticks_usec() if wv.perf else 0
 		wv.ci = self
 		wv.draw_ghost()
 		wv.ci = wv
+		if wv.perf: wv.draw_us["draw_ghost"] = int(wv.draw_us.get("draw_ghost", 0)) + Time.get_ticks_usec() - t0
 
 ## Fog of war over everything in the world (labels, drawn by the Overlay above, stay readable).
 class Fog extends Node2D:
@@ -3546,9 +3600,11 @@ class Fog extends Node2D:
 class Overlay extends Node2D:
 	var wv
 	func _draw() -> void:
+		var t0 := Time.get_ticks_usec() if wv.perf else 0
 		wv.ci = self
 		wv.draw_overlay()
 		wv.ci = wv
+		if wv.perf: wv.draw_us["draw_overlay"] = int(wv.draw_us.get("draw_overlay", 0)) + Time.get_ticks_usec() - t0
 
 func draw_item(kind: int, obj) -> void:
 	match kind:
@@ -3699,7 +3755,7 @@ func _sync_items() -> void:
 		if u.buried: continue # (a grave's stone is drawn with the burial ground, not as a person)
 		var key := _ukey(u)
 		seen[key] = true
-		var sp := iso(u.pos)
+		var sp := iso(upos(u))
 		if not view.has_point(sp):
 			var off: Item = items.get(key) # (made when it comes into view: a town's offscreen people are many)
 			if off: off.stale = true # out of sight: its picture is drawn again when it comes back
@@ -3719,7 +3775,7 @@ func _sync_items() -> void:
 	for p in sim.predators:
 		var key := "p%d" % p.id
 		seen[key] = true
-		var it := _item(key, 3, p, iso(p.pos), true)
+		var it := _item(key, 3, p, iso(ppos(p)), true)
 		it.visible = not p.dead and not p.fled and sim.is_visible(p.pos)
 		_touch(it, 0)
 	if sim.guardian and not sim.guardian.dead:
@@ -3753,7 +3809,7 @@ func _draw_pick_marks() -> void:
 	for id in selected:
 		var u = sim.unit_by_id(id)
 		if u == null or u.dead or sim.in_hut(u) or not _in_view(u.pos): continue
-		var p := iso(u.pos) + Vector2(0, -72 + sin(t * 4.0 + u.id) * 3.0) # (just above the name label)
+		var p := iso(upos(u)) + Vector2(0, -72 + sin(t * 4.0 + u.id) * 3.0) # (just above the name label)
 		for w in [[5.0, Color(0, 0, 0, 0.4)], [2.6, SEL_COL]]:
 			ci.draw_polyline(PackedVector2Array([p + Vector2(-7, -5), p, p + Vector2(7, -5)]), w[1], w[0])
 

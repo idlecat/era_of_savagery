@@ -3230,9 +3230,13 @@ func _tick(dt: float) -> void:
 		var pj: String = ("people: " + str(u.job.get("type", "(no task)")) if not u.dead else "people: (dead)") if _cache_parts_on else ""
 		if lod > 1 and not hot(u): # (level of detail: out of danger, every lod-th tick with lod times the step; eating and pastimes coarser still)
 			var n: int = calm_lod if str(u.job.get("type", "")) in calm_jobs else lod
-			if (u.id + _cache_tick_n) % n == 0: update_unit(u, dt * n, w)
+			if (u.id + _cache_tick_n) % n == 0:
+				u._cache_dt = dt * n
+				update_unit(u, dt * n, w)
 			elif _cache_parts_on: pj = "people: (not due, LOD)"
-		else: update_unit(u, dt, w)
+		else:
+			u._cache_dt = dt
+			update_unit(u, dt, w)
 		if _cache_parts_on: part(pj, Time.get_ticks_usec() - pt)
 	if _cache_parts_on: _mark("PEOPLE (all, the loop)")
 	fog_t -= dt

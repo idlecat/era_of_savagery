@@ -32,6 +32,7 @@ var audio
 var settings := {} # what this world was made from (saved with the game)
 var autosave_day := 0
 var ready_done := false
+var _acc := 0.0 # game time not yet ticked (less than a STEP): the fixed step's carry
 
 ## Restart, Load and quitting free the old game (the sim and its sub-systems point at each
 ## other, so without this every restart kept the whole old world in memory).
@@ -187,15 +188,30 @@ func _process(delta: float) -> void:
 		_perf_t0 = now
 	if not ready_done: return
 	_autosave()
-	if sim.paused or hud.modal_open(): return
+	if sim.paused or hud.modal_open():
+		world.clock = sim.time + _acc
+		return
 	# A quiet night with the whole tribe asleep passes quickly; any alarm drops back to normal speed.
 	var ff: bool = sim.night_ff()
-	var dt: float = minf(delta, 0.1) * (maxf(sim.speed, NIGHT_FF) if ff else sim.speed) * sim.crisis.slow() # (emergency mode: slow motion)
-	var n := ceili(dt / STEP)
-	for i in n:
-		sim.tick(dt / n)
-		if sim.paused: break # an abort condition or event fired mid-frame
-		if ff and not sim.night_ff(): break
+	var mult: float = (maxf(sim.speed, NIGHT_FF) if ff else sim.speed) * sim.crisis.slow() # (emergency mode: slow motion)
+	# Fixed steps of STEP (docs/turn_model.md §8.5): the game time the frame took is banked and
+	# spent a whole tick at a time, the rest carried to the next frame, so the sim ticks 20
+	# times a game second at any frame rate (the same game at any frame rate) and the drawing
+	# glides people between their steps (world_view: clock, glide). At most a tenth of a
+	# real second of game time a frame, as before: a slow frame slows the game, not more ticks.
+	_acc += minf(delta, 0.1) * mult
+	var cap := maxi(1, ceili(0.1 * mult / STEP))
+	var k := 0
+	while _acc >= STEP and k < cap:
+		sim.tick(STEP)
+		_acc -= STEP
+		k += 1
+		if sim.paused or (ff and not sim.night_ff()): # an abort condition or event fired mid-frame; morning or an alarm ends the fast night
+			_acc = 0.0
+			break
+	if k == cap: _acc = minf(_acc, STEP) # (behind: no debt of ticks carried on)
+	world.clock = sim.time + _acc
+	world.tick_step = STEP
 	if perf: _perf_report(delta, now_us())
 
 func now_us() -> int: return Time.get_ticks_usec()
@@ -206,8 +222,16 @@ func _perf_report(delta: float, now: int) -> void:
 	if _perf_t < 1.0 or _perf_n == 0: return
 	var k := 0.001 / _perf_n # (the sums are microseconds over _perf_n frames: ms a frame)
 	var rest: float = (_perf_frame - _perf_tick - world.perf_us - hud.perf_us) * k # (the engine's own: rendering, and the rest of the frame)
-	print("perf: frame %.1f ms (%.0f fps) | sim ticks %.1f | world %.1f | hud %.1f | engine %.1f | people %d | draws %d | prims %d" % [_perf_frame * k, _perf_n / _perf_t, _perf_tick * k, world.perf_us * k, hud.perf_us * k, rest, sim.living().size(),
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true) # (the render's own cost: its CPU, submitting the draws, and its GPU)
+	print("perf: frame %.1f ms (%.0f fps) | sim ticks %.1f | world %.1f | hud %.1f | engine %.1f | render cpu %.1f gpu %.1f | people %d | draws %d | prims %d" % [_perf_frame * k, _perf_n / _perf_t, _perf_tick * k, world.perf_us * k, hud.perf_us * k, rest,
+		RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(vp), sim.living().size(),
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+	var kinds := ""
+	for kd in world.draw_us: kinds += " %s:%.1fms/%d" % [str(kd), float(world.draw_us[kd]) * k, int(world.draw_n.get(kd, 0)) / maxi(1, _perf_n)]
+	print("perf:   items drawn a frame (kind: ms / items):" + kinds)
+	world.draw_us = {}
+	world.draw_n = {}
 	_perf_t = 0.0
 	_perf_n = 0
 	_perf_frame = 0
