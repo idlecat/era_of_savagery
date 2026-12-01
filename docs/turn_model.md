@@ -587,7 +587,16 @@ a lighter form of phase 3 was built and measured, without the capture of 8.4:
   ~0.4) and the engine's own per-frame work for ~6000 canvas items (one per person, tree,
   building and stake, for the depth sort) with the wait for the render thread. A smaller
   window was not faster in the runs made (the machine was busy then: load average 15–22),
-  so the GPU's pixels are not the limit. The next lever is the number of canvas items.
+  so the GPU's pixels are not the limit.
+- **Not the canvas items either** (measured after, 2026-11-30, release, 300 people): the town
+  has ~2,800 canvas items, ~620 of them visible; hiding a whole kind of them each frame
+  (the decor chunks: ~2,300 of the ~6,000 draw calls; the trees and bushes; the people)
+  left the frame at ~20 ms. Nor vsync (`--disable-vsync`: ~20–22 ms). What is left, the
+  ~11 ms the main thread spends outside our scripts each frame, is the engine's own native
+  work or a wait inside it, and the release build has no symbols to say which (a `sample`
+  shows only addresses). Attributing it needs a symbolized engine build or the editor's
+  visual profiler. The machine was loaded by other work during these runs (load average
+  up to 38), so they should be repeated on a quiet machine before anything is built on them.
 
 ### 8.7 Open questions
 
