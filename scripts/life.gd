@@ -278,7 +278,7 @@ func _bond_tick(alive: Array, step: float) -> void:
 	for u in alive: u.company = 0
 	for a in workers: # (pairs near each other, from the sim's grid: never everyone against everyone)
 		var ja: Dictionary = a.job
-		var partners: Array = sim.units_near_where(a.pos, near, func(o): return o.id > a.id and working.has(o.id), max_near)
+		var partners: Array = _partners(a, near, working, max_near)
 		for o in partners:
 			var jo: Dictionary = o.job
 			var v := bond(a, o)
@@ -293,6 +293,30 @@ func _bond_tick(alive: Array, step: float) -> void:
 			if ja.get("type", "") == "attack" and ja.get("target_id", -1) == jo.get("target_id", -2): gain = float(b["fight"])
 			if a.doing == "dance" and o.doing == "dance": gain = float(b["festival"])
 			if gain > 0.0: add_bond(a, o, gain * step)
+
+## The first `limit` working people within `r` of `a` with a higher id: what
+## sim.units_near_where(a.pos, r, (o.id > a.id and working), limit) gives, in the same grid
+## order, scanned here without a callback per person (a dense town has hundreds in reach of
+## each worker, and the bond pass asks for every worker).
+func _partners(a: E.Unit, r: float, working: Dictionary, limit: int) -> Array:
+	var g: Dictionary = sim.units_grid()
+	var out: Array = []
+	if limit <= 0: return out
+	var p: Vector2 = a.pos
+	var aid: int = a.id
+	var r2 := r * r
+	var cell: float = sim.GRID
+	var x0 := floori((p.x - r) / cell)
+	var x1 := floori((p.x + r) / cell)
+	var y0 := floori((p.y - r) / cell)
+	var y1 := floori((p.y + r) / cell)
+	for x in range(x0, x1 + 1):
+		for y in range(y0, y1 + 1):
+			for o in g.get(Vector2i(x, y), []):
+				if o.dead or o.id <= aid or o.pos.distance_squared_to(p) > r2 or not working.has(o.id): continue
+				out.append(o)
+				if out.size() >= limit: return out
+	return out
 
 ## How much faster (or slower) this person works: spirits, weariness, company.
 func work_mult(u: E.Unit) -> float:

@@ -109,6 +109,7 @@ func _rank_up(u: E.Unit, skill: String) -> void:
 	var s: Dictionary = u.skills[skill]
 	s["xp"] = 0.0
 	s["lv"] += 1
+	levelled()
 	var r := rank(u, skill)
 	var t: String = tr(def(skill, r).get("title", r))
 	sim.popup(u.pos + Vector2(0, -40), tr(C["popup"]) % t, Color("#ffd36b"), true)
@@ -178,12 +179,24 @@ func gate(id: String) -> Dictionary: return C.get("gates", {}).get(id, {})
 ## True when someone living holds the gate's rank (whatever the `gates` switch says: for bonuses).
 var _cache_has := {} # gate id -> whether someone living holds it, this tick
 var _cache_has_t := -1.0
+## A gate nobody holds stays unheld until someone's skill level rises or someone joins: the
+## answer "nobody" is kept until then (gate id -> [_cache_lv_rev, units]), instead of
+## looking at everyone again each tick (a town where nobody holds a rank looked at all).
+var _cache_none := {}
+var _cache_lv_rev := 0
+## Call where a skill level rises (sim.gain_xp, a rank won or granted, a rite of passage).
+func levelled() -> void:
+	_cache_lv_rev += 1
 func tribe_has(id: String) -> bool:
 	if not sim.in_tick(): _cache_has_t = -1.0 # (outside a tick, a grant or a test may have changed it: look fresh)
 	if _cache_has_t != sim.time: # (asked every tick by the herd and the gates: look at everyone once a tick)
 		_cache_has_t = sim.time
 		_cache_has = {}
 	if _cache_has.has(id): return _cache_has[id]
+	var none_key := [_cache_lv_rev, sim.units.size()]
+	if sim.in_tick() and _cache_none.get(id, []) == none_key:
+		_cache_has[id] = false
+		return false
 	var g := gate(id)
 	var found := false
 	if not g.is_empty():
@@ -192,6 +205,8 @@ func tribe_has(id: String) -> bool:
 				found = true
 				break
 	_cache_has[id] = found
+	if found: _cache_none.erase(id)
+	else: _cache_none[id] = none_key
 	return found
 
 ## The tribe may do what the gate allows (someone living holds its rank, or gates are off).
@@ -230,6 +245,7 @@ func grant(uid: int, skill: String) -> bool:
 	if u == null or u.dead or not skill in D.SKILLS or next_rank(u, skill) == "": return false
 	var s: Dictionary = u.skills[skill]
 	s["lv"] = maxi(s["lv"], cap(u, skill))
+	levelled()
 	s["xp"] = sim.xp_need(s["lv"])
 	var t: Dictionary = def(skill, next_rank(u, skill)).get("trial", {})
 	if not t.is_empty() and not trial_progress(u, skill)["met"]: u.deeds[t.keys()[0]] = int(u.deeds.get(t.keys()[0], 0)) + int(t.values()[0])

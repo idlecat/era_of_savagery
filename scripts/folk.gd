@@ -164,7 +164,9 @@ func come_of_age(u: E.Unit) -> void:
 	u.def = 2
 	u.epithet = "Newcomer"
 	sim.set_job(u, {})
-	if sim.evo.has_trad("warrior_initiation"): u.skills["combat"]["lv"] += 1
+	if sim.evo.has_trad("warrior_initiation"):
+		u.skills["combat"]["lv"] += 1
+		sim.ranks.levelled()
 	sim.remember(u, tr("came of age before the whole tribe on Day %d") % sim.day(), 7)
 	sim.add_log(tr("%s comes of age. The tribe gathers at the fire to welcome a new grown member.") % tr(u.name), "story", [u])
 	sim.popup(u.pos + Vector2(0, -30), tr("%s comes of age!") % tr(u.name), Color("#ffd6f0"), true)

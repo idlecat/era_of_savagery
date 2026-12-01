@@ -350,6 +350,19 @@ bands, and the tick is timed in a release export against the same step's serial 
    into data-oriented form, not a move of a few pure functions. Until then the gains
    are serial: making the common reads cheaper (factors that are the same for everyone
    in a tick, computed once), as done above.
+1d. **Serial savings, the same games** (*done 2026-11-30*; replay fingerprints unchanged):
+   the finds' noticing looked at every person for each unknown find every half second
+   (finds × people: ~17 ms in one tick at 1000 people, a hitch), now only at those in the
+   cells round it, asked in units order so the chances are drawn the same; a rank nobody
+   holds is remembered as unheld until someone's skill level rises or someone joins
+   (`ranks.levelled()`), not looked for in everyone each tick; the effects' memo
+   (`inv._fold`, 1800 calls a tick) compares its sources as one packed int instead of
+   building an array per call; `hot()` reads its config once a tick; the bonds' pass
+   scans the grid without a callback per person (`life._partners()`, the same order as
+   `units_near_where`). Release: **8.9 ms at 300, 14.0 at 500, 28.5 at 1000** (step 0:
+   10.0, 16.6, 35.8). Left for later: `_free_slot()` looks at everyone (~290 µs a call);
+   the bonds' pass is still ~20 ms every tenth tick at 1000 (its pairs, not the scan): a
+   pure pair search, a candidate for a kernel.
 2. **Movement**: `step_move`, `approach`, routing over fords (`D.route`) and round walls
    (`walls.gd`). Reads only static data, writes only the mover's position.
 3. **Abort conditions as data**: the night rest (`_night_rest`), freezing, starving,

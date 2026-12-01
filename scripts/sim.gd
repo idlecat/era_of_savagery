@@ -556,11 +556,16 @@ func living() -> Array:
 ## lately hurt are updated every tick. lod_on = false (tests that count ticks) runs everyone every tick.
 var lod_on := true
 var _cache_tick_n := 0
+var _cache_hot_t := -1
+var _cache_hot_secs := 0.0
 func hot(u: E.Unit) -> bool:
 	if u.dead: return false
 	var j := u.job
 	if j.get("type", "") == "attack" or j.get("flee", false) or j.get("react", false) or j.get("crisis", false): return true
-	return time - u.last_hit_t < float(RULES["lod"]["hot_secs"])
+	if _cache_hot_t != _cache_serial or not _cache_in_tick: # (the config read once a tick: asked for everyone, every tick)
+		_cache_hot_t = _cache_serial if _cache_in_tick else -1
+		_cache_hot_secs = float(RULES["lod"]["hot_secs"])
+	return time - u.last_hit_t < _cache_hot_secs
 
 # A spatial grid of the living, rebuilt at most once per tick (lazily, when someone asks):
 # "who is near" without looking at everyone. Not saved (a _cache), it rebuilds itself.
@@ -593,6 +598,11 @@ func units_near(p: Vector2, r: float) -> Array:
 			for u in g.get(Vector2i(x, y), []):
 				if not u.dead and u.pos.distance_squared_to(p) <= r2: out.append(u)
 	return out
+
+## The spatial grid of the living behind units_near() (cell -> the living in it, in units
+## order; cells of GRID; positions as of the tick's start), read-only: for a rule that scans
+## it itself to spare a callback per person (life.gd's bonds), in the same order.
+func units_grid() -> Dictionary: return _grid()
 
 ## The first `limit` living within `r` of `p` for whom `ok` is true, scanned in the grid's
 ## order (a rule that only needs a few neighbours can stop early instead of listing them all).
@@ -1041,6 +1051,7 @@ func gain_xp(u: E.Unit, skill: String, amt: float) -> void:
 	while s["lv"] < top and s["xp"] >= xp_need(s["lv"]):
 		s["xp"] -= xp_need(s["lv"])
 		s["lv"] += 1
+		ranks.levelled()
 		reached = s["lv"] >= top
 		popup(u.pos + Vector2(0, -34), tr("LEVEL UP! %s Lv.%d") % [tr(D.SKILL_NAMES[skill]).split(" ")[0], s["lv"]], Color("#7ff0ff"))
 		if u.role == "contract": contracts.on_level(u)
@@ -1821,10 +1832,26 @@ func _finds_tick(dt: float) -> void:
 	find_t = 0.5
 	var rng_: float = float(DISC.get("range", 80))
 	var seek_rng: float = float(DISC.get("seek_range", 140))
-	for n in nodes:
+	var cell := maxf(rng_, seek_rng)
+	var grid := {} # (the people who could notice, by cell of the widest reach, in units order: each find asks only its own and the cells round it, never everyone)
+	for u in units:
+		if u.dead or u.sleeping or u.role == "child": continue
+		var k := Vector2i(floori(u.pos.x / cell), floori(u.pos.y / cell))
+		if grid.has(k): grid[k].append(u)
+		else: grid[k] = [u]
+	var order := {} # (a person's place in units: the near are asked in that order, as when everyone was)
+	for i in units.size(): order[units[i]] = i
+	for n in nodes if not grid.is_empty() else []:
 		if not D.FINDS.has(n.kind) or knows_find(n.kind) or not is_explored(n.pos): continue
-		for u in units: # (noticed by chance: skill, temperament and what they are doing count)
-			if u.dead or u.sleeping or u.role == "child": continue
+		var cx := floori(n.pos.x / cell)
+		var cy := floori(n.pos.y / cell)
+		var near: Array = []
+		for x in range(cx - 1, cx + 2):
+			for y in range(cy - 1, cy + 2): near.append_array(grid.get(Vector2i(x, y), []))
+		if near.is_empty(): continue
+		near.sort_custom(func(a, b): return order[a] < order[b])
+		for u in near: # (noticed by chance: skill, temperament and what they are doing count)
+			if u.dead or u.sleeping or u.role == "child": continue # (as they are now: a find just made may have changed it)
 			var seeking: bool = u.job.get("seek", "") != "" or u.job.get("type", "") == "explore" # (a scout is out looking)
 			var lim := seek_rng if seeking else rng_
 			if u.pos.distance_squared_to(n.pos) > lim * lim or not can_recognise(u, n.kind): continue

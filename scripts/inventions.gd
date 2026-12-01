@@ -149,7 +149,7 @@ func feat(kind: String, text: String, who: E.Unit = null, info := {}) -> void:
 ## The folds made so far (stat -> of -> {mul, add}), emptied when the sources change: a memo
 ## that rebuilds itself, so a _cache (not saved: the first question after loading makes it again).
 var _cache_fx := {}
-var _cache_fx_sig: Array = []
+var _cache_fx_sig = null # (_fold(): the sources' counts when the folds were made)
 
 func _sources() -> Array:
 	var out: Array = []
@@ -164,8 +164,15 @@ func _sources() -> Array:
 	return out
 
 func _fold(stat: String, of: String) -> Dictionary:
-	var sig: Array = [known.size(), sim.known_finds.size(), sim.cult.boons.size(), sim.policy.rev if sim.policy else 0, sim.techs.size()] # (any source changing folds again)
-	if sig != _cache_fx_sig:
+	# (any source changing folds again: the five counts packed in one int, 12 bits each, so
+	# asking costs no array; past 4095 of any, the old array is the signature)
+	var s1: int = known.size()
+	var s2: int = sim.known_finds.size()
+	var s3: int = sim.cult.boons.size()
+	var s4: int = sim.policy.rev if sim.policy else 0
+	var s5: int = sim.techs.size()
+	var sig = (s1 | (s2 << 12) | (s3 << 24) | (s4 << 36) | (s5 << 48)) if maxi(maxi(s1, s2), maxi(maxi(s3, s4), s5)) < 4096 and s4 >= 0 else [s1, s2, s3, s4, s5]
+	if typeof(sig) != typeof(_cache_fx_sig) or sig != _cache_fx_sig:
 		_cache_fx = {}
 		_cache_fx_sig = sig
 	var by_of: Dictionary = _cache_fx.get(stat, {})
