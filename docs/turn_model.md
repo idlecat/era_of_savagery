@@ -412,9 +412,9 @@ bands, and the tick is timed in a release export against the same step's serial 
 5. **What is left of `update_unit`** (life acts, festivals, children's play, reactions'
    own steps) moved over one by one; then the predators and the deer as kernels of
    their own.
-6. **The sim beside the drawing** (optional, later): the sim on its own thread,
-   publishing a packed snapshot that `world_view` draws from, and HUD and game-master
-   verbs queued between turns.
+6. **The sim beside the drawing**: the sim on its own thread. Designed in §8 below
+   (2026-11-30), after measuring the drawn game: the tick is a third of a frame, and the
+   frame is the tick, the drawing and the engine's rendering one after another.
 
 ## 7. Decisions (2026-11-30)
 
@@ -440,3 +440,116 @@ The questions this design left open, and how they were settled.
   snapshot. A value is made fresher (per decision, or mid-turn) only when a specific
   rule shows it is needed: an oscillation or a stale-state bug in `tools/metrics.gd`'s
   reports or the replays, recorded here when it happens.
+
+## 8. The sim beside the drawing (design, 2026-11-30)
+
+### 8.1 What the drawn game does now (measured)
+
+`--perf` on the game, a town of 300 (`--demo=town --people=300`), M1 Pro, release build:
+
+| Render thread | Frame | fps | Sim ticks | Our drawing (`world_view`) | HUD | The engine's own |
+|---|---|---|---|---|---|---|
+| main (Godot's default) | 31 ms | 32 | 9.6 ms | 5.1 ms | 0.6 ms | 15.8 ms |
+| its own (`thread_model.macos=2`, done) | 23.5 ms | 42 | 10.6 ms | 5.6 ms | 0.5 ms | 6.9 ms |
+
+(The editor binary, which runs GDScript slower: 26 → 38 fps.)
+
+- **The main thread does everything in turn**: input, the sim's ticks, the HUD, our drawing;
+  with the render thread on, the engine's rendering is the only part beside it.
+- **The tick is not fixed.** `main._process` runs `ceil(dt / STEP)` ticks of `dt / n`: at
+  least one tick every frame, of the frame's length. At 42 fps that is 42 ticks a second
+  where the design means 20 (CLAUDE.md: "a fixed 0.05 s step"), so the faster the
+  drawing, the more the sim costs; and the games depend on the frame rate (the tests and
+  tools tick 0.05 s, the game doesn't).
+- At 4x or in the night's fast-forward each frame runs several ticks (up to 0.1 s × speed of
+  game time): the frame waits for all of them, and the frame rate falls.
+
+### 8.2 The goal
+
+Each frame costs only what the main thread must do to draw; the sim ticks on its own core
+at a fixed 0.05 s, 20 times a game second, as fast as speed asks and no faster. A slow
+tick slows the game's clock, never the frame rate. The same seed plays the same game at any
+frame rate (now it doesn't).
+
+### 8.3 The frame
+
+```
+main thread                                    sim thread
+-----------                                    ----------
+SYNC (the sim is idle between ticks):
+  queued orders applied (HUD, game master)
+  the HUD reads the sim (as now)
+  CAPTURE: what the drawing needs, copied          (waiting)
+  the sim is given the game time to run      ---> TICK, TICK... (0.05 s each, for the
+DRAW from the capture (no sim reads):                 game time given, at most a cap)
+  world_view syncs its items, draws                <--- done: the sim is idle
+  (the engine renders on its own thread)
+```
+
+- **One rule makes it safe: the main thread touches the sim only in SYNC, and the sim
+  thread ticks only outside it.** No locks inside the rules, no shared reads while a tick
+  runs (§1.1: a shared object read by two threads collapses; a list resized under a reader
+  crashes).
+- **Interpolation.** Ticks come 20 times a game second, frames 40–60 times a real second:
+  each person is drawn between where they were at the last two ticks (the capture keeps
+  both), so movement stays smooth.
+- **Orders from outside wait for SYNC.** The HUD's buttons and a game master's verbs
+  (`story.run()`, `improve.order()`, `contracts.seal()`...) run in SYNC, when no tick is
+  running. Input events arrive at the start of a frame, before `_process`: either the
+  frame waits for the sim before input is handled, or handlers queue their call (a
+  Callable) for SYNC. Which one is the first open question (§8.6).
+- **Async LLM replies** (`llm_client.gd`, signals on the main thread) are orders too: they
+  run in SYNC.
+- **Saving** reads the whole sim: in SYNC.
+
+### 8.4 The capture
+
+What `world_view` reads while drawing, copied in SYNC, so that DRAW reads no sim:
+
+- **People**: a record per person of what their picture reads; `_unit_sig()` already lists
+  it (CLAUDE.md: "anything a villager's drawing reads must be in that signature"): place
+  (now and at the tick before), dead/buried/carried, indoors, asleep, hero, sick, doing,
+  role, title, load and its kind, the water load, an ox, the skills' levels, job type,
+  colour, hp for the bar, name, `say` (speech marks). `_draw_unit()` and its helpers then
+  read the record, not `E.Unit`.
+- **Buildings, nodes, walls, landmarks**: their items are redrawn only when their
+  signature changes (`_touch`): their records are copied when the sim's counters say they
+  changed (`structures_rev()`, the node tables), not every frame.
+- **The world's state**: time of day, season, weather, night, flood, darkness, fog and
+  wear arrays (already handed over as images), popups, the guardian, predators, the
+  rivals' people.
+- **Measured before building it**: the capture's cost in SYNC must stay well under the
+  tick's (a person's record is ~25 field reads: ~300 × 25 at well under a µs each).
+
+### 8.5 Phases
+
+Each phase leaves the game working and is checked before the next.
+
+1. **A fixed step.** `main.gd` ticks 0.05 s steps from an accumulator (the remainder
+   carried to the next frame), with a cap of ticks a frame; the drawing interpolates each
+   person's place between the last two ticks. Still one thread. The games become the same at
+   any frame rate; the sim's cost a second halves at normal speed. Check: `--perf`, the
+   look of walking at 60 fps, the replay of a game played through `main.gd` at two frame
+   rates.
+2. **The capture, one thread.** `world_view` draws people from records captured once a
+   frame, then the buildings and the rest; the sim untouched by DRAW. Check: screenshots
+   identical to before (every `--demo`), `test_*` unchanged.
+3. **The sim thread.** The ticks move to a persistent thread; SYNC and DRAW as in §8.3;
+   orders, LLM replies and saves in SYNC; `sim.dispose()` stops the thread. Check: `--perf`
+   (the frame = SYNC + DRAW), a long play at 4x and 12x, the suite, a test that plays the
+   same seed through the threaded loop and the plain one to the same fingerprint.
+
+### 8.6 Open questions
+
+- **Input before the sim is idle**: wait for the sim at the frame's start (simple; the wait
+  is short when the tick fits in the frame), or queue the HUD's sim calls (more
+  changes, but the HUD then speaks only in named operations, which is what a game master
+  needs anyway: CLAUDE.md, "ready for an LLM game master").
+- **The HUD's reads** (482 of them): they stay live, in SYNC. If the HUD grows costly in
+  SYNC, its panels could read a summary made in SYNC instead (`*.summary()` exist).
+- **Audio** (`audio.gd` listens to the sim's signals and reads state): signals emitted
+  on the sim thread must reach the main thread deferred, or be collected during the tick
+  and emitted in SYNC (the order kept).
+- **What the player sees is up to a tick old** (50 ms at 1x): a click lands on the drawn
+  picture, the order on the sim a moment later. The same as today within a frame or two.
+
