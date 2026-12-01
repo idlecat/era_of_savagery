@@ -38,7 +38,7 @@ var ready_done := false
 func _exit_tree() -> void:
 	if sim: sim.dispose()
 
-## `--bench=300,500 [--secs=10] [--walls]`: time the tick and quit, before anything of the
+## `--bench=300,500 [--secs=10] [--walls] [--threads=N]`: time the tick and quit, before anything of the
 ## game starts. The way to time an exported release build, which runs no tool scripts
 ## (tools/bench.gd, docs/turn_model.md step 0).
 func _bench() -> bool:
@@ -52,6 +52,8 @@ func _bench() -> bool:
 	return true
 
 func _ready() -> void:
+	for arg in OS.get_cmdline_user_args(): # (--threads=N: the turn's parallel phases on N threads, turn/turn.gd)
+		if arg.begins_with("--threads="): preload("res://scripts/turn/turn.gd").default_threads = int(arg.trim_prefix("--threads="))
 	if _bench(): return
 	randomize()
 	var lang := I.load_pref()

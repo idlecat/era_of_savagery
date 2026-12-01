@@ -8,6 +8,8 @@ extends RefCounted
 const Sim = preload("res://scripts/sim.gd")
 const D = preload("res://scripts/data.gd")
 const Scenarios = preload("res://scripts/scenarios.gd")
+const Turn = preload("res://scripts/turn/turn.gd")
+const Needs = preload("res://scripts/turn/needs.gd")
 
 ## A seeded town of `pop` people at work, warmed up (`walls`: a finished palisade round the
 ## town, with gates: every errand out of it goes through them or round it, walls.gd).
@@ -48,17 +50,64 @@ static func ticks(sim, secs: float) -> int:
 ## Mean ms of a tick with `pop` people over `secs` of game time.
 static func measure(pop: int, secs: float, walls := false) -> float:
 	var sim = prepare(pop, walls)
+	sim._cache_turn._cache_us = 0
 	var t0 := Time.get_ticks_usec()
 	var n := ticks(sim, secs)
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / n
+	last_phase_ms = sim._cache_turn._cache_us / 1000.0 / n
 	sim.dispose()
 	return ms
 
-## The game's `--bench=300,500 [--secs=10] [--walls]`: prints a line per population and
+## The time per tick measure() saw in the turn's parallel phases.
+static var last_phase_ms := 0.0
+
+## The game's `--bench=300,500 [--secs=10] [--walls] [--threads=N]`: prints a line per population and
 ## the kind of build (a release export runs GDScript faster than the editor binary, so
 ## only numbers of the same kind compare).
 static func run_cli(args: Dictionary) -> void:
-	print("bench: %s build, Godot %s, %d cores" % ["debug" if OS.is_debug_build() else "release", Engine.get_version_info()["string"], OS.get_processor_count()])
+	var t: int = Turn.auto_threads() if Turn.default_threads <= 0 else Turn.default_threads
+	print("bench: %s build, Godot %s, %d cores, %d threads" % ["debug" if OS.is_debug_build() else "release", Engine.get_version_info()["string"], OS.get_processor_count(), t])
 	for ps in str(args.get("bench", "300")).split(","):
 		var pop := int(ps)
-		print("pop %5d: %6.2f ms/tick" % [pop, measure(pop, float(args.get("secs", "10")), args.has("walls"))])
+		if args.has("phase"):
+			phase_cost(pop)
+			continue
+		var ms := measure(pop, float(args.get("secs", "10")), args.has("walls"))
+		print("pop %5d: %6.2f ms/tick (%.3f of it in parallel phases)" % [pop, ms, last_phase_ms])
+
+## `--phase`: what one of the turn's parallel phases costs on 1 thread and on the
+## default count, and what handing an empty phase to the threads costs (the floor a
+## kernel's work must beat to gain from threads).
+static func phase_cost(pop: int) -> void:
+	var sim = prepare(pop)
+	var turn = sim._cache_turn
+	var n := 400
+	for t in [1, Turn.auto_threads() if Turn.default_threads <= 0 else Turn.default_threads]:
+		turn.set_threads(t)
+		sim._warmth_phase() # (warm: the workers start, the tables are made)
+		var t0 := Time.get_ticks_usec()
+		for k in n: sim._warmth_phase()
+		var warm := (Time.get_ticks_usec() - t0) / 1000.0 / n
+		var people: int = sim.units.size()
+		t0 = Time.get_ticks_usec()
+		for k in n: turn.run(_nothing, {}, people)
+		var empty := (Time.get_ticks_usec() - t0) / 1000.0 / n
+		var ctx: Dictionary = sim._warm_packed().duplicate()
+		var pos := PackedVector2Array()
+		t0 = Time.get_ticks_usec()
+		for k in n:
+			pos = PackedVector2Array()
+			pos.resize(people)
+			var q := 0
+			for u in sim.units:
+				pos[q] = u.pos
+				q += 1
+		var pack := (Time.get_ticks_usec() - t0) / 1000.0 / n
+		ctx["pos"] = pos
+		t0 = Time.get_ticks_usec()
+		for k in n: turn.run(Needs.warmth, ctx, people)
+		var kern := (Time.get_ticks_usec() - t0) / 1000.0 / n
+		print("pop %5d, %d threads: warmth phase %.3f ms (packing %.3f, kernel %.3f), an empty phase %.3f ms" % [pop, t, warm, pack, kern, empty])
+	sim.dispose()
+
+static func _nothing(_ctx: Dictionary, lo: int, hi: int) -> int: return hi - lo

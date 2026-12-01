@@ -2,7 +2,7 @@
 ## every system on, and prints a fingerprint of the whole state now and then (save_game.gd's
 ## encoding of the sim, hashed): the same lines before and after a change mean the same games,
 ## bit for bit. Run it on both builds and diff the output.
-## $GODOT --headless --path . --script res://tools/replay.gd -- [--days=3] [--games=ford,town,winter,random,culture] [--dump=/path/dir] [--out=/path.txt]
+## $GODOT --headless --path . --script res://tools/replay.gd -- [--days=3] [--games=ford,town,winter,random,culture] [--dump=/path/dir] [--out=/path.txt] [--threads=N]
 ##   (--dump also writes the full state at the end of each game, to diff field by field)
 extends SceneTree
 const Sim = preload("res://scripts/sim.gd")
@@ -11,6 +11,7 @@ const Scenarios = preload("res://scripts/scenarios.gd")
 const MapGen = preload("res://scripts/mapgen.gd")
 const Cultures = preload("res://scripts/cultures.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
+const Turn = preload("res://scripts/turn/turn.gd")
 const STEP := 0.05
 const PRINT_EVERY := 1800 # ticks: a day
 
@@ -19,6 +20,7 @@ func _initialize() -> void:
 	for s in OS.get_cmdline_user_args():
 		var kv := s.trim_prefix("--").split("=", true, 1)
 		a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if a.has("threads"): Turn.default_threads = int(a["threads"]) # (the turn's phases on N threads: the same games for any N)
 	var days := float(a.get("days", 3.0))
 	var out := ""
 	for g in str(a.get("games", "ford,town,winter,random,culture")).split(",", false):

@@ -205,6 +205,15 @@ The game must play the same from the same seed for any number of threads
   the editor, the tests, the tools) the threads bring no speed (1.1, point 1); the
   default there is 1, and the determinism test sets 4 explicitly. Headless and exported
   builds use the same code.
+- **Only as many as the work is worth.** Waking cores costs more than it gains on small
+  work: in the release build at 300 people, a 0.08 ms phase spread over 8 threads made
+  the whole tick 0.5–0.7 ms *slower* (the phase itself took no longer: waking seven
+  cores each tick slows the main thread's work elsewhere in the tick; 2 threads did
+  not). So the runner measures each kernel's cost per person on one thread as it runs
+  and gives a phase one thread per `MIN_US_PER_THREAD` (150 µs) of it, at most the
+  thread count and the chunks, and wakes only those workers. A kernel's first run is on
+  one thread. The outputs are the same for any count, so a choice made from the clock
+  cannot change the game. `set_threads(n, true)` forces every phase onto `n` (the test).
 
 ## 5. What it changes
 
@@ -252,6 +261,34 @@ bands, and the tick is timed in a release export against the same step's serial 
    chunks, delta sums and requests. Personal needs as the first kernel: hunger, warmth,
    cold, healing, sickness. The food bite from the store becomes a request settled in
    COMMIT. The determinism test (1 thread against 4).
+
+   *Done 2026-11-30, the frame and the warmth kernel* (`scripts/turn/turn.gd`,
+   `scripts/turn/needs.gd`, `sim._warmth_phase()`, `test_turn_threads`):
+   - The runner as in §4.1, with the spread of the bullet above. `--threads=N` for the
+     game, `--bench` and `tools/replay.gd`.
+   - The first kernel is the part of a person's needs that is pure: whether they stand
+     within a fire's reach, worked out for everyone before anyone moves, on packed
+     arrays (the fire grid that `near_warmth()` keeps, as a packed copy). The rest of the
+     needs (eating from the store, herbs, cold and fever damage, healing, practice) stays
+     where it was, in the person's own serial step, which reads the phase's answer while
+     it still holds (same person, same place, no building changed since: else it asks
+     `near_warmth()` afresh). So eating and damage keep their order against everyone
+     else's work, and the games stay **the same to the last bit**: the replay
+     fingerprints (five games, three days) are unchanged at 1 thread and at 4, and
+     `test_turn_threads` plays a 150-person town on 1 and 4 forced threads to the same
+     hash. Moving eating to a COMMIT request is left for step 4, with the other takes
+     from shared stores.
+   - **Measured (release, 8+2 cores):** at 300 people the phase is 0.08 ms of a 10.1 ms
+     tick and stays on one thread (not worth spreading): the tick is unchanged from the
+     step-0 baseline. At 1000 people (35.8 ms a tick) the phase spreads to 2 threads, 0.30
+     → 0.18 ms.
+   - **What it taught:** the editor's profiler put `near_warmth` at 0.83 ms a tick at 300
+     people; in the release build the same work is 0.08 ms. The profiler's per-call
+     overhead swamps small functions (CLAUDE.md warns of it), so it is no guide to which
+     work is worth a kernel. Before choosing the next kernels, time the release tick by
+     its parts (the systems in `_tick()` and the parts of `update_unit()`, with
+     `Time.get_ticks_usec()` counters reported by `--bench`): a kernel pays only if its
+     work is a real share of the release tick.
 2. **Movement**: `step_move`, `approach`, routing over fords (`D.route`) and round walls
    (`walls.gd`). Reads only static data, writes only the mover's position.
 3. **Abort conditions as data**: the night rest (`_night_rest`), freezing, starving,

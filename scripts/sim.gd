@@ -32,6 +32,8 @@ const Arms = preload("res://scripts/arms.gd")
 const Life = preload("res://scripts/life.gd")
 const Challenges = preload("res://scripts/challenges.gd")
 const Scenarios = preload("res://scripts/scenarios.gd")
+const Turn = preload("res://scripts/turn/turn.gd")
+const Needs = preload("res://scripts/turn/needs.gd")
 
 signal contract_interrupted(contract)
 signal event_fired(event_id)
@@ -122,6 +124,9 @@ var crisis: Crisis # emergency mode: the chieftain's direct command in a crisis 
 var director: Director # paces the hardships (director.gd)
 var roads: Roads # trails that emerge from feet, and the roads the tribe builds (roads.gd)
 var walls: Walls # walls of any shape that block everyone but at their gates (walls.gd)
+## The turn's parallel phases (turn/turn.gd, docs/turn_model.md): threads, not game state,
+## so a _cache (not saved). `set_threads()` for a test or the command line.
+var _cache_turn: Turn
 var story: Story # the scenario's scripted events (none on a random map)
 var inv: Inventions # everyday inventions and the tribe's achievements
 var cult: Culture # the culture's events, tales and legendary people (culture.gd)
@@ -180,6 +185,8 @@ func _init() -> void:
 	director = Director.new(self)
 	roads = Roads.new(self)
 	walls = Walls.new(self)
+	_cache_turn = Turn.new()
+	_cache_turn.sim = self
 	Names.install() # (built names are translation keys: a loaded game needs them too)
 	story = Story.new(self)
 	inv = Inventions.new(self)
@@ -201,6 +208,7 @@ func loaded() -> void:
 	wear_changed()
 
 func dispose() -> void:
+	if _cache_turn: _cache_turn.stop() # (the worker threads first: they hold the runner)
 	for prop in get_property_list():
 		var v = get(prop["name"])
 		if v is Object and v != self and "sim" in v: v.set("sim", null)
@@ -803,6 +811,37 @@ var _cache_warm_cell := 1.0
 func near_warmth(u: E.Unit) -> bool:
 	if in_hut(u): return true
 	if out_of_fuel(): return false # (the fires have burned down: no wood to feed them)
+	_warm_index()
+	var c := Vector2i(floori(u.pos.x / _cache_warm_cell), floori(u.pos.y / _cache_warm_cell))
+	for s in _cache_warm.get(c, []):
+		var th: float = float(_cache_warm_reach.get(s.id, 0.0))
+		if th > 0.0 and s.pos.distance_squared_to(u.pos) < th * th: return true # (the reach now: it doubles with fire)
+	return false
+
+## The warmth phase of the turn (docs/turn_model.md step 1): who among `units` stands
+## within a fire's reach, by place, worked out on the turn's threads before anyone moves.
+## {"warm": PackedByteArray by place in units, "pos": where each stood, "rev": the
+## buildings' counter (structs_changed()) it was made at}. A person who has moved since, or a building changed
+## (a fire built or burnt mid-tick), is asked afresh by near_warmth(): the answers are the
+## same as asking each in turn.
+func _warmth_phase() -> Dictionary:
+	var pos := PackedVector2Array()
+	pos.resize(units.size())
+	var k := 0
+	for u in units:
+		pos[k] = u.pos
+		k += 1
+	var ctx := _warm_packed().duplicate() # (its arrays are shared, not copied: packed arrays copy on write)
+	ctx["pos"] = pos
+	var warm := PackedByteArray()
+	for part in _cache_turn.run(Needs.warmth, ctx, pos.size()): warm.append_array(part)
+	return {"warm": warm, "pos": pos, "rev": _cache_structs_n}
+
+## The fires' warmth by cell (near_warmth()'s tables), made again when the buildings change,
+## and the same as packed arrays for the warmth kernel (turn/needs.gd): "cell", "x0", "y0",
+## "w", "h", "start", "items", "fire", "reach".
+var _cache_warm_packed := {}
+func _warm_index() -> void:
 	var r := warm_reach()
 	var warm: Array = serving("warmth") # (also renews the building index)
 	if _cache_warm_t != _cache_built_t or not _lists_hold(): # (outside a tick or a hold: look afresh, as built_of() does)
@@ -826,11 +865,48 @@ func near_warmth(u: E.Unit) -> bool:
 					if _cache_warm.has(k): _cache_warm[k].append(s)
 					else: _cache_warm[k] = [s]
 		_cache_warm_reach = reach
-	var c := Vector2i(floori(u.pos.x / _cache_warm_cell), floori(u.pos.y / _cache_warm_cell))
-	for s in _cache_warm.get(c, []):
-		var th: float = float(_cache_warm_reach.get(s.id, 0.0))
-		if th > 0.0 and s.pos.distance_squared_to(u.pos) < th * th: return true # (the reach now: it doubles with fire)
-	return false
+		_cache_warm_packed = {}
+
+## near_warmth()'s tables as packed arrays (a grid of cells, each listing its fires), for
+## the warmth kernel; made when first asked after the tables change.
+func _warm_packed() -> Dictionary:
+	_warm_index()
+	if not _cache_warm_packed.is_empty(): return _cache_warm_packed
+	var fire := PackedVector2Array()
+	var reach := PackedFloat64Array()
+	var at := {} # building id -> its index in fire
+	var x0 := 0
+	var y0 := 0
+	var x1 := -1
+	var y1 := -1
+	for k in _cache_warm:
+		if x1 < x0: # (the first cell)
+			x0 = k.x
+			x1 = k.x
+			y0 = k.y
+			y1 = k.y
+		x0 = mini(x0, k.x)
+		x1 = maxi(x1, k.x)
+		y0 = mini(y0, k.y)
+		y1 = maxi(y1, k.y)
+	var w := x1 - x0 + 1 if x1 >= x0 else 0
+	var h := y1 - y0 + 1 if y1 >= y0 else 0
+	var start := PackedInt32Array()
+	start.resize(w * h + 1)
+	var items := PackedInt32Array()
+	for cy in h:
+		for cx in w:
+			start[cy * w + cx] = items.size()
+			for s in _cache_warm.get(Vector2i(cx + x0, cy + y0), []):
+				if not at.has(s.id):
+					at[s.id] = fire.size()
+					fire.append(s.pos)
+					reach.append(float(_cache_warm_reach.get(s.id, 0.0)))
+				items.append(at[s.id])
+	start[w * h] = items.size()
+	_cache_warm_packed = {"cell": _cache_warm_cell, "x0": x0, "y0": y0, "w": w, "h": h,
+		"start": start, "items": items, "fire": fire, "reach": reach}
+	return _cache_warm_packed
 
 ## A building's radius: a wall piece's half length, else its type's.
 func struct_r(s: E.Structure) -> float:
@@ -1150,12 +1226,14 @@ func find_node(res: String, from: Vector2, bank: int, max_dist: float, kinds: Ar
 	return best
 
 # ------------------------------------------------------------------ unit update
-func update_unit(u: E.Unit, dt: float) -> void:
+## `warm_at`: 1 or 0 if the turn's warmth phase already said whether `u` stands within a
+## fire's reach (by place alone: indoors and fuel are asked here), -1 to ask now.
+func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 	u.doing = ""
 	var indoors: bool = u.job.get("type", "") == "craft" or u.job.has("inside") # (a craft, or an idle chore done in the house)
 	if u.inside >= 0 and not indoors: u.inside = -1 # (indoors only while at that work)
 	if u.dead: return
-	unit_needs(u, dt)
+	unit_needs(u, dt, warm_at)
 	u.cd -= dt
 	u.xp_flush_t -= dt
 	if u.xp_acc >= 1 and u.xp_flush_t <= 0:
@@ -2657,7 +2735,8 @@ func unit_idle(u: E.Unit, dt: float) -> void:
 		go_to(u, u.wander_to)
 		step_move(u, dt, unit_speed(u) * 0.4)
 
-func unit_needs(u: E.Unit, dt: float) -> void:
+## `warm_at`: as update_unit()'s.
+func unit_needs(u: E.Unit, dt: float, warm_at := -1) -> void:
 	var sv: Dictionary = RULES["survival"]
 	var drain: float = float(sv["hunger_rate"]) * (float(sv["gluttonous"]) if u.has_trait("gluttonous") else 1.0) * (float(sv["shared_hearth"]) if evo.has_trad("shared_hearth") else 1.0) * hz.hunger_mult() * inv.mul("hunger") * soc.hunger_mult()
 	u.hunger -= drain * dt * (float(sv["child_hunger"]) if u.role == "child" else 1.0) + u.walked * WALK_HUNGER # long walks to work cost food
@@ -2671,7 +2750,7 @@ func unit_needs(u: E.Unit, dt: float) -> void:
 	if u.hunger <= 0:
 		u.hunger = 0
 		hurt_unit(u, float(sv["starving_damage"]) * dt, null)
-	var warm := near_warmth(u)
+	var warm := near_warmth(u) if warm_at < 0 else (in_hut(u) or (not out_of_fuel() and warm_at == 1))
 	if warm and night_amt > 0.5: evo.practice(u, "hearth", dt)
 	var cold := hz.cold_rate(u, warm)
 	var hl: Dictionary = RULES["healing"]
@@ -3033,11 +3112,19 @@ func _tick(dt: float) -> void:
 	var lod := int(RULES["lod"]["every"]) if lod_on else 1
 	var calm_lod := int(RULES["lod"].get("calm_every", lod)) if lod_on else 1
 	var calm_jobs: Array = RULES["lod"].get("calm_jobs", [])
+	var ph := _warmth_phase()
+	var at: PackedByteArray = ph["warm"]
+	var at_pos: PackedVector2Array = ph["pos"]
+	var at_rev: int = ph["rev"]
+	var i := -1
 	for u in units:
+		i += 1
+		var w := -1 # (the phase's answer, while it still holds: same person, same place, same fires)
+		if i < at.size() and u.pos == at_pos[i] and _cache_structs_n == at_rev and units[i] == u: w = at[i]
 		if lod > 1 and not hot(u): # (level of detail: out of danger, every lod-th tick with lod times the step; eating and pastimes coarser still)
 			var n: int = calm_lod if str(u.job.get("type", "")) in calm_jobs else lod
-			if (u.id + _cache_tick_n) % n == 0: update_unit(u, dt * n)
-		else: update_unit(u, dt)
+			if (u.id + _cache_tick_n) % n == 0: update_unit(u, dt * n, w)
+		else: update_unit(u, dt, w)
 	fog_t -= dt
 	if fog_t <= 0:
 		fog_t = 0.2
