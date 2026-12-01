@@ -328,6 +328,28 @@ bands, and the tick is timed in a release export against the same step's serial 
      a count kept from change to change lists its keys in another order than one made
      afresh, which changed the bytes of the save but not the game (checked by dumping the
      state of both builds and comparing it as values: equal).
+1c. **Inside a task's step** (*2026-11-30*, temporary timers inside `_do_gather`, and
+   the longest span of each part now printed by `--parts`). A gather step is ~55–68 µs
+   (debug) with no single hotspot: walking up to the node (`approach`) 18 µs, the work
+   rate (the person's skill, tools, the nine factors of `work_mul`, the gather
+   multiplier) 19 µs, needs 9 µs, the spot 6, re-weighing 3, the checks 3, `practice()`
+   5–10. Each piece is a handful of method calls reading shared state (the sim, a
+   sub-system, a config dictionary), which is the kind of work §1.1 found cannot run on
+   threads in GDScript. Some averages were swollen by rare long spans: one breakthrough
+   inside `practice()` took 19 ms, and made the average practice call look like 35 µs
+   when it is 3–6 µs (measured directly). A breakthrough is a one-tick hitch worth its
+   own look.
+   Done here: `practice()`'s per-tech terms and the inventions practice advances are
+   worked out once a tick (`evo._practice_terms()`, `inv._open_for()`), and `can_make()`
+   is kept for the tick when its condition reads only known methods; the same games to
+   the last bit (replay fingerprints unchanged). Release: 9.5 ms at 300, 14.9 at 500,
+   31.0 at 1000 (from 10.0, 16.6, 35.8 at step 0).
+   **What it means for the plan:** the per-person cost is spread over many small reads
+   of shared state, so the parallel kernels of steps 2–5 would only pay once a task's
+   whole step reads a packed snapshot instead of the sim: a rewrite of each task's rules
+   into data-oriented form, not a move of a few pure functions. Until then the gains
+   are serial: making the common reads cheaper (factors that are the same for everyone
+   in a tick, computed once), as done above.
 2. **Movement**: `step_move`, `approach`, routing over fords (`D.route`) and round walls
    (`walls.gd`). Reads only static data, writes only the mover's position.
 3. **Abort conditions as data**: the night rest (`_night_rest`), freezing, starving,

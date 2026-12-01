@@ -3077,7 +3077,9 @@ func _mark(name: String) -> void:
 func part(name: String, us: int) -> void:
 	_cache_parts[name] = _cache_parts.get(name, 0) + us
 	_cache_parts_n[name] = _cache_parts_n.get(name, 0) + 1
+	if us > int(_cache_parts_max.get(name, 0)): _cache_parts_max[name] = us
 var _cache_parts_n := {} # part -> how many spans were booked to it
+var _cache_parts_max := {} # part -> its longest span (a rare costly one, a breakthrough, swells an average)
 
 func tick(dt: float) -> void:
 	_cache_in_tick = true

@@ -87,6 +87,7 @@ static func parts(pop: int, secs: float, walls := false) -> void:
 	sim._cache_parts_on = true
 	sim._cache_parts = {}
 	sim._cache_parts_n = {}
+	sim._cache_parts_max = {}
 	var t0 := Time.get_ticks_usec()
 	var n := ticks(sim, secs)
 	var total := (Time.get_ticks_usec() - t0) / 1000.0 / n
@@ -97,7 +98,7 @@ static func parts(pop: int, secs: float, walls := false) -> void:
 	for k in keys:
 		var ms: float = p[k] / 1000.0 / n
 		var calls: int = sim._cache_parts_n.get(k, 0)
-		var per := "" if calls == 0 else "  %6.1f calls, %5.1f us each" % [float(calls) / n, float(p[k]) / calls]
+		var per := "" if calls == 0 else "  %6.1f calls, %5.1f us each, longest %d us" % [float(calls) / n, float(p[k]) / calls, int(sim._cache_parts_max.get(k, 0))]
 		if ms >= 0.005: print("  %7.3f ms %5.1f%%  %-40s%s" % [ms, 100.0 * ms / total, k, per])
 	sim.dispose()
 

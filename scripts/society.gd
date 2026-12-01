@@ -1313,7 +1313,24 @@ func self_work(u: E.Unit) -> bool:
 # ------------------------------------------------------------------ goods that wear (model §3.1)
 ## Whether the tribe can make `good` now (its `when`).
 func can_make(good: String) -> bool:
-	return GOODS.has(good) and sim.story.holds(GOODS[good].get("when", {}))
+	if not GOODS.has(good): return false
+	var w: Dictionary = GOODS[good].get("when", {})
+	if not sim.in_tick() or not _known_only(w): return sim.story.holds(w)
+	var key := [sim._cache_serial, sim.techs.size()] # (asked for every person at work, every tick: kept for the tick while no tech is learned)
+	if key != _cache_make_key:
+		_cache_make = {}
+		_cache_make_key = key
+	if not _cache_make.has(good): _cache_make[good] = sim.story.holds(w)
+	return _cache_make[good]
+var _cache_make := {}
+var _cache_make_key: Array = []
+
+## Whether a condition reads nothing but the methods known (its answer can only change when
+## one is learned): only those are kept by can_make().
+static func _known_only(w: Dictionary) -> bool:
+	for k in w:
+		if k != "tech": return false
+	return true
 
 ## How many of `good` the tribe wants: per_worker for each who uses it: the hands at the work
 ## it serves (averaged over the rounds), or for a good `for` all, everyone. The grown-ups'

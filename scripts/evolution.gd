@@ -88,14 +88,57 @@ func era_now() -> int:
 ## amount ~ seconds of work.
 func practice(u: E.Unit, activity: String, amount: float) -> void:
 	sim.inv.practice(u, activity, amount) # everyday inventions grow from the same work
-	for t in _cache_by_activity.get(activity, []): # (only the techs this work advances)
+	var techs: Array = _cache_by_activity.get(activity, []) # (only the techs this work advances)
+	var terms: Array = _practice_terms(activity)
+	var learned: int = sim.techs.size()
+	for i in techs.size():
+		var t: Dictionary = techs[i]
 		var id: String = t["id"]
-		var w: float = t["practice"].get(activity, 0.0)
-		if w <= 0.0 or sim.has_tech(id) or not prereqs_met(t) or id in forbid: continue
-		var pts: float = amount * w * D.INSIGHT_RATE * sim.inv.mul("insight", id) * sim.soc.necessity(t) # (necessity: more while the need it relaxes is short, phase 2)
+		var w: float
+		var m: float
+		var nec: float
+		if sim.techs.size() == learned: # (as worked out for the tick)
+			var k = terms[i]
+			if k == null: continue
+			w = k[0]
+			m = k[1]
+			nec = k[2]
+		else: # (a breakthrough within this call: what it opens counts at once, as it always did)
+			w = t["practice"].get(activity, 0.0)
+			if w <= 0.0 or sim.has_tech(id) or not prereqs_met(t) or id in forbid: continue
+			m = sim.inv.mul("insight", id)
+			nec = sim.soc.necessity(t)
+		var pts: float = amount * w * D.INSIGHT_RATE * m * nec # (necessity: more while the need it relaxes is short, phase 2)
 		insight[id] += pts
 		contrib[id][u.id] = contrib[id].get(u.id, 0.0) + pts
 		if insight[id] >= t["cost"]: breakthrough(id, _top_contributor(id, u))
+
+## What practice at `activity` gives each tech it advances, worked out once and kept while
+## nothing it reads changes (practice runs for every person at work, every tick, and asked
+## the same of every tech each time): by tech, in _cache_by_activity's order, null for one
+## that doesn't count now (known, not yet within reach, forbidden), else [the practice's
+## weight, the insight multiplier, the necessity]. Kept within the tick while no tech,
+## find, invention, boon or policy is gained and the needs' shortfalls are not looked at
+## again (soc.shortfalls(), once a second): the same numbers as asking each time.
+var _cache_terms := {}
+var _cache_terms_key: Array = []
+func _practice_terms(activity: String) -> Array:
+	var key := [sim._cache_serial, sim.techs.size(), sim.known_finds.size(), sim.inv.known.size(), sim.cult.boons.size(),
+		sim.policy.rev if sim.policy else 0, forbid.size(), sim.soc._cache_short_t]
+	if key != _cache_terms_key or not sim.in_tick():
+		_cache_terms = {}
+		_cache_terms_key = key
+	if _cache_terms.has(activity): return _cache_terms[activity]
+	var out: Array = []
+	for t in _cache_by_activity.get(activity, []):
+		var id: String = t["id"]
+		var w: float = t["practice"].get(activity, 0.0)
+		if w <= 0.0 or sim.has_tech(id) or not prereqs_met(t) or id in forbid:
+			out.append(null)
+			continue
+		out.append([w, sim.inv.mul("insight", id), sim.soc.necessity(t)])
+	_cache_terms[activity] = out
+	return out
 
 ## Landmarks and research seed ideas (fraction of the tech's cost).
 func seed(id: String, frac: float, u: E.Unit) -> void:

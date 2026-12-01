@@ -66,15 +66,31 @@ func frac(id: String) -> float:
 
 func practice(u: E.Unit, activity: String, amount: float) -> void:
 	if u.role == "child": return # children play at the work; ideas come to grown hands
-	for d in _activity_index().get(activity, []): # (only the inventions this work advances)
+	for d in _open_for(activity): # (only the inventions this work advances, and only those it can now)
 		var id: String = d["id"]
-		if has(id) or not needs_met(d): continue
 		var p: Dictionary = progress.get(id, {})
 		p[activity] = p.get(activity, 0.0) + amount
 		progress[id] = p
 		var c: Dictionary = contrib.get(id, {})
 		c[u.id] = c.get(u.id, 0.0) + amount
 		contrib[id] = c
+
+## The inventions practice at `activity` advances now (not yet known, their needs met), in
+## _activity_index()'s order: worked out once a tick and kept while no tech, find,
+## invention or era is gained (practice runs for every person at work, every tick).
+var _cache_open := {}
+var _cache_open_key: Array = []
+func _open_for(activity: String) -> Array:
+	var key := [sim._cache_serial, sim.techs.size(), sim.known_finds.size(), known.size(), sim.evo.era]
+	if key != _cache_open_key or not sim.in_tick():
+		_cache_open = {}
+		_cache_open_key = key
+	if _cache_open.has(activity): return _cache_open[activity]
+	var out: Array = []
+	for d in _activity_index().get(activity, []):
+		if not has(d["id"]) and needs_met(d): out.append(d)
+	_cache_open[activity] = out
+	return out
 
 func update(dt: float) -> void:
 	_t -= dt
