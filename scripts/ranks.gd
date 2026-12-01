@@ -187,6 +187,10 @@ var _cache_lv_rev := 0
 ## Call where a skill level rises (sim.gain_xp, a rank won or granted, a rite of passage).
 func levelled() -> void:
 	_cache_lv_rev += 1
+
+## A counter that rises whenever someone's skill level does (levelled()): what is made from
+## the levels can be kept while it stays the same (world_view: a person's feathers).
+func lv_rev() -> int: return _cache_lv_rev
 func tribe_has(id: String) -> bool:
 	if not sim.in_tick(): _cache_has_t = -1.0 # (outside a tick, a grant or a test may have changed it: look fresh)
 	if _cache_has_t != sim.time: # (asked every tick by the herd and the gates: look at everyone once a tick)

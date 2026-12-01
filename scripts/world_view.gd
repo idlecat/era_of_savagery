@@ -355,8 +355,23 @@ func _water_field(w: int, h: int, reach: float) -> PackedFloat32Array:
 # ------------------------------------------------------------ frame
 var perf := false # (main.gd --perf) this _process's cost, in microseconds, summed over the second
 var perf_us := 0
+## Each building's slow part of its picture's signature (the settlement's tier, the family's
+## look): struct id -> [the frame to ask again, the value, the buildings' counter then].
+var _bsig := {}
+
+## --perf: books the time since the last mark of _process to section `name` (in draw_us,
+## as "process:<name>").
+var _pmark := 0
+func _pm(name: String) -> void:
+	if not perf: return
+	var now := Time.get_ticks_usec()
+	var k := "process:" + name
+	draw_us[k] = int(draw_us.get(k, 0)) + now - _pmark
+	_pmark = now
+
 func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec() if perf else 0
+	_pmark = t0
 	t += delta
 	if not sim.paused and not (blocked.is_valid() and blocked.call()): anim_t += delta * sim.crisis.slow()
 	_pan_keys(delta)
@@ -371,8 +386,11 @@ func _process(delta: float) -> void:
 	_water_step(delta)
 	_wet_step(delta)
 	_zoom_step(delta)
+	_pm("sky, grade, water, zoom")
 	_update_hover()
+	_pm("hover")
 	_sync_lights()
+	_pm("lights")
 	if sim.guardian and not sim.guardian.dead:
 		guardian_trail.push_front(sim.guardian.pos)
 		if guardian_trail.size() > 40: guardian_trail.pop_back()
@@ -384,10 +402,12 @@ func _process(delta: float) -> void:
 		if psig != plaza_sig:
 			plaza_sig = psig
 			plaza_layer.queue_redraw()
+	_pm("wear, plaza")
 	fog_refresh -= delta
 	if fog_refresh <= 0: # (the sim reveals in sight twice a second: the texture follows it)
 		fog_refresh = 0.2
 		_refresh_fog()
+	_pm("fog")
 	var vs := get_viewport_rect().size / cam.zoom.x
 	var cc := cam.get_screen_center_position()
 	fall_pan -= (cc - fall_cam) * cam.zoom.x # the land moved this many px on screen
@@ -396,6 +416,7 @@ func _process(delta: float) -> void:
 	# Who moves, and which way they face, before the items are synced: a person's picture
 	# is drawn again when what it shows changes, and that is judged from these.
 	_frame_move_hold()
+	_pm("view")
 	for u in sim.units:
 		if u.buried: continue # (a grave never moves: no need to track it every frame)
 		var uk := _ukey(u)
@@ -406,6 +427,7 @@ func _process(delta: float) -> void:
 			if dv.length() > 2.0:
 				heading[uk] = dv.normalized()
 				facing[uk] = 1 if dv.x > 0 else -1
+	_pm("people: glide, track")
 	if sim.guardian and not sim.guardian.dead: _track("g", sim.guardian.pos)
 	attacking.clear()
 	for p in sim.predators:
@@ -418,9 +440,11 @@ func _process(delta: float) -> void:
 				break
 	for n in _moving_nodes: # (the deer; burning trees stand still)
 		if n.kind == "deer": _track("n%d" % n.id, n.pos)
+	_pm("beasts, deer")
 	sim.hold_lists() # (the sim's once-a-tick lists stay as they are while every person is asked for)
 	_sync_items()
 	sim.release_lists()
+	_pm("sync items")
 	ground_fx.queue_redraw()
 	glow.queue_redraw()
 	overlay.queue_redraw()
@@ -925,7 +949,9 @@ func draw_ground_fx() -> void:
 	if not photo_ground: ci.draw_texture_rect(wear_tex, Rect2(0, 0, sim.wear_w * sim.WEAR_CELL, sim.wear_h * sim.WEAR_CELL), false)
 	_draw_season_ground()
 	_draw_water_fx()
-	for s in sim.structures: _draw_ground_part(s)
+	var gview := view.grow(260.0) # (a field or a yard reaches past its centre: what can show on screen)
+	for s in sim.structures:
+		if s.type == "roadworks" or gview.has_point(iso(s.pos)): _draw_ground_part(s) # (roadworks are spread over their cells)
 	for c in sim.contracts.list: _draw_site_ring(c)
 	if not cmd_marker.is_empty() and t - cmd_marker["t"] < 0.6:
 		var k: float = (t - cmd_marker["t"]) / 0.6
@@ -2786,8 +2812,10 @@ func _unit_pose(u, key: String, walk: bool, busy: bool) -> String:
 var _pose := ""
 var _frame_bronze := false # whether the tribe has bronze, asked once a frame (the picture of every person asks)
 var _judging := false # (_unit_sig is judging a picture: its sprite choice may use the frame's bronze)
+var _baked_men := false # (whether the villagers are baked: asked once a frame, _sync_items)
+var _ranks_of := {} # person id -> [ranks.lv_rev() when read, their levels packed]
 func _unit_sig(u, key: String) -> int:
-	if art == null or not art.has("man_idle_0_0"): return -1 # (no baked villagers: the figure is drawn by hand, and moves)
+	if not _baked_men: return -1 # (no baked villagers: the figure is drawn by hand, and moves)
 	if u.dead:
 		_pose = "buried" if u.buried else ("carried" if _carried(u) else "fallen")
 		return 0 if u.buried else _dir_index(key)
@@ -2811,7 +2839,12 @@ func _unit_sig(u, key: String) -> int:
 		fl |= 2048
 		if walk: fl |= (int(anim_t * 10.0 + key.hash() % 7) % 6) << 8 # (the ox strides behind them: bits 8-10)
 	var ranks := 0 # their ranks make their feathers (ranks.marks): the level of every skill (bits 13 up)
-	for s in D.SKILLS: ranks = ranks * 64 + int(u.skills[s]["lv"]) # (straight from the table: a town's people every frame)
+	var rk = _ranks_of.get(u.id)
+	var lrev: int = sim.ranks.lv_rev()
+	if rk != null and rk[0] == lrev: ranks = rk[1] # (levels only rise where ranks.levelled() is told: kept until then)
+	else:
+		for s in D.SKILLS: ranks = ranks * 64 + int(u.skills[s]["lv"])
+		_ranks_of[u.id] = [lrev, ranks]
 	_judging = true
 	_pose = _unit_pose(u, key, walk, DOING_ANIM.has(u.doing))
 	_judging = false
@@ -3636,6 +3669,7 @@ func _item(key: String, kind: int, obj, pos: Vector2, dynamic: bool, parent: Nod
 	if it.position != pos: it.position = pos
 	return it
 
+var _decor_keys: Array = [] # the decor chunks' item keys (_sync_items touches only these for the snow)
 ## Grass, flowers and rocks never change: bake them into a grid of static chunks.
 func _build_decor_chunks() -> void:
 	var chunks := {}
@@ -3643,8 +3677,11 @@ func _build_decor_chunks() -> void:
 		var k := Vector2i(int(d["p"].x / 600), int(d["p"].y / 600))
 		if not chunks.has(k): chunks[k] = []
 		chunks[k].append(d)
+	_decor_keys = []
 	for k in chunks:
-		_item("d%d_%d" % [k.x, k.y], 7, chunks[k], Vector2.ZERO, false, decor_root)
+		var key := "d%d_%d" % [k.x, k.y]
+		_item(key, 7, chunks[k], Vector2.ZERO, false, decor_root)
+		_decor_keys.append(key)
 
 ## Resource nodes are thousands in a deep forest: all of them are synced every few frames
 ## (new and gone ones, fog, regrowth), the moving ones (deer, burning trees) every frame.
@@ -3659,8 +3696,8 @@ func _sync_items() -> void:
 	_node_frame += 1
 	var full := _node_frame % NODE_FULL_EVERY == 0 or _node_frame < 3
 	var snow_sig := 1 if sim.hz.snow > 0.5 else 0
-	for key in items:
-		if key.begins_with("d"): _touch(items[key], snow_sig)
+	for key in _decor_keys: # (the decor chunks: only their snow changes)
+		if items.has(key): _touch(items[key], snow_sig)
 	for i in outcrops.size():
 		var o: Dictionary = outcrops[i]
 		var key := "o%d" % i
@@ -3668,6 +3705,7 @@ func _sync_items() -> void:
 		var it := _item(key, 8, o, iso(o["p"]), false)
 		it.visible = sim.is_explored(o["p"])
 		_touch(it, snow_sig)
+	_pm("sync: decor, outcrops")
 	if full: _moving_nodes.clear()
 	var wk := wind_k()
 	var wind_sig := 1000000 * int(round(wk * 6.0)) if wk >= 0.3 else 0 # gusts re-bend the crowns
@@ -3677,7 +3715,16 @@ func _sync_items() -> void:
 		seen[key] = true
 		var anim: bool = n.kind == "deer" or sim.nat.burning.has(n.id)
 		if full and anim: _moving_nodes.append(n)
-		var it := _item(key, 0, n, iso(n.pos), anim)
+		var np := iso(n.pos)
+		if not wind_view.has_point(np): # (out of sight: judged again when it comes back, as people and buildings are)
+			var off: Item = items.get(key)
+			if off:
+				off.stale = true
+				continue
+		var it := _item(key, 0, n, np, anim)
+		if it.stale:
+			it.stale = false
+			it.sig = -999
 		if it.dynamic != anim: it.dynamic = anim
 		it.visible = sim.is_visible(n.pos) if n.kind == "deer" else sim.is_explored(n.pos)
 		var sig: int = n.kind.length() * 1000 + int(n.amount / 5) + (100000 if sim.hz.snow > 0.5 else 0)
@@ -3690,7 +3737,17 @@ func _sync_items() -> void:
 		var it := _item(key, 6, lm, iso(lm["pos"]), lm["kind"] in ["den", "stones", "peak", "spring", "volcano"])
 		it.visible = sim.is_explored(lm["pos"])
 		_touch(it, 0)
+	_pm("sync: nodes, landmarks")
+	var _wall_us := 0
+	var _wall_n := 0
+	var _stake_n := 0
+	var rev: int = sim.structures_rev()
+	var ochre := 10000000 if sim.knows_find("ochre") else 0 # (the same for every building: asked once a frame)
+	var season: int = sim.hz.season_idx()
+	var snow1000 := 1000 if sim.hz.snow > 0.5 else 0
+	var bview := view.grow(260.0) # (a building's picture reaches past its foot: the big ones well beyond)
 	for st in sim.structures:
+		var _ts := Time.get_ticks_usec() if perf else 0
 		var exp: bool = sim.is_explored(st.pos)
 		if st.a != st.b: # a piece of wall (walls.gd): its stakes or blocks along it, a gate's posts and lintel
 			var rec: Dictionary = _wall_cache.get(st.id, {})
@@ -3722,6 +3779,19 @@ func _sync_items() -> void:
 				_wall_cache[st.id] = rec
 			var keys: Array = rec["keys"]
 			var objs: Array = rec["objs"]
+			var glow := _pick_glow(st)
+			if not fresh and rec.get("exp") == exp and rec.get("glow") == glow and rec.has("seen"): # (unchanged: its stakes are only counted as seen)
+				seen.merge(rec["seen"])
+				if perf:
+					_wall_us += Time.get_ticks_usec() - _ts
+					_wall_n += 1
+					_stake_n += keys.size()
+				continue
+			rec["exp"] = exp
+			rec["glow"] = glow
+			var seen_keys := {}
+			for k in keys: seen_keys[k] = true
+			rec["seen"] = seen_keys
 			for i in keys.size():
 				var key: String = keys[i]
 				seen[key] = true
@@ -3737,6 +3807,10 @@ func _sync_items() -> void:
 					_touch(it, (1 if lintel else (2 if o[1] else 0) + (1 if o[2] else 0)) + int(o[3]) * 10 + (1000 if o[5] else 0))
 				if it.visible != exp: it.visible = exp
 				it.modulate = _pick_glow(st)
+			if perf:
+				_wall_us += Time.get_ticks_usec() - _ts
+				_wall_n += 1
+				_stake_n += keys.size()
 		elif st.type == "roadworks": pass # (drawn on the ground: _draw_ground_part)
 		elif st.type != "farm_plot" or (st.built and art != null and art.has("farm_spring")):
 			var key := "s%d" % st.id
@@ -3744,13 +3818,30 @@ func _sync_items() -> void:
 			var anim: bool = st.type in ["bonfire", "fishing_dock", "aurochs_pen", "smelter", "council_ring", "smokehouse", "cookhouse", "tavern", "potters_yard"] or not st.built or st.reno \
 				or (st.type in ["hut", "large_hut"] and sim.has_tech("fire")) \
 				or (st.type in ["totem_shrine", "temple", "grand_altar"] and sim.evo.era >= 3) # (era pennants flutter)
-			var it := _item(key, 1, st, iso(st.pos), anim)
+			var sp := iso(st.pos)
+			if not bview.has_point(sp): # (out of sight: judged again when it comes back, as people are)
+				var off: Item = items.get(key)
+				if off:
+					off.stale = true
+					continue
+			var it := _item(key, 1, st, sp, anim)
 			if it.dynamic != anim: it.dynamic = anim
+			if it.stale:
+				it.stale = false
+				it.sig = -999 # (drawn again: what it shows may have changed while away)
 			it.visible = exp
 			it.modulate = _pick_glow(st)
-			_touch(it, (1 if st.built else 0) + st.style * 10 + st.graves.size() * 10000 + st.decor * 1000000 + (10000000 if sim.knows_find("ochre") else 0) + (sim.hz.season_idx() * 100 if st.type == "farm_plot" else 0) + (1000 if sim.hz.snow > 0.5 else 0) + (_tier_k(st.pos) * 100000000 if st.type in ["hut", "large_hut", "longhouse"] else 0) + _home_sig(st))
+			var slow = _bsig.get(st.id) # (the settlement's tier and the family's look: asked of the society every few frames, not every frame)
+			if slow == null or _node_frame >= int(slow[0]) or int(slow[2]) != rev:
+				slow = [_node_frame + 10 + st.id % 10, (_tier_k(st.pos) * 100000000 if st.type in ["hut", "large_hut", "longhouse"] else 0) + _home_sig(st), rev]
+				_bsig[st.id] = slow
+			_touch(it, (1 if st.built else 0) + st.style * 10 + st.graves.size() * 10000 + st.decor * 1000000 + ochre + (season * 100 if st.type == "farm_plot" else 0) + snow1000 + int(slow[1]))
+	if perf:
+		draw_us["process:  of which walls (%d pieces, %d stakes)" % [_wall_n, _stake_n]] = int(draw_us.get("process:  of which walls (%d pieces, %d stakes)" % [_wall_n, _stake_n], 0)) + _wall_us
+	_pm("sync: buildings")
 	var judge := _node_frame % 2 == 0 # (a person's picture is judged every other frame: a sprite changes no faster than 11 times a second)
 	_frame_bronze = sim.has_bronze() # (asked for every one of a town's people: once a frame)
+	_baked_men = art != null and art.has("man_idle_0_0")
 	for u in sim.units:
 		if u.buried: continue # (a grave's stone is drawn with the burial ground, not as a person)
 		var key := _ukey(u)
@@ -3772,6 +3863,7 @@ func _sync_items() -> void:
 			it.pose = _pose
 			it.queue_redraw()
 		it.stale = false
+	_pm("sync: people")
 	for p in sim.predators:
 		var key := "p%d" % p.id
 		seen[key] = true
