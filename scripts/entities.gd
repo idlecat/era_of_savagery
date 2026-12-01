@@ -20,7 +20,24 @@ class Unit:
 	var knack: Dictionary = {} # weapon -> talent for it, fixed from birth (1.0 = ordinary)
 	var wield: String = "" # the weapon they are told to carry ("" = their own choice)
 	var memory: Array = [] # [{day, text, impact, t}]
-	var job: Dictionary = {} # empty = idle
+	## The people whose job or role was replaced since society.gd last counted who is at
+	## what (sim.jobs_changed(u) adds someone whose job was edited in place): it counts again
+	## only them. Static, not saved; past DIRTY_MAX it is dropped and `overflow` set, and the
+	## next count is made afresh (a game that asks for no count keeps no list).
+	static var dirty: Array = []
+	static var overflow := false
+	const DIRTY_MAX := 4096
+	static func touched(u) -> void:
+		if overflow: return
+		if dirty.size() >= DIRTY_MAX:
+			dirty.clear()
+			overflow = true
+			return
+		dirty.append(u)
+	var job: Dictionary = {}: # empty = idle
+		set(v):
+			job = v
+			touched(self)
 	var job_key: String = ""
 	var path: Array = [] # Array[Vector2]
 	var detour: Array = [] # the way round a wall to path[0] (walls.leg)
@@ -34,7 +51,10 @@ class Unit:
 	var carry_amt: int = 0
 	var gather_t: float = 0.0
 	var cd: float = 0.0
-	var role: String = "" # "", "contract"
+	var role: String = "": # "", "contract"
+		set(v):
+			role = v
+			touched(self)
 	var contract_id: int = -1
 	var title: String = ""
 	var last_hit_t: float = -99.0
@@ -141,8 +161,15 @@ class Predator:
 	var struck_t: float = -100.0 # sim time of its last blow (hunt.gd: a band waits less while it mauls someone)
 
 class ResNode:
+	## Bumped when a food node changes its kind in place (a deer killed becomes a carcass):
+	## society.gd counts the hands on food by the kind of their node, so it counts afresh.
+	## Static, not saved. (A tree felled to a stump is no food: it doesn't count.)
+	static var food_rev := 0
 	var id: int
-	var kind: String # tree, stump, bush, deer, carcass
+	var kind: String: # tree, stump, bush, deer, carcass
+		set(v):
+			if v != kind and res == "food": food_rev += 1
+			kind = v
 	var res: String # wood, food
 	var pos: Vector2
 	var amount: float

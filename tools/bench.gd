@@ -61,7 +61,7 @@ static func measure(pop: int, secs: float, walls := false) -> float:
 ## The time per tick measure() saw in the turn's parallel phases.
 static var last_phase_ms := 0.0
 
-## The game's `--bench=300,500 [--secs=10] [--walls] [--threads=N]`: prints a line per population and
+## The game's `--bench=300,500 [--secs=10] [--walls] [--threads=N] [--parts] [--phase]`: prints a line per population and
 ## the kind of build (a release export runs GDScript faster than the editor binary, so
 ## only numbers of the same kind compare).
 static func run_cli(args: Dictionary) -> void:
@@ -72,8 +72,34 @@ static func run_cli(args: Dictionary) -> void:
 		if args.has("phase"):
 			phase_cost(pop)
 			continue
+		if args.has("parts"):
+			parts(pop, float(args.get("secs", "10")), args.has("walls"))
+			continue
 		var ms := measure(pop, float(args.get("secs", "10")), args.has("walls"))
 		print("pop %5d: %6.2f ms/tick (%.3f of it in parallel phases)" % [pop, ms, last_phase_ms])
+
+## `--parts`: where the tick goes, by part (sim._cache_parts_on): each system of _tick() in
+## turn, people by their task, and nested spans ("  of ...", inside another part): ms a
+## tick and the share of the whole. The timers add some cost of their own (two clock reads
+## a person and a part), so the whole is a little above --bench's.
+static func parts(pop: int, secs: float, walls := false) -> void:
+	var sim = prepare(pop, walls)
+	sim._cache_parts_on = true
+	sim._cache_parts = {}
+	sim._cache_parts_n = {}
+	var t0 := Time.get_ticks_usec()
+	var n := ticks(sim, secs)
+	var total := (Time.get_ticks_usec() - t0) / 1000.0 / n
+	var p: Dictionary = sim._cache_parts
+	var keys: Array = p.keys()
+	keys.sort_custom(func(a, b): return p[a] > p[b] or (p[a] == p[b] and a < b))
+	print("pop %d: %.2f ms a tick over %d ticks (timers on), by part:" % [pop, total, n])
+	for k in keys:
+		var ms: float = p[k] / 1000.0 / n
+		var calls: int = sim._cache_parts_n.get(k, 0)
+		var per := "" if calls == 0 else "  %6.1f calls, %5.1f us each" % [float(calls) / n, float(p[k]) / calls]
+		if ms >= 0.005: print("  %7.3f ms %5.1f%%  %-40s%s" % [ms, 100.0 * ms / total, k, per])
+	sim.dispose()
 
 ## `--phase`: what one of the turn's parallel phases costs on 1 thread and on the
 ## default count, and what handing an empty phase to the threads costs (the floor a

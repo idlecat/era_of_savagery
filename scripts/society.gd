@@ -94,6 +94,70 @@ static func job_res(j: Dictionary) -> String:
 ## Asked for a few times a tick, and it must be fresh each time: the Steward hands out work
 ## as it goes, so who is at what changes within the tick.
 func hands_now() -> Dictionary:
+	if not sim.in_tick(): return _hands_now()
+	_people_counts()
+	if _cache_memo_check: _memo_checked(_cache_hcount == _hands_now())
+	return _cache_hcount.duplicate() # (the callers add to it)
+
+## Who is at what, kept up to date (a town makes several decisions a tick, and counting
+## everyone for each made them O(people²)): counted afresh once, and after that only the
+## people whose job or role changed since are counted again (E.Unit.dirty: a job or role replaced, sim.jobs_changed(u) for an edit in place).
+## Counted afresh too when what can't mark a person changes: someone dies or is born
+## (the living), a node or a building goes, or a food node changes its kind in place
+## (E.ResNode.food_rev): a food work's kind is read through them.
+## Exact: the same counts as afresh (test_people_memo checks every answer against it).
+## _cache_rec: id -> [the person, their choice ("" none), their food kind ("" none)].
+var _cache_rec := {}
+var _cache_hcount := {} # choice -> hands
+var _cache_fcount := {} # food kind -> hands (the persistence forecast, food_forecast())
+var _cache_pkey: Array = []
+var _cache_pnodes: Array = []
+func _people_counts() -> void:
+	var key := [sim.units.size(), sim._cache_gone, sim.nodes.size(), sim._cache_structs_n, E.ResNode.food_rev]
+	if key != _cache_pkey or not is_same(sim.nodes, _cache_pnodes) or E.Unit.overflow:
+		_cache_pkey = key
+		_cache_pnodes = sim.nodes
+		E.Unit.dirty.clear()
+		E.Unit.overflow = false
+		_cache_rec = {}
+		_cache_hcount = {}
+		_cache_fcount = {}
+		for u in sim.living():
+			var r := _rec_of(u)
+			_cache_rec[u.id] = r
+			_count(r, 1)
+		return
+	for u in E.Unit.dirty:
+		var old = _cache_rec.get(u.id)
+		if old == null or not is_same(old[0], u): continue # (someone of another world, or not among the living counted)
+		_count(old, -1)
+		var r := _rec_of(u)
+		_cache_rec[u.id] = r
+		_count(r, 1)
+	E.Unit.dirty.clear()
+
+func _rec_of(u: E.Unit) -> Array:
+	if u.dead or u.role == "child" or u.job.get("leisure", false): return [u, "", ""] # (pastimes are free time, not hands on a need)
+	return [u, choice_of(u.job), food_kind(u.job) if job_res(u.job) == "food" else ""]
+
+func _count(r: Array, d: int) -> void:
+	for at in [[_cache_hcount, r[1]], [_cache_fcount, r[2]]]:
+		var k: String = at[1]
+		if k == "": continue
+		var m: Dictionary = at[0]
+		var v := int(m.get(k, 0)) + d
+		if v == 0: m.erase(k)
+		else: m[k] = v
+
+## Tests: every count kept is checked against counting afresh (test_people_memo).
+var _cache_memo_check := false
+var _cache_memo_hits := 0
+var _cache_memo_wrong := 0
+func _memo_checked(same: bool) -> void:
+	_cache_memo_hits += 1
+	if not same: _cache_memo_wrong += 1
+
+func _hands_now() -> Dictionary:
 	var out := {}
 	for u in sim.living():
 		if u.role == "child": continue
@@ -328,22 +392,48 @@ func c_horizon(stores: float, sup: Array, add: Array, seasons: Array) -> float:
 ## The persistence forecast, by day of the horizon: every food hand now, held at their work,
 ## yielding what their work yields in each day's season against today's.
 func food_forecast(seasons: Array) -> Array:
+	var counts: Dictionary
+	if sim.in_tick(): # (the hands by food kind, kept from change to change as hands_now())
+		_people_counts()
+		if _cache_memo_check: _memo_checked(_cache_fcount == _food_counts())
+		counts = _cache_fcount
+	else: counts = _food_counts()
 	var sup: Array = []
 	for j in seasons.size(): sup.append(0.0)
 	var r := rate_of("food") # (a hand's day at a season's yield of 1)
+	var kinds: Array = counts.keys()
+	kinds.sort() # (summed in one order however the counts were made)
+	for k in kinds:
+		var f0 := food_factor_now(k)
+		if f0 <= 0.05: continue
+		var c := float(counts[k])
+		for j in seasons.size(): sup[j] += r * (f0 if j == 0 else food_factor(k, seasons[j])) * c # (today at today's yield, weather and all; later days by their season)
+	return sup
+
+## The hands on food work by its kind (a field's or dock's building type, the node's kind),
+## counted afresh: those food_forecast() holds at their work.
+func _food_counts() -> Dictionary:
+	var out := {}
 	for u in sim.living():
 		if u.role == "child" or u.job.get("leisure", false) or job_res(u.job) != "food": continue
 		var k := food_kind(u.job)
-		var f0 := food_factor_now(k)
-		if f0 <= 0.05: continue
-		for j in seasons.size(): sup[j] += r * (f0 if j == 0 else food_factor(k, seasons[j])) # (today at today's yield, weather and all; later days by their season)
-	return sup
+		out[k] = int(out.get(k, 0)) + 1
+	return out
 
 # ------------------------------------------------------------------ the weights
 ## Every choice's weight for one more hand now (model §8). `site`: an unfinished site waits.
 func weights(site: bool) -> Dictionary:
+	if not sim._cache_parts_on: return _weights(site)
+	var t0 := Time.get_ticks_usec()
+	var out := _weights(site)
+	sim.part("  of all: soc.weights (decide)", Time.get_ticks_usec() - t0)
+	return out
+
+func _weights(site: bool) -> Dictionary:
 	var n: float = sim.living().size()
+	var t0 := Time.get_ticks_usec() if sim._cache_parts_on else 0
 	var hands := hands_now()
+	if sim._cache_parts_on: sim.part("    of weights: hands_now", Time.get_ticks_usec() - t0)
 	for c in placed: hands[c] = int(hands.get(c, 0)) + int(placed[c])
 	var out := {}
 	var sw: Dictionary = sim.RULES["vice"]["steward"]
@@ -351,7 +441,9 @@ func weights(site: bool) -> Dictionary:
 	var targets: Dictionary = sim.steward_needs_targets()
 	# food: now and the horizon
 	var seasons := horizon()
+	t0 = Time.get_ticks_usec() if sim._cache_parts_on else 0
 	var sup := food_forecast(seasons) # (the hands on food now, held where they are: the persistence forecast)
+	if sim._cache_parts_on: sim.part("    of weights: food_forecast", Time.get_ticks_usec() - t0)
 	var placed_f := float(placed.get("food", 0))
 	var day_eat := food_demand(seasons[0])
 	var f_rate := rate_of("food") # (a hand's day at a season's yield of 1, measured)

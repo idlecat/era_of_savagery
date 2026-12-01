@@ -289,6 +289,45 @@ bands, and the tick is timed in a release export against the same step's serial 
      its parts (the systems in `_tick()` and the parts of `update_unit()`, with
      `Time.get_ticks_usec()` counters reported by `--bench`): a kernel pays only if its
      work is a real share of the release tick.
+1b. **Where the release tick goes** (*done 2026-11-30*: `--bench=N --parts`, timers in
+   `_tick()` and round the shared helpers, off unless `sim._cache_parts_on`). Release
+   build, 1 thread:
+
+   | Part | 300 people | 1000 people | Per call |
+   |---|---|---|---|
+   | The people loop, all of it | 62% | 71% | |
+   | Deciding (`unit_idle` of the free) | 7% | **19.5%** | 455 µs at 300, **1595 µs at 1000** |
+   | Gathering (a gatherer's step) | 17% | 21% | 66–71 µs |
+   | Rites, art, meals, keeping order, building (a step) | 25% | 20% | 30–95 µs |
+   | Needs (`unit_needs`) | 10% | 9% | 10 µs |
+   | Movement (`step_move`) | 5% | 4% | 11 µs |
+   | Each system outside the loop (fog, nodes, life, the Steward...) | ≤ 5% each | ≤ 7% each | |
+
+   What it says:
+   - **Movement is small** (5%): step 2 below, as a kernel, would gain little.
+   - **Deciding grew with the town**: each decision reweighed every need
+     (`soc.weights()`), counting everyone's work (`hands_now()`) and the food forecast
+     afresh, O(people) per decision and O(people²) a tick. Fixed (*done*): the hands on
+     each need and the food hands by kind are kept from change to change (`society.gd
+     _people_counts()`): counted afresh once, then only the people whose job or role
+     changed (`E.Unit.dirty`, by setters on `job` and `role`; `sim.jobs_changed(u)` for
+     an edit in place), afresh again when someone dies or is born, a node or building
+     goes, or a food node changes kind (`E.ResNode.food_rev`). Exact: in check mode every
+     answer is compared with a fresh count (`test_people_memo`, and `test_smoke` over
+     four days of a whole game: 0 differences). The food forecast is now summed by kind
+     (hands × yield) rather than person by person: the same forecast to the last
+     rounding bit, so the 300-person replay's fingerprints moved and the small games'
+     did not; the balance canary gives the same numbers as before the change. Release:
+     a decision at 1000 people 1.6 → 0.8 ms; the tick 10.0 → 9.7 ms at 300, 16.6 → 15.5
+     at 500, 35.8 → 31.7 at 1000.
+   - **A task's step costs 30–95 µs**, against 10 for needs and 11 for movement: the
+     work steps hold most of the per-person cost, and step 4 (work progress) is where a
+     kernel could pay, if their cost is in pure work and not in reads of the shared
+     state. To be found by timing inside the steps before writing kernels.
+   - `tools/replay.gd` now fingerprints the state as values (a dictionary's keys sorted):
+     a count kept from change to change lists its keys in another order than one made
+     afresh, which changed the bytes of the save but not the game (checked by dumping the
+     state of both builds and comparing it as values: equal).
 2. **Movement**: `step_move`, `approach`, routing over fords (`D.route`) and round walls
    (`walls.gd`). Reads only static data, writes only the mover's position.
 3. **Abort conditions as data**: the night rest (`_night_rest`), freezing, starving,

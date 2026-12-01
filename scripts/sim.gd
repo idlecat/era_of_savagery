@@ -209,6 +209,8 @@ func loaded() -> void:
 
 func dispose() -> void:
 	if _cache_turn: _cache_turn.stop() # (the worker threads first: they hold the runner)
+	E.Unit.dirty.clear() # (the people whose jobs changed: they would keep this world alive)
+	E.Unit.overflow = true
 	for prop in get_property_list():
 		var v = get(prop["name"])
 		if v is Object and v != self and "sim" in v: v.set("sim", null)
@@ -1089,6 +1091,13 @@ func go_to(u: E.Unit, t: Vector2) -> void:
 ## everyone (walls.gd): the way to each waypoint goes round them and through the gates
 ## open to the mover (walls.leg), and no step crosses one that stands.
 func step_move(e, dt: float, spd: float) -> bool:
+	if not _cache_parts_on: return _step_move_raw(e, dt, spd)
+	var t0 := Time.get_ticks_usec()
+	var r = _step_move_raw(e, dt, spd)
+	part("  of all: step_move (movement)", Time.get_ticks_usec() - t0)
+	return r
+
+func _step_move_raw(e, dt: float, spd: float) -> bool:
 	if e.path.is_empty(): return true
 	var wp: Vector2 = e.path[0]
 	var by_wall := not (e is E.Guardian) and walls.active() # (Yinglong flies)
@@ -1149,6 +1158,11 @@ func approach(u: E.Unit, t: Vector2, near: float, dt: float) -> bool:
 	return u.pos.distance_to(t) <= near or u.pos.distance_to(goal) <= near
 
 # ------------------------------------------------------------------ jobs
+## Call after editing `u`'s job in place (a key of u.job, not a new job): who is at what
+## counts them again (society.gd hands_now(); replacing u.job or u.role does it itself).
+func jobs_changed(u: E.Unit) -> void:
+	E.Unit.touched(u)
+
 func set_job(u: E.Unit, job: Dictionary, key := "") -> void:
 	u.job = job
 	u.job_key = key
@@ -1200,6 +1214,13 @@ func node_claims() -> Dictionary:
 ## go: the trip is weighed for them (weigh.gd: places they can't come back from in the cold
 ## are left out, beasts count against a place); null = by distance alone.
 func find_node(res: String, from: Vector2, bank: int, max_dist: float, kinds: Array = [], who: E.Unit = null) -> E.ResNode:
+	if not _cache_parts_on: return _find_node_raw(res, from, bank, max_dist, kinds, who)
+	var t0 := Time.get_ticks_usec()
+	var r = _find_node_raw(res, from, bank, max_dist, kinds, who)
+	part("  of all: find_node (decide)", Time.get_ticks_usec() - t0)
+	return r
+
+func _find_node_raw(res: String, from: Vector2, bank: int, max_dist: float, kinds: Array = [], who: E.Unit = null) -> E.ResNode:
 	var wctx: Dictionary = weigh.plan(who, res) if who != null else {}
 	var best: E.ResNode = null
 	var best_score := INF
@@ -1233,7 +1254,11 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 	var indoors: bool = u.job.get("type", "") == "craft" or u.job.has("inside") # (a craft, or an idle chore done in the house)
 	if u.inside >= 0 and not indoors: u.inside = -1 # (indoors only while at that work)
 	if u.dead: return
-	unit_needs(u, dt, warm_at)
+	if _cache_parts_on:
+		var nt := Time.get_ticks_usec()
+		unit_needs(u, dt, warm_at)
+		part("  of people: needs (unit_needs)", Time.get_ticks_usec() - nt)
+	else: unit_needs(u, dt, warm_at)
 	u.cd -= dt
 	u.xp_flush_t -= dt
 	if u.xp_acc >= 1 and u.xp_flush_t <= 0:
@@ -1522,7 +1547,9 @@ func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 				return
 			j["phase"] = "collect"
 			var kept := node_by_id(j["node_id"]) if j["node_id"] >= 0 else null # back to a half-butchered kill (rules.json gathering)
-			if kept == null or not kept.kind in RULES["gathering"]["return_to"]: j["node_id"] = -1
+			if kept == null or not kept.kind in RULES["gathering"]["return_to"]:
+				j["node_id"] = -1
+				jobs_changed(u) # (food_kind() reads it)
 		return
 	var n := node_by_id(j["node_id"]) if j["node_id"] >= 0 else null
 	if n != null and time >= float(j.get("weigh_t", 0.0)): # (weighed again now and then: the cold, their health)
@@ -1544,6 +1571,7 @@ func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 			return
 		j["slot"] = _free_slot(n.id) # (their place among those working it: where they stand)
 		j["node_id"] = n.id
+		jobs_changed(u) # (food_kind() reads it)
 		var cl := node_claims()
 		cl[n.id] = int(cl.get(n.id, 0)) + 1 # (the next to look this tick sees it taken)
 		j["weigh_t"] = time + float(weigh.C["recheck"])
@@ -2578,6 +2606,13 @@ func wake(u: E.Unit) -> void:
 ## they are) and sleep until dawn, unless an alarm wakes them. The job they had waits.
 ## Returns true while the unit is resting (its job is not run).
 func _night_rest(u: E.Unit, dt: float) -> bool:
+	if not _cache_parts_on: return _night_rest_raw(u, dt)
+	var t0 := Time.get_ticks_usec()
+	var r = _night_rest_raw(u, dt)
+	part("  of people: _night_rest", Time.get_ticks_usec() - t0)
+	return r
+
+func _night_rest_raw(u: E.Unit, dt: float) -> bool:
 	var jt: String = u.job.get("type", "")
 	# Contract crews and envoys camp for the night too (their jobs are re-issued by the
 	# executor, so job_t says nothing about them); only a war party presses on.
@@ -2704,6 +2739,14 @@ func dry_spot(p: Vector2) -> Vector2:
 	return out if D.region_at(out) == D.region_at(p) else p
 
 func unit_idle(u: E.Unit, dt: float) -> void:
+	if not _cache_parts_on:
+		_unit_idle_raw(u, dt)
+		return
+	var t0 := Time.get_ticks_usec()
+	_unit_idle_raw(u, dt)
+	part("  of people: unit_idle (decide)", Time.get_ticks_usec() - t0)
+
+func _unit_idle_raw(u: E.Unit, dt: float) -> void:
 	if careers.self_work(u): return # (someone with a trade goes to it by themselves)
 	if soc.self_work(u): return # (no Steward to place them: they choose their own work by the one rule)
 	if life.on and u.role == "" and D.same_side(u.pos, u.home): # (the idle acts of config/life.json)
@@ -2717,6 +2760,7 @@ func unit_idle(u: E.Unit, dt: float) -> void:
 			assign_ritual(u, u.home + Vector2(randf_range(-40, 40), randf_range(-50, -20)))
 			give_shift(u)
 			u.job["leisure"] = true # (a devout pastime: the Steward may call them to work)
+			jobs_changed(u)
 		return
 	u.idle_t += dt
 	if u.idle_t > 5.0:
@@ -2724,6 +2768,7 @@ func unit_idle(u: E.Unit, dt: float) -> void:
 		if folk.can_art(u):
 			folk.start_art(u)
 			u.job["leisure"] = true
+			jobs_changed(u)
 			return
 	u.wander_t -= dt
 	if u.wander_t <= 0:
@@ -3017,6 +3062,23 @@ var _cache_hold := 0
 func hold_lists() -> void: _cache_hold += 1
 func release_lists() -> void: _cache_hold = maxi(0, _cache_hold - 1)
 func _lists_hold() -> bool: return _cache_in_tick or _cache_hold > 0
+## Where the tick goes, by part (tools/bench.gd --parts): off unless `_cache_parts_on`, so
+## a game pays one bool check per mark. `_mark(name)` books the time since the last mark
+## to `name` (the systems of _tick() in turn); `part(name, us)` books a measured span
+## (people by their task; nested spans, named "  of ...", are inside another part).
+var _cache_parts_on := false
+var _cache_parts := {}
+var _cache_mark := 0
+func _mark(name: String) -> void:
+	var now := Time.get_ticks_usec()
+	_cache_parts[name] = _cache_parts.get(name, 0) + now - _cache_mark
+	_cache_mark = now
+## Books `us` microseconds to the part `name` (see _cache_parts_on).
+func part(name: String, us: int) -> void:
+	_cache_parts[name] = _cache_parts.get(name, 0) + us
+	_cache_parts_n[name] = _cache_parts_n.get(name, 0) + 1
+var _cache_parts_n := {} # part -> how many spans were booked to it
+
 func tick(dt: float) -> void:
 	_cache_in_tick = true
 	_cache_serial += 1
@@ -3024,13 +3086,17 @@ func tick(dt: float) -> void:
 	_cache_in_tick = false
 
 func _tick(dt: float) -> void:
+	if _cache_parts_on: _cache_mark = Time.get_ticks_usec()
 	time += dt
 	ticks_since_llm += 1
 	if storyteller: story.tick(dt) # (a scenario's script is the storyteller's)
+	if _cache_parts_on: _mark("story.tick")
 	soc.tick(dt)
+	if _cache_parts_on: _mark("soc.tick (society)")
 	_hearths(dt)
 	cult.update(dt)
 	inv.update(dt)
+	if _cache_parts_on: _mark("hearths, culture, inventions")
 	var target := maxf(1.0 if is_day_part("dark") else 0.0, nat.darkness())
 	night_amt += (target - night_amt) * minf(1.0, dt * 0.8)
 
@@ -3055,6 +3121,7 @@ func _tick(dt: float) -> void:
 			note_food("in", "idle:" + s.type, own)
 		stock["lore"] += sd.get("lore", 0.0) * dt
 	stock["lore"] += (0.03 + inv.lore_rate()) * dt
+	if _cache_parts_on: _mark("stores and buildings' yield")
 
 	var berry_k: float = hz.berry_mult() * nat.grow_mult() * inv.mul("regrow") # (once per tick, not per node)
 	var regrow_k: float = inv.mul("regrow")
@@ -3098,21 +3165,27 @@ func _tick(dt: float) -> void:
 				else:
 					n.vel = -n.vel
 
+	if _cache_parts_on: _mark("nodes: regrow, deer")
 	_night_watch()
 	_burials(dt)
 	_herd(dt)
+	if _cache_parts_on: _mark("night watch, burials, herds")
 	_resettle(dt)
 	walls.repairs(dt)
 	merge_settlements(dt)
 	_tiers(dt)
 	_burn_fuel(dt)
+	if _cache_parts_on: _mark("settling, walls, tiers, fuel")
 	_finds_tick(dt)
+	if _cache_parts_on: _mark("finds")
 	hunt.update(dt)
+	if _cache_parts_on: _mark("hunt")
 	_cache_tick_n += 1
 	var lod := int(RULES["lod"]["every"]) if lod_on else 1
 	var calm_lod := int(RULES["lod"].get("calm_every", lod)) if lod_on else 1
 	var calm_jobs: Array = RULES["lod"].get("calm_jobs", [])
 	var ph := _warmth_phase()
+	if _cache_parts_on: _mark("warmth phase")
 	var at: PackedByteArray = ph["warm"]
 	var at_pos: PackedVector2Array = ph["pos"]
 	var at_rev: int = ph["rev"]
@@ -3121,40 +3194,57 @@ func _tick(dt: float) -> void:
 		i += 1
 		var w := -1 # (the phase's answer, while it still holds: same person, same place, same fires)
 		if i < at.size() and u.pos == at_pos[i] and _cache_structs_n == at_rev and units[i] == u: w = at[i]
+		var pt := Time.get_ticks_usec() if _cache_parts_on else 0
+		var pj: String = ("people: " + str(u.job.get("type", "(no task)")) if not u.dead else "people: (dead)") if _cache_parts_on else ""
 		if lod > 1 and not hot(u): # (level of detail: out of danger, every lod-th tick with lod times the step; eating and pastimes coarser still)
 			var n: int = calm_lod if str(u.job.get("type", "")) in calm_jobs else lod
 			if (u.id + _cache_tick_n) % n == 0: update_unit(u, dt * n, w)
+			elif _cache_parts_on: pj = "people: (not due, LOD)"
 		else: update_unit(u, dt, w)
+		if _cache_parts_on: part(pj, Time.get_ticks_usec() - pt)
+	if _cache_parts_on: _mark("PEOPLE (all, the loop)")
 	fog_t -= dt
 	if fog_t <= 0:
 		fog_t = 0.2
 		fog_update()
+	if _cache_parts_on: _mark("fog")
 	for p in predators: update_predator(p, dt)
 	predators = predators.filter(func(p): return not p.fled and not p.dead)
 	_update_guardian(dt)
+	if _cache_parts_on: _mark("predators, guardian")
 	contracts.update(dt)
 	evo.update(dt)
+	if _cache_parts_on: _mark("contracts, evolution")
 	hz.update(dt)
 	nat.update(dt)
+	if _cache_parts_on: _mark("hazards, nature")
 	react.update(dt)
 	folk.update(dt)
 	challenges.update(dt)
 	life.update(dt)
+	if _cache_parts_on: _mark("reactions, folk, challenges, life")
 	careers.update(dt)
+	if _cache_parts_on: _mark("careers")
 	rivals.update(dt)
+	if _cache_parts_on: _mark("rivals")
 	legacy.update(dt)
 	wear_t -= dt
 	if wear_t <= 0:
 		wear_t = 1.0
 		for k in worn_cells():
 			if wear[k] > 0.0: wear[k] *= 0.996
+	if _cache_parts_on: _mark("legacy, wear")
 	_update_vice(dt)
+	if _cache_parts_on: _mark("Steward (_update_vice)")
 	improve.update(dt)
+	if _cache_parts_on: _mark("improve")
 	if storyteller: ranks.update(dt)
 	policy.update(dt)
 	crisis.update(dt)
 	director.update(dt)
+	if _cache_parts_on: _mark("ranks, policy, crisis, director")
 	roads.update(dt)
+	if _cache_parts_on: _mark("roads")
 	_update_births(dt)
 
 	for p in popups:
@@ -3163,6 +3253,7 @@ func _tick(dt: float) -> void:
 	popups = popups.filter(func(p): return p["t"] < p["life"])
 	if flood_fx > 0: flood_fx = maxf(0, flood_fx - dt * 0.08)
 	check_events()
+	if _cache_parts_on: _mark("births, popups, events")
 
 ## Turn the storyteller layer on or off (vision_plan.md §2, 0.5; rules.json storyteller): with
 ## it off the game is the society alone, its rules and the player's policies: no emergency
@@ -3309,6 +3400,13 @@ func steward_needs_targets() -> Dictionary:
 ## chooses their own work by the one rule (society.gd). Gathering is weighed (weigh.gd): with
 ## nothing of it within a safe walk, the other of food and wood, a site, or nothing (false).
 func set_to_work(u: E.Unit, choice: String, unbuilt = null, fallback := true) -> bool:
+	if not _cache_parts_on: return _set_to_work_raw(u, choice, unbuilt, fallback)
+	var t0 := Time.get_ticks_usec()
+	var r = _set_to_work_raw(u, choice, unbuilt, fallback)
+	part("  of all: set_to_work (decide)", Time.get_ticks_usec() - t0)
+	return r
+
+func _set_to_work_raw(u: E.Unit, choice: String, unbuilt = null, fallback := true) -> bool:
 	if soc.GOODS.has(choice): return soc.assign_craft(u, choice) # (a good made indoors, at home)
 	if choice == "heal": return soc.assign_heal(u)
 	if choice == "order": return soc.assign_keep_order(u)

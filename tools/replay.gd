@@ -1,7 +1,8 @@
 ## Does a change to the sim alter the games it plays? Plays scripted games from fixed seeds with
 ## every system on, and prints a fingerprint of the whole state now and then (save_game.gd's
 ## encoding of the sim, hashed): the same lines before and after a change mean the same games,
-## bit for bit. Run it on both builds and diff the output.
+## bit for bit (as values: the order of a dictionary's keys doesn't count). Run it on both
+## builds and diff the output.
 ## $GODOT --headless --path . --script res://tools/replay.gd -- [--days=3] [--games=ford,town,winter,random,culture] [--dump=/path/dir] [--out=/path.txt] [--threads=N]
 ##   (--dump also writes the full state at the end of each game, to diff field by field)
 extends SceneTree
@@ -90,7 +91,7 @@ func play(name: String, days: float, dump: String) -> String:
 			inv.erase("_fx_sig")
 			var ctx := HashingContext.new()
 			ctx.start(HashingContext.HASH_SHA256)
-			ctx.update(var_to_bytes(enc))
+			ctx.update(var_to_bytes(canon(enc))) # (as values: the order a dictionary's keys were added in is not the game)
 			var line := "%-8s day %6.3f  pop %4d  units %4d  nodes %5d  %s" % [name, k * STEP / D.DAY_LEN, sim.living().size(), sim.units.size(), sim.nodes.size(), ctx.finish().hex_encode().substr(0, 24)]
 			print(line)
 			out += line + "\n"
@@ -103,3 +104,21 @@ func play(name: String, days: float, dump: String) -> String:
 	sim.dispose()
 	Cultures.reset()
 	return out
+
+## `v` with every dictionary's keys in sorted order (recursively), so the fingerprint is of
+## the state's values: two games that differ only in the order a dictionary's keys were
+## added (a count kept from change to change instead of made afresh) print the same lines.
+static func canon(v):
+	if v is Dictionary:
+		var keys: Array = v.keys()
+		keys.sort_custom(func(a, b): return _key(a) < _key(b))
+		var out := {}
+		for k in keys: out[k] = canon(v[k])
+		return out
+	if v is Array:
+		var out: Array = []
+		for x in v: out.append(canon(x))
+		return out
+	return v
+
+static func _key(k) -> String: return "%02d:%s" % [typeof(k), str(k)]
