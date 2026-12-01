@@ -2785,21 +2785,29 @@ func _rank_feathers(u, at: Vector2, f: float) -> void:
 ## stride, or the pose life.gd gave them), which of the 8 baked facings, and the frame of it on
 ## the clock. One rule for the picture (_draw_unit_sprite) and for _unit_sig(), which decides
 ## whether the picture is drawn again.
+const POSE_FRAMES := {"idle": 1, "walk": 8, "sit": 2} # (the frames of a pose's loop; 4 for the rest)
+const TOOL_POSES := {"chop": true, "build": true, "attack": true}
+var _pose_baked := {} # pose -> whether its sprites are baked (asked for every person: the art doesn't change while drawing)
 func _unit_pose(u, key: String, walk: bool, busy: bool) -> String:
 	var di := _dir_index(key)
 	var anim := "idle"
 	if busy: anim = DOING_ANIM[u.doing]
 	if walk and (anim == "gather" or anim == "idle"): anim = "walk"
 	var pose: String = u.job.get("pose", "") # (life.gd: sitting at the fire, talking, a chore)
-	if pose != "" and not walk and art.has("man_%s_0_0" % pose): anim = pose
-	if anim in ["chop", "build", "attack"] and (walk and anim != "attack"): anim = "walk"
-	var frames: int = {"idle": 1, "walk": 8, "sit": 2}.get(anim, 4)
+	if pose != "" and not walk:
+		var baked = _pose_baked.get(pose)
+		if baked == null:
+			baked = art.has("man_%s_0_0" % pose)
+			_pose_baked[pose] = baked
+		if baked: anim = pose
+	if TOOL_POSES.has(anim) and (walk and anim != "attack"): anim = "walk"
+	var frames: int = POSE_FRAMES.get(anim, 4)
 	var speed := 11.0 if anim == "walk" else 7.0
 	var name := "man_%s_%d_%d" % [anim, di, int(anim_t * speed + u.id) % frames]
 	if anim == "attack": # (each weapon fights its own way: art_baker WEAPON_ANIMS; the spear is the plain attack)
 		var wn := "man_attack_%s_%d_%d" % [str(sim.arms.wielded(u).get("id", "")), di, int(anim_t * speed + u.id) % frames]
 		if art.has(wn): name = wn
-	if anim in ["chop", "build", "attack"] and (_frame_bronze if _judging else sim.has_bronze()) and art.has(name + "_bronze"): name += "_bronze"
+	if TOOL_POSES.has(anim) and (_frame_bronze if _judging else sim.has_bronze()) and art.has(name + "_bronze"): name += "_bronze"
 	return name
 
 ## What a person's picture depends on, besides where they stand: all that _draw_unit() reads.
