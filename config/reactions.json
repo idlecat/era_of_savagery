@@ -71,6 +71,7 @@
    {"do": "flee", "who": "victim", "reach": 240, "dist": 260, "popup": "Beast! Scout backs off"}
   ],
 
+  "raid_coming": [{"do": "shelter", "who": "all", "roles": ["child"], "time": 90, "talk": "panic", "talk_chance": 0.4, "acts": ["Running to hide", "Hiding in a hut", "Cowering in fear"]}],
   "panic": [
    {"do": "shelter", "who": "all", "skip_roles": ["contract", "envoy", "trader"], "skip_jobs": ["attack", "bury"],
     "talk": "panic", "talk_chance": 0.6, "talk_force": true,

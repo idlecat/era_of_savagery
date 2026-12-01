@@ -27,6 +27,7 @@ const Culture = preload("res://scripts/culture.gd")
 const Reactions = preload("res://scripts/reactions.gd")
 const Hunt = preload("res://scripts/hunt.gd")
 const Threat = preload("res://scripts/threat.gd")
+const Warfare = preload("res://scripts/warfare.gd")
 const Weigh = preload("res://scripts/weigh.gd")
 const Arms = preload("res://scripts/arms.gd")
 const Life = preload("res://scripts/life.gd")
@@ -136,6 +137,7 @@ var cult: Culture # the culture's events, tales and legendary people (culture.gd
 var react: Reactions # how people respond to quakes, fires, the hurt... (reactions.gd)
 var hunt: Hunt # how a band fights a dangerous beast: muster, charge together, ring it (hunt.gd)
 var threat: Threat # how many hands a threat needs and which ones meet it (threat.gd)
+var war: Warfare # how a raid is fought on both sides: the war band's operation and our muster (warfare.gd)
 var weigh: Weigh # the cost, risk and outcome of an errand, weighed before going (weigh.gd)
 var arms: Arms # weapons, who carries which, and weapon mastery (arms.gd)
 var life: Life # meals, idle acts, bonds, spirits and weariness, speech (life.gd)
@@ -197,6 +199,7 @@ func _init() -> void:
 	react = Reactions.new(self)
 	hunt = Hunt.new(self)
 	threat = Threat.new(self)
+	war = Warfare.new(self)
 	weigh = Weigh.new(self)
 	arms = Arms.new(self)
 	life = Life.new(self)
@@ -1324,7 +1327,7 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 		"move":
 			u.act = "Fleeing" if j.get("flee", false) else "Moving"
 			if approach(u, j["to"], 4, dt):
-				if j.get("hold", false): u.act = "Standing ready" # (a crisis order: stay until it is over)
+				if j.get("hold", false): u.act = str(j.get("act", "Standing ready")) # (a crisis order or a muster: stay until it is over)
 				elif u.resume_job.get("type", "") == "explore":
 					u.resume_job = {}
 					assign_explore(u)
@@ -2953,6 +2956,7 @@ func update_predator(p: E.Predator, dt: float) -> void:
 		step_move(p, dt, p.spd * 1.1)
 		if p.pos.x >= D.W or p.pos.x <= 0 or p.pos.y >= D.H or p.pos.y <= 0 or p.path.is_empty(): p.fled = true
 		return
+	if p.band_id >= 0 and war.drive(p, dt): return # (a war band mustering, scouting or waiting: warfare.gd)
 	if p.kind == "wolf":
 		p.raid_t -= dt
 		if p.raid_t <= 0: p.fleeing = true
@@ -3262,6 +3266,7 @@ func _tick(dt: float) -> void:
 	careers.update(dt)
 	if _cache_parts_on: _mark("careers")
 	rivals.update(dt)
+	war.update(dt)
 	if _cache_parts_on: _mark("rivals")
 	legacy.update(dt)
 	wear_t -= dt

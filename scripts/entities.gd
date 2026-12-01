@@ -161,6 +161,9 @@ class Predator:
 	var raid: bool = false # a den tiger out hunting in the village
 	var raid_t: float = 0.0
 	var aim_id: int = -1 # a raider's target: a building of ours outside the wall (-1: the village itself)
+	var band_id: int = -1 # the war band (warfare.gd) that moves it while the band musters, scouts or waits; -1: on its own
+	var scout: bool = false # the band's scout, out to look at us
+	var carry: float = 0.0 # the food a raider carries off (taken back if it falls)
 	var prey_id: int = -1 # the person it is going for (-1: nobody)
 	var struck_t: float = -100.0 # sim time of its last blow (hunt.gd: a band waits less while it mauls someone)
 

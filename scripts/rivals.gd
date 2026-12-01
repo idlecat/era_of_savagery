@@ -340,7 +340,12 @@ func on_rival_killed(p: E.Predator, by) -> void:
 	var c: Dictionary = clans[p.clan]
 	c["pop"] = maxi(2, c["pop"] - 1)
 	if p.kind == "warrior": c["warriors"] = maxi(0, c["warriors"] - 1)
-	var raiding: bool = p.kind == "warrior" and (p.raid or p.guard) # killed in a fight they chose / in our attack
+	if p.carry > 0.0: # (fallen with our food: we take it back)
+		sim.stock["food"] += p.carry
+		sim.note_food("in", "recovered", p.carry)
+		sim.popup(p.pos + Vector2(0, -30), tr(sim.war.C["texts"]["recovered"]) % roundi(p.carry), Color("#a8e07a"))
+		p.carry = 0.0
+	var raiding: bool = p.kind == "warrior" and (p.raid or p.guard or p.band_id >= 0) # killed in a fight they chose / in our attack
 	if not raiding: _break_peace(p.clan)
 	_deed(p.clan, "killed_raider" if raiding else "killed", p.pos, {"kind": tr({"hunter": "hunter", "trader": "trader"}.get(p.kind, "warrior"))})
 
@@ -380,6 +385,7 @@ func steal(p: E.Predator) -> void:
 	sim.stock["food"] -= amount
 	sim.note_food("out", "raided", amount)
 	p.loot = true
+	p.carry += amount
 	p.fleeing = true
 	sim.popup(p.pos + Vector2(0, -30), tr(ct["popup"]) % roundi(amount), Color("#ff8a7a"), true)
 	if sim.flags.get("theft_alert_" + p.clan, -1) != sim.day():
@@ -524,9 +530,10 @@ func outside_target(c: Dictionary):
 
 ## Against a tribe too strong for one clan the clans band together (rivals.json raids.coalition):
 ## another clan that hates us as much sends a share of its warriors with the raid, to the same target.
-func _coalition(c: Dictionary, target: Vector2, aim, p_win: float) -> void:
+func _coalition(c: Dictionary, target: Vector2, aim, p_win: float) -> Array:
 	var co: Dictionary = C["raids"].get("coalition", {})
-	if co.is_empty() or p_win >= float(co["below"]): return
+	var out: Array = []
+	if co.is_empty() or p_win >= float(co["below"]): return out
 	for id in clans:
 		var o: Dictionary = clans[id]
 		if id == c["id"] or not o["met"] or at_peace(id) or float(o["relation"]) > float(co["relation"]) or int(o["warriors"]) < 2: continue
@@ -536,10 +543,12 @@ func _coalition(c: Dictionary, target: Vector2, aim, p_win: float) -> void:
 			w.raid = true
 			w.raid_t = float(C["raids"]["give_up_s"])
 			w.aim_id = aim.id if aim else -1
+			out.append(w)
 		o["warriors"] = maxi(0, int(o["warriors"]) - n)
 		note(id, "raided")
 		sim.alert(_txt(co["alert"], o, {"with": tr(c["name"]), "n": n}), o["pos"], "danger")
-		return # (one clan joins: a coalition, not the whole world at once)
+		return out # (one clan joins: a coalition, not the whole world at once)
+	return out
 
 ## How many warriors clan c could send now: its levy, and the feud's stage. The war band the
 ## tribe should be ready for (expected_band); the band a raid sends is raid_plan's choice.
@@ -576,18 +585,21 @@ func launch_raid(c: Dictionary, size := 0, p_win := 1.0) -> void:
 	if not outposts.is_empty() and randf() < float(cr["outpost_chance"]): target = outposts[0].site
 	var aim = outside_target(c) if target == D.VILLAGE else null
 	if aim: target = aim.pos
+	var ws: Array = []
 	for i in size:
 		var w := _spawn(c, "warrior", target + Vector2(randf_range(-60, 60), randf_range(-50, 50)))
 		w.raid = true
 		w.raid_t = float(cr["give_up_s"])
 		w.aim_id = aim.id if aim else -1
+		ws.append(w)
 	c["warriors"] = maxi(0, c["warriors"] - size)
 	note(c["id"], "raided")
-	_coalition(c, target, aim, p_win)
+	ws.append_array(_coalition(c, target, aim, p_win)) # (allies march with the band)
 	if not c["met"]:
 		c["met"] = true # strangers attack: contact by force
 		pending.append("contact_" + c["id"])
-	sim.alert(_txt(cr["alert"], c, {"n": size}), c["pos"], "danger")
+	if not sim.war.form(c, ws, target, aim): # (a band of a later age musters, scouts and strikes by its doctrine: the tribe learns of it when it sees it, warfare.gd)
+		sim.alert(_txt(cr["alert"], c, {"n": size}), c["pos"], "danger")
 
 func _hunters(c: Dictionary, dt: float) -> void:
 	var alive: int = sim.predators.filter(func(p): return p.clan == c["id"] and p.kind == "hunter" and not p.dead and not p.fled).size()

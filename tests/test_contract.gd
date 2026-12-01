@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -704,7 +704,7 @@ func test_translations() -> void:
 	# culture packs carry their own Chinese (zh.json)
 	for id in Cultures.ids():
 		for k in Cultures.missing_zh(Cultures.by_id(id)): missing.append("[%s] %s" % [id, k])
-	for cfg in ["events", "reactions", "dilemmas", "rivals", "rules", "legacy", "policies", "emergency", "director", "lands", "roads", "discovery", "life", "structures", "ranks", "contract_log", "hunt", "weapons", "challenges", "careers", "weigh", "society", "techs"]: # the rule configs' texts
+	for cfg in ["events", "reactions", "dilemmas", "rivals", "rules", "legacy", "policies", "emergency", "director", "lands", "roads", "discovery", "life", "structures", "ranks", "contract_log", "hunt", "weapons", "challenges", "careers", "weigh", "society", "techs", "warfare"]: # the rule configs' texts
 		for k in preload("res://scripts/config.gd").texts(preload("res://scripts/config.gd").load_cfg(cfg)):
 			if not ZH.STRINGS.has(k) or ZH.STRINGS[k] == "": missing.append("[config/%s] %s" % [cfg, k])
 			elif ZH.STRINGS[k].count("%") != k.count("%"): missing.append("[config/%s] placeholders: %s" % [cfg, k])
@@ -1000,6 +1000,7 @@ func test_rivals() -> void:
 	w.pos = D.VILLAGE + Vector2(5, 5)
 	w.goal = D.VILLAGE
 	w.path = []
+	w.band_id = -1 # (let loose: a band of a later age has struck, warfare.gd; test_war_band follows the band itself)
 	sim.stock["food"] = 50.0
 	for i in 20: sim.update_predator(w, 0.05)
 	check(sim.stock["food"] < 50.0 and w.loot and w.fleeing, "raiders in an empty camp steal food and run")
@@ -7132,3 +7133,154 @@ func test_building_looks() -> void:
 	var st: Dictionary = sim.soc.summary()["households"]["standing"]
 	check(st["civic"] == "grand" and st["homes"].has("poor"), "a game master reads the standings (%s)" % str(st))
 
+
+func test_war_band() -> void:
+	print("\n== A war band of a later age: muster, scout, its hour, feint; our muster and reserve ==")
+	var sim = _new_sim()
+	sim.scripted_ambush = false
+	var W = sim.war
+	var id: String = sim.rivals.clans.keys()[0]
+	var c: Dictionary = sim.rivals.clans[id]
+	c["met"] = true
+	c["relation"] = -60.0
+	# the doctrine follows the age, the clan's or ours less one
+	c["era"] = 1
+	sim.evo.era = 1
+	check(W.doctrine_for(c)["id"] == "rush", "the first age rushes the camp")
+	sim.evo.era = 3
+	check(W.doctrine_for(c)["id"] == "raid", "a clan at war with a tribe of the third age learns the planned raid")
+	c["era"] = 3
+	check(W.doctrine_for(c)["id"] == "war", "a clan of the third age makes war with feints")
+	# a first-age band rushes as before: no band, the old alert
+	c["era"] = 1
+	sim.evo.era = 1
+	c["warriors"] = 3
+	sim.rivals.launch_raid(c)
+	check(W.bands.is_empty() and sim.predators.filter(func(p): return p.clan == id and p.raid).size() == 3, "a first-age band marches straight on")
+	sim.predators.clear()
+	# a planned raid: unseen at first, it draws up short of the village and sends a scout
+	c["era"] = 2
+	sim.evo.era = 2
+	c["warriors"] = 5
+	var a0: int = sim.alerts.size()
+	sim.fog_enabled = true
+	sim.rivals.launch_raid(c)
+	check(W.bands.size() == 1, "the band is one operation")
+	var b: Dictionary = W.bands[0]
+	check(b["phase"] == "muster" and b["scout"] == "out" and int(b["scout_id"]) >= 0, "it musters and sends a scout (%s, %s)" % [b["phase"], b["scout"]])
+	check(sim.alerts.size() == a0, "the tribe isn't told of a band it hasn't seen")
+	var stage: Vector2 = b["stage"]
+	check(stage.distance_to(b["target"]) <= float(W.C["stage_dist"]) + 1.0 and stage.distance_to(b["target"]) > 200.0 and not D.is_water(stage), "the staging point is short of the target, on land (%.0f)" % stage.distance_to(b["target"]))
+	var p0: E.Predator = sim.predators.filter(func(p): return p.clan == id and not p.scout)[0]
+	var d0: float = p0.pos.distance_to(stage)
+	_run(sim, 3.0)
+	check(p0.pos.distance_to(stage) < d0 and b["phase"] == "muster", "the band marches to its muster, not on the village")
+	# a War Chief; the band is seen: the tribe is told, the hands it is worth draw up between it and the village
+	var chief = sim.living().filter(func(u): return u.role == "")[0]
+	sim.appoint(chief, "warchief")
+	for u in sim.living(): u.pos = D.VILLAGE + Vector2(randf_range(-80, 80), randf_range(-60, 60))
+	for p in W.alive(b): p.pos = _slot_of(W, b, p) # (drawn up, the scout too: it's back)
+	b["scout"] = "done"
+	for p in W.alive(b): p.scout = false
+	sim.fog_enabled = false
+	W._t = 0.0
+	W.update(0.05)
+	check(b["warned"] and sim.alerts.size() > a0, "seen, the band is announced")
+	check(not b["guards"].is_empty(), "the War Chief draws up a line (%d)" % b["guards"].size())
+	var g = sim.unit_by_id(b["guards"][0])
+	check(g.job.get("type", "") == "move" and g.job.get("hold", false) and int(g.job.get("muster", -1)) == int(b["id"]), "they hold a post")
+	var post: Vector2 = g.job["to"]
+	check(post.distance_to(stage) < D.VILLAGE.distance_to(stage), "the line stands between the band and the village")
+	check(not b["reserve"].is_empty(), "in the second age a reserve stays at the stores (%d)" % b["reserve"].size())
+	# it waits for its hour (dawn), then strikes; the line falls on it when it comes
+	check(b["phase"] in ["wait", "muster"], "it waits for its hour (%s)" % b["phase"])
+	b["phase"] = "wait"
+	b["t"] = sim.time - 1000.0
+	W.update(0.05)
+	check(b["phase"] == "fight", "past its hour it strikes")
+	for p in W.alive(b): p.pos = post + Vector2(30, 0)
+	W._t = 0.0
+	W.update(0.05)
+	check(g.job.get("type", "") == "attack", "the line falls on the band as it comes")
+	# beaten, it leaves together
+	var ps: Array = W.alive(b)
+	for i in ceili(ps.size() * 0.5): ps[i].dead = true
+	W.update(0.05)
+	check(W.alive(b).all(func(p): return p.fleeing), "half of it fallen, the band breaks and runs together")
+	sim.predators.clear()
+	W.bands.clear()
+	# a scout killed: the band comes blind, at once
+	sim.fog_enabled = true
+	c["warriors"] = 5
+	sim.rivals.launch_raid(c)
+	b = W.bands[0]
+	sim.pred_by_id(int(b["scout_id"])).dead = true
+	W.update(0.05)
+	check(b["phase"] == "fight" and b["scout"] == "lost", "its scout killed, the band strikes blind (%s)" % b["phase"])
+	sim.predators.clear()
+	W.bands.clear()
+	# a scout that finds us ready: the band turns back
+	c["warriors"] = 3
+	sim.rivals.launch_raid(c)
+	b = W.bands[0]
+	for p in W.alive(b):
+		p.pos = _slot_of(W, b, p)
+		p.scout = false
+	b["scout"] = "done"
+	var unready: float = W.odds(b)
+	sim.fog_enabled = false
+	W._t = 0.0
+	W.update(0.05)
+	check(not b["guards"].is_empty() and W.odds(b) < unready, "our line drawn up, its chance falls (%.2f -> %.2f): no surprise left" % [unready, W.odds(b)])
+	check(b["phase"] == "over" and W.alive(b).all(func(p): return p.fleeing), "they saw our spears and turned back (%.2f)" % W.odds(b))
+	W.update(0.05)
+	check(W.bands.is_empty() and sim.unit_by_id(b["guards"][0] if not b["guards"].is_empty() else chief.id).job.get("muster", -1) == -1, "the line goes back to work")
+	sim.predators.clear()
+	W.bands.clear()
+	sim.fog_enabled = true
+	# the third age: a share falls on an outlying building first, the main body on the stores
+	c["era"] = 3
+	sim.evo.era = 3
+	c["warriors"] = 6
+	sim.rivals.launch_raid(c)
+	b = W.bands[0]
+	var dir: Vector2 = (b["stage"] - b["target"]).normalized()
+	var field = sim.add_structure("farm_plot", sim.dry_spot(b["target"] + dir.rotated(0.9) * 380.0), true)
+	var gran = sim.add_structure("granary", sim.dry_spot(D.VILLAGE + dir * -60.0), true)
+	sim.buildings_changed()
+	for p in W.alive(b):
+		p.pos = _slot_of(W, b, p)
+		p.scout = false
+	b["scout"] = "done"
+	c["strength"] = 3.0 # (a band that likes its chances)
+	for p in W.alive(b):
+		p.hp = 300.0
+		p.max_hp = 300.0
+	W.update(0.05)
+	check(int(b["aim_id"]) == gran.id, "scouted, it goes for our granary")
+	b["t"] = sim.time - 1000.0
+	W.update(0.05)
+	check(b["phase"] == "feint" and not b["feint_ids"].is_empty(), "a share of it strikes the field first (%s)" % b["phase"])
+	var f: E.Predator = sim.pred_by_id(b["feint_ids"][0])
+	check(f.goal.distance_to(field.pos) < 80.0 and f.aim_id == field.id, "at the field")
+	b["t"] = sim.time - 1000.0
+	W.update(0.05)
+	check(b["phase"] == "fight" and W.alive(b).any(func(p): return not p.id in b["feint_ids"] and p.aim_id == gran.id), "then the main body falls on the stores")
+	# spoils taken back from a raider who falls with them
+	var w: E.Predator = W.alive(b)[0]
+	sim.stock["food"] = 100.0
+	sim.rivals.steal(w)
+	var left: float = sim.stock["food"]
+	sim.damage_pred(w, 9999.0, chief, false)
+	check(is_equal_approx(sim.stock["food"], 100.0) and left < 100.0, "the food is taken back when the thief falls (%.0f -> %.0f)" % [left, sim.stock["food"]])
+	check(sim.war.summary()["bands"].size() == 1, "a game master sees the band")
+	# a band in the field survives a save
+	var data: Dictionary = preload("res://scripts/save_game.gd").encode(sim)
+	var s2 = _new_sim()
+	preload("res://scripts/save_game.gd").decode_into(s2, data)
+	var b2: Dictionary = s2.war.bands[0] if not s2.war.bands.is_empty() else {}
+	check(not b2.is_empty() and b2["phase"] == b["phase"] and b2["stage"] == b["stage"] and s2.war.alive(b2).size() == W.alive(b).size(), "a band in the field is saved and loaded")
+	sim.dispose()
+
+func _slot_of(W, b: Dictionary, p) -> Vector2:
+	return W._slot(b, p)

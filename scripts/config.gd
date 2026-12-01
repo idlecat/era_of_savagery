@@ -57,7 +57,9 @@ const TEXT_KEYS := ["text", "title", "label", "desc", "result", "else_result", "
 ## Keys whose values are all texts ({id: text} or {id: [texts]}).
 const TEXT_TABLES := ["voices", "treasures", "warn", "titles", "happened", "outcome", "talk", "dates", "tags", "names", "feats", "grows", "spots", "intro"]
 ## Keys holding lists of texts (nested lists too; numbers in them are skipped).
-const TEXT_LISTS := ["acts", "acts_here", "words", "signs"]
+const TEXT_LISTS := ["acts", "acts_here", "words", "signs", "dirs"]
+## Keys whose values are {id: text or [key, var names...]} (warfare.json texts).
+const TEXT_FORMATS := ["texts"]
 
 ## Every player-visible text in a config (strings under TEXT_KEYS, lists of them for
 ## "acts", the key of a [key, var names...] text, and TEXT_TABLES), for translation checks.
@@ -68,6 +70,8 @@ static func texts(v, out: Array = [], keyed := false, key := "") -> Array:
 		for k in v:
 			if k in TEXT_TABLES and v[k] is Dictionary:
 				for t in v[k].values(): texts(t, out, true, "acts")
+			elif k in TEXT_FORMATS and v[k] is Dictionary:
+				for kk in v[k]: texts(v[k][kk], out, true, kk)
 			else: texts(v[k], out, k in TEXT_KEYS or k in TEXT_LISTS, k)
 	elif v is Array:
 		if keyed and not key in TEXT_LISTS and not v.is_empty() and v[0] is String: texts(v[0], out, true) # [key, vars...]
