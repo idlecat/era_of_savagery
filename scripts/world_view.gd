@@ -389,6 +389,7 @@ func _process(delta: float) -> void:
 	_pm("sky, grade, water, zoom")
 	_update_hover()
 	_pm("hover")
+	_find_torches()
 	_sync_lights()
 	_pm("lights")
 	if sim.guardian and not sim.guardian.dead:
@@ -930,7 +931,21 @@ func _sync_lights() -> void:
 
 ## At night, people away from a fire carry torches once the tribe knows Friction Fire.
 func _has_torch(u) -> bool:
-	return not u.dead and sim.night_amt > 0.4 and sim.has_tech("fire") and not sim.near_warmth(u) and sim.is_visible(u.pos)
+	return _torches.has(u.id)
+
+## Who carries a torch this frame (person id -> true): out at night, away from a fire's
+## warmth, in sight. Worked out once a frame (_process, the sim's lists held) for the lights,
+## the glow and the people's pictures, which all ask: asked of near_warmth() outside a tick
+## for each person, the fires' grid was made again at every question (at night in a town of
+## 300: ~150 ms a frame).
+var _torches := {}
+func _find_torches() -> void:
+	_torches = {}
+	if sim.night_amt <= 0.4 or not sim.has_tech("fire"): return
+	sim.hold_lists()
+	for u in sim.units:
+		if not u.dead and not sim.near_warmth(u) and sim.is_visible(u.pos): _torches[u.id] = true
+	sim.release_lists()
 
 # ------------------------------------------------------------ drawing
 func _draw() -> void:

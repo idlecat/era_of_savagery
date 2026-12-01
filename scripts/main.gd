@@ -22,6 +22,11 @@ static var pending_load := ""
 
 const STEP := 0.05
 const NIGHT_FF := 12.0 # game-speed multiplier while the whole tribe sleeps
+## The most real time a frame spends ticking (ms): past it the frame's remaining ticks are
+## dropped, so a fast night or 4x runs only as fast as the machine can and still draws
+## smoothly (at 300 people a tick is ~10 ms: the fast night ran 24 a frame, 4 fps). At least
+## one tick a frame runs when one is due. Not a rule of the game: the same ticks, fewer a frame.
+const TICK_BUDGET_MS := 12.0
 
 var sim
 var world
@@ -175,6 +180,7 @@ var _perf_us := 0 # when the last frame began
 var _perf_t := 0.0 # seconds since the last line
 var _perf_n := 0
 var _perf_frame := 0
+var _perf_frames := PackedInt32Array() # (each frame's length in µs since the last report: its spread, not only its mean)
 var _perf_tick := 0
 var _perf_t0 := 0
 
@@ -184,6 +190,7 @@ func _process(delta: float) -> void:
 		if _perf_us > 0:
 			_perf_frame += now - _perf_us
 			_perf_n += 1
+			_perf_frames.append(now - _perf_us)
 		_perf_us = now
 		_perf_t0 = now
 	if not ready_done: return
@@ -202,6 +209,8 @@ func _process(delta: float) -> void:
 	_acc += minf(delta, 0.1) * mult
 	var cap := maxi(1, ceili(0.1 * mult / STEP))
 	var k := 0
+	var t_start := Time.get_ticks_usec()
+	var over := false
 	while _acc >= STEP and k < cap:
 		sim.tick(STEP)
 		_acc -= STEP
@@ -209,7 +218,10 @@ func _process(delta: float) -> void:
 		if sim.paused or (ff and not sim.night_ff()): # an abort condition or event fired mid-frame; morning or an alarm ends the fast night
 			_acc = 0.0
 			break
-	if k == cap: _acc = minf(_acc, STEP) # (behind: no debt of ticks carried on)
+		if Time.get_ticks_usec() - t_start > TICK_BUDGET_MS * 1000.0: # (the frame's time for ticking is spent)
+			over = true
+			break
+	if k == cap or over: _acc = minf(_acc, STEP) # (behind: no debt of ticks carried on)
 	world.clock = sim.time + _acc
 	world.tick_step = STEP
 	if perf: _perf_report(delta, now_us())
@@ -230,11 +242,20 @@ func _perf_report(delta: float, now: int) -> void:
 	var kinds := ""
 	for kd in world.draw_us: kinds += " %s:%.1fms/%d" % [str(kd), float(world.draw_us[kd]) * k, int(world.draw_n.get(kd, 0)) / maxi(1, _perf_n)]
 	print("perf:   items drawn a frame (kind: ms / items):" + kinds)
+	var fr := _perf_frames.duplicate()
+	fr.sort()
+	if fr.size() > 0:
+		var pct := func(q: float) -> float: return fr[clampi(int(q * fr.size()), 0, fr.size() - 1)] / 1000.0
+		var over := 0
+		for f in fr:
+			if f > 16667: over += 1
+		print("perf:   frame times: median %.1f, p95 %.1f, p99 %.1f, worst %.1f ms; %d of %d over 16.7 ms" % [pct.call(0.5), pct.call(0.95), pct.call(0.99), fr[fr.size() - 1] / 1000.0, over, fr.size()])
 	world.draw_us = {}
 	world.draw_n = {}
 	_perf_t = 0.0
 	_perf_n = 0
 	_perf_frame = 0
+	_perf_frames.clear()
 	_perf_tick = 0
 	world.perf_us = 0
 	hud.perf_us = 0
@@ -732,6 +753,16 @@ func _debug_shot(args: Dictionary) -> void:
 				var made: Array = sim.walls.around("stone_wall", sim.D.VILLAGE, sim.buildings_of(sim.D.VILLAGE), "village", true) if args["wall"] == "hull" \
 					else sim.walls.ring("stone_wall", sim.D.VILLAGE, float(args["wall"]), "village", true, true, 3)
 				for w in made: w.style = 3
+			# the scenes measured for frame times (--perf): --night (fire known: the torches), --weather=<kind>, --wolves=N (a pack at the village's edge), --speed=1..4
+			if args.has("night"):
+				sim.research("fire")
+				sim.time = floor(sim.time / sim.D.DAY_LEN) * sim.D.DAY_LEN + sim.D.DAY_LEN * 0.82
+			if args.has("weather"): sim.story.run([{"weather": str(args["weather"])}], null)
+			if args.has("speed"): sim.speed = clampi(int(args["speed"]), 1, 4) # (as the HUD's 1x, 2x, 4x)
+			if args.has("wolves"):
+				var offs: Array = []
+				for i in int(args["wolves"]): offs.append(Vector2.from_angle(i * 0.9) * (40.0 + i * 6.0))
+				sim.story.run([{"spawn": "wolf", "at": sim.D.VILLAGE + Vector2(260, 120), "offsets": offs}], null)
 			sim.tier_t = 0.0
 			for i in int(float(args.get("secs", "6")) / STEP):
 				sim.tick(STEP)
