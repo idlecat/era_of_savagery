@@ -376,6 +376,31 @@ bands, and the tick is timed in a release export against the same step's serial 
    time search for all 303 workers of a town (2208 pairs, the same, in the same order).
    Release, 1000 people: the pass 18.2 ms → 11–12 ms on 1 thread → **7.9 ms on 8**
    (the search 5.9 → 1.1–1.4 ms; what is left is packing and the serial apply).
+1f. **The gathering pilot: tried and dropped** (2026-11-30). A gatherer on the way to their
+   node was queued instead of stepped in their own update (`walk_later()`), and a walk
+   kernel moved every queued gatherer after the people loop on the turn's threads; a step
+   that might touch a wall piece (its cells in the walls' grid), a detour round a wall
+   or a flood went through `step_move()` as before. The kernel's water (river distance,
+   fords, the bank) was a copy of `data.gd`'s, checked equal on ~14,000 points of two
+   maps; its step was checked equal to `step_move()` for 2000 walkers and, by a palisade,
+   for those it didn't hand back. What it measured (release, 1000 people, 8 threads):
+   gathering's share of the tick 7.5 → 6.6 ms, the whole tick ~1% (within run-to-run
+   noise). And the games changed the way the design said they would: a gatherer found
+   they had arrived one update later (0.05–0.1 s a trip), and over 12 runs a policy the
+   walk's share of work time rose a point and R (own food a food hand-day against food
+   eaten) fell 2–5% (3.53 → 3.46 steward, 3.50 → 3.34 feaster), the bands still holding.
+   A small, steady loss to how well the tribe feeds itself, for ~1% of the tick: not kept.
+   What it taught:
+   - In a grown game `walls.active()` is true everywhere (a rival village has walls),
+     so every step pays the wall checks, ours or not.
+   - Walking is spread thin over many small steps with reads of shared state (the way's
+     target, speed's factors, walls): deferring it to a kernel moves little work and
+     costs a tick of arrival. A kernel pays where one large, pure piece of work
+     dominates (the bonds' pair search); the per-person work has gained more from serial
+     savings that keep the games the same (1b–1e).
+   - Steps 2 and 4 below (movement, work progress as kernels) are on hold on this
+     evidence: before trying them again, find a way to keep arrival within the tick, or
+     a share of the tick large enough to pay for the change in the games.
 2. **Movement**: `step_move`, `approach`, routing over fords (`D.route`) and round walls
    (`walls.gd`). Reads only static data, writes only the mover's position.
 3. **Abort conditions as data**: the night rest (`_night_rest`), freezing, starving,
