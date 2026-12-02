@@ -98,10 +98,30 @@ fighter  state kept in the battle (not on the entity): in | back | routed; stami
   Outside a battle the old personal rules still hold (`defense.flee_below`, a raider's 20%
   retreat). Inside one, `back` replaces them, so the two never fire for the same person.
 
-**Merging.** Two battles merge when they come within `merge_r` and every side of one is
-compatible with a side of the other (the same coalition) or is a new side. Sides with the same
-coalition join; **their groups are kept as they are**, each with its own leader, cohesion and
-morale, so two allied bands never lose their command. The side's commander is the better of
+**Who fights whom.** A side is keyed by its coalition: `ours`, a clan's band (clans marching
+together in one band, a coalition, are **one** side), `beasts:<pack id>` for a wolf pack or a
+tiger. One question, `battle.hostile(a, b)`, says whether two coalitions fight:
+
+- ours vs a clan: hostile while the clan is raiding us or we it (a band, guards, a war contract),
+  and not otherwise. A clan's hunter, trader or envoy is not a fighter and never joins.
+- clan vs clan: hostile only if `rivals` has them at war with each other. Today none are, so a
+  clan never fights another clan's band; the rule is ready for it.
+- beasts vs anyone: hostile. A wolf pack drawn to a raid attacks whoever is nearest, raiders too.
+
+A fighter **joins** a battle when they come within `engage_r` of a fighter in it whose coalition
+is hostile to theirs. They join their own coalition's side, which is created if it is new. A
+fighter strikes only members of sides hostile to theirs. A side with no hostile side in the
+battle (a neutral that wandered in) is not a side: it is never created. With three sides, each
+side's foes are the sides hostile to it, the tide bar shows all of them, and the battle ends when
+no two **hostile** sides both have fighters within `leave_r`.
+
+**Merging.** Two battles merge when they come within `merge_r` of each other and **share a side**
+(the same coalition in both, which is nearly always `ours`). Sides are then joined by coalition,
+and a side found only in one battle comes along as it is. Two battles with no side in common
+(two clans fighting each other next to a fight of ours with wolves) stay apart even when they
+overlap, and a fighter belongs to the first battle that took them. When sides join, **their
+groups are kept as they are**, each with its own leader, cohesion and morale, so two allied
+bands never lose their command. The side's commander is the better of
 the two by command (§3.6), and the other becomes a group leader. `n0` and `fallen` are summed,
 `t0`/`at0` are the older battle's, and the logs are joined in time order. Since morale lives in
 groups (§3.2), nothing is averaged: a group at 0.9 and a group at 0.2 stay what they are.
@@ -255,7 +275,15 @@ def  = the target's DEF + cohesion × formation.def (+ wall, rally, bronze, as t
   | bow | 1 | 0 | — | — | |
 
   **Stagger** is the "damage is not injury" point at our scale: a club that does little through
-  bronze still costs the target its next blow. It needs no new health model.
+  bronze still costs the target its next blow. It needs no new health model. The rules:
+  - A weapon's `stagger` applies on **every blow that lands** with it (harm above 0), whatever
+    the armour. The charge (`charge.stagger_secs`) and the set spear stagger only on their own
+    trigger (§3.4 below). Crits and flanking add no stagger.
+  - A stagger **sets** the target's blow timer to at least the stagger
+    (`cd = max(cd, secs)`). It never adds: staggers do not stack. A longer one landing during a
+    shorter one replaces it, and a shorter one does nothing.
+  - After a stagger ends, the target cannot be staggered again for `stagger.guard` (1.0 s). So
+    two clubs taking turns on one target slow it, but cannot stop it striking back.
 - **The press**: in a crowd (enemies and friends packed within `press_r`) a long weapon is worth
   less and a short one is not. A hedge broken into is a hedge in trouble.
 - **Engagement capacity** replaces the hard gang-up cap: the number who can strike one target
@@ -277,7 +305,7 @@ def  = the target's DEF + cohesion × formation.def (+ wall, rally, bronze, as t
   have none.
 - **The charge**: a fighter who covers the last `charge_r` (90) without stopping at
   `charge_speed` (0.8) of their walk or faster, **in a group at or above `charge_min` cohesion**,
-  lands the first blow ×`charge_mult` (1.5) and staggers the target `stagger_secs` (0.6).
+  lands the first blow ×`charge.mult` (1.5) and staggers the target `stagger_secs` (0.6).
 - **The set spear**: a defender wielding a weapon with `brace`, who has moved less than
   `set_still` (6) in the last `set_secs` (1.0), in a `line` or `hedge`, with the charger in front:
   `(charger.pos − spear.pos).normalized().dot(group.front.n) > cos(60°)`. Against it the charge is
@@ -304,12 +332,31 @@ Three different ways to leave a fight:
   and routed with them, else our nearest fire or stores, or the band's staging point. Pursuers
   within reach get the free blow. Friends who see it lose morale (§3.2).
 - **Withdrawal** (ordered by the commander, §3.6): the group keeps its formation and facing and
-  backs off toward the anchor at `withdraw_speed` (0.5 of its walk). It takes blows as usual from
+  backs off toward the anchor at `withdraw.speed` (0.5 of its walk). It takes blows as usual from
   anyone in reach, with **no** free blow, and it loses cohesion for moving (§3.1) like any group
-  that moves. A **rear guard** (`rear_share` of it, the hardiest) stands facing the enemy for
-  `rear_secs` (6) and then follows. Missiles, a faster pursuer, a ford on the way back or an
-  enemy across the road all still cost it. A withdrawal reduces losses; it does not remove them.
-  A withdrawing group whose cohesion falls below `hold_min` while pressed becomes a rout.
+  that moves. Missiles, a faster pursuer, a ford on the way back or an enemy across the road all
+  still cost it. A withdrawal reduces losses; it does not remove them.
+- **The rear guard** is a group of its own: when a group of more than 2 withdraws, its
+  `withdraw.rear_share` hardiest split off as a new group (formation `line`, tactic `hold`,
+  facing the enemy), so it has its own cohesion and morale and the rules need nothing special
+  for it. It holds for `withdraw.rear_secs` (6), then withdraws itself toward the same anchor,
+  and it folds back into its parent group when within `rally.rally_r` of it. If the parent
+  reaches the anchor first, the rear guard's hold ends at once. If the parent breaks, the rear
+  guard is a neighbour that broke (§3.2): it may hold, withdraw or break by its own state. If
+  the rear guard breaks, the parent takes the same neighbour loss and its flank toward the
+  enemy is open.
+
+A group's states and the only ways between them:
+
+```
+formed ──(tactic withdraw)──> withdrawing ──(at the anchor)──> formed
+formed ──(morale < break_at)──> broken
+withdrawing ──(morale < break_at, or cohesion < hold_min while pressed)──> broken
+broken ──(rallied, §below)──> formed          broken ──(rally_max, anchor overrun, off the field)──> gone
+```
+
+A broken group never goes straight into a withdrawal: it must rally to `formed` first, and only
+then can it be ordered back in good order.
 - **The band leaving with its spoils** (warfare.gd `loot_home`) is a withdrawal.
 
 **Rallying**, per group:
@@ -343,7 +390,7 @@ not the fight outright.
 | What | Better command means |
 |---|---|
 | `think_secs` | decides more often (4 s for the best, 10 s for the worst) |
-| `order_delay` | a decision reaches a group sooner (0.5 to 3 s; ×2 for a group beyond `command_r` of the commander) |
+| `order_delay` | a decision reaches a group sooner (0.5 to 3 s; ×2 for a group beyond `command_r` of the commander). A group within `voice_r` (100) of the commander hears it at once: no delay |
 | which tactics it may use | some tactics need `command` ≥ their `min_command` (data) |
 
 **No commander, no tactics**: a side without one (our tribe without a War Chief, a band whose
@@ -476,10 +523,11 @@ Reads the battle; changes nothing in the sim.
  "formations": {"swarm": {...}, "line": {...}, "hedge": {...}, "ring": {...}, "screen": {...}},
  "line": {"file_w": 22, "rank_gap": 20, "missile_gap": 40, "clear_r": 20, "max_on_one": 3, "retarget_r": 60,
   "flank_deg": 60, "flank": 0.15, "fall_back_below": 0.35, "front_ease": 0.5, "reslot_d": 40, "reslot_deg": 25, "press_r": 12},
+ "stagger": {"guard": 1.0},
  "charge": {"charge_r": 90, "charge_speed": 0.8, "mult": 1.5, "stagger_secs": 0.6,
   "set_still": 6, "set_secs": 1.0, "set_mult": 1.4},
  "stamina": {"per_blow": 0.08, "regen": 0.05, "rest_regen": 0.25, "rest_gap": 30, "slow_below": 0.3, "slow_cd": 1.4},
- "command": {"think_secs": [4, 10], "order_delay": [0.5, 3], "command_r": 300, "succession_secs": 4, "refuse_below": 0.35},
+ "command": {"think_secs": [4, 10], "order_delay": [0.5, 3], "command_r": 300, "voice_r": 100, "succession_secs": 4, "refuse_below": 0.35},
  "tactics": [ ... ],
  "ground": {"ford_width": 60, "ford_slow": 0.6, "wood_slow": 0.8, "wood_cohesion": 0.6, "cover": 0.3},
  "pursuit": {"pursue_r": 450},
@@ -497,15 +545,20 @@ warfare.json doctrines gain `formations` (allowed), `tactics` (which rules, in w
 ### 5.2 Three dials over the knobs
 
 Each dial is a factor `k` in [0.5, 2] (1 = the config as written), and **raising a dial always
-means more of its name**. The direction of every key is fixed here:
+means more of its name**. The dial for morale is called **grit**, not nerve, because nerve is
+already each fighter's own value (§3.2). Keys are written `block.key` as in §5.1, and every key
+named here exists there under that name. The direction of every key is fixed here:
 
 | Dial | ×k | ×1/k | Untouched | Low end | High end |
 |---|---|---|---|---|---|
-| **lethality** | blow damage, `free_blow`, `finish_chance` (clamped) | — | `wounds.on` (a preset's choice) | few deaths, fights are about breaking | bloody |
-| **nerve** | `rally.regen`, `resolve.start` (clamped to 1) | `break_at`, `rally_at`, every morale **loss**, `waver_below`, `max_drop_s`, `loose_morale` | the shocks, morale gains, cohesion | brittle: early breaks, many swings | stubborn: grinds, last stands |
-| **pace** | stamina `regen`, `rest_regen`, `front_ease`, `cohesion.ease` | blow cd, `stagger_secs`, `set_secs`, `duel.max_secs`, `safe_secs`, `think_secs`, `order_delay`, `succession_secs` | every distance, `per_blow` | slow, readable | fast, chaotic |
+| **lethality** | blow damage, `morale.free_blow`, `wounds.finish_chance` (clamped to 1) | — | `wounds.on` (a preset's choice) | few deaths, fights are about breaking | bloody |
+| **grit** | `rally.regen`, `resolve.start` (clamped to 1) | `morale.break_at`, `rally.rally_at`, `rally.rally_step`, every morale **loss** in `morale`, `morale.waver_below`, `morale.max_drop_s`, `cohesion.loose_morale` | the shocks (`morale.shocks`), morale gains, every other `cohesion` key | brittle: early breaks, many swings | stubborn: grinds, last stands |
+| **pace** | `stamina.regen`, `stamina.rest_regen`, `line.front_ease`, `cohesion.ease` | blow cd, `charge.stagger_secs`, every weapon's `stagger`, `stagger.guard`, `charge.set_secs`, `duel.max_secs`, `rally.safe_secs`, `command.think_secs`, `command.order_delay`, `command.succession_secs`, `withdraw.rear_secs` | every distance, `stamina.per_blow` | slow, readable | fast, chaotic |
 
-Pace scales time and never space. Nerve spares the shocks, so a leader's fall turns a fight at
+`cohesion.loose_morale` sits under grit and not under cohesion on purpose: it is how much a
+ragged group's **morale** suffers (§3.1, the last bullet), a morale loss like the others. What
+cohesion itself is (the `cohesion` terms) is the ground truth of the fight and no dial bends it.
+Pace scales time and never space. Grit spares the shocks, so a leader's fall turns a fight at
 every setting. `test_battle_dials` checks each direction in the battle lab. The presets
 `skirmish`, `heroic` and `brutal` are a New Game option and a `story.run()` action.
 
@@ -514,7 +567,7 @@ every setting. `test_battle_dials` checks each direction in the battle lab. The 
 - `battle.summary()`: battles, sides, commanders, groups (formation, tactic, cohesion, morale,
   members), resolve, the chapters and the last moments.
 - Story actions (typed in `story.ACTION_TYPES`): `battle_order {side, group?, order}`,
-  `battle_morale {side, group?, add}`, `battle_dials {lethality, nerve, pace}`,
+  `battle_morale {side, group?, add}`, `battle_dials {lethality, grit, pace}`,
   `challenge {side}`.
 - Signals: `battle_started`, `battle_moment {kind, battle, who}`, `battle_ended {report}`.
 
@@ -523,8 +576,16 @@ every setting. `test_battle_dials` checks each direction in the battle lab. The 
 During the crisis, the player may override our commander's next decision with one of these:
 **Hold the line**, **Charge!**, **Fall back to the wall / the fire** (a withdrawal), **Strike their
 leader**, **Send the reserve**, **Let them go**. Each is a tactic verb from §3.6 given to the
-side, or to the group the player clicks. The commander's `order_delay` still applies: a poor War
-Chief's orders arrive late. With the storyteller off there are no player orders, and the
+side, or to the group the player clicks. The commander's delay still applies, so a poor War
+Chief's orders arrive late, but it is never silent:
+
+- the order shows at once over its group as a pending mark with a ring that empties toward
+  its arrival ("Fall back - relayed, 2 s"), and the button in the crisis panel says the same;
+- a runner's or horn's mark goes from the commander to the group (a horn if the tribe knows one),
+  so the delay is something you see travelling;
+- a group within `voice_r` of the commander gets it at once, so the group the War Chief stands
+  in always answers immediately. A player who wants fast answers keeps the War Chief near where
+  they will be needed. That is a decision, not a lag. With the storyteller off there are no player orders, and the
 commander's own rules decide. Those are the same rules, so the core is playable and the office
 has a mind of its own.
 
@@ -565,20 +626,29 @@ command shocks and pursuit belong to all. The aim is to delete `defense.flee_bel
 Fights two set-up sides on a small built map, with ground pieces it can place (a ford, a gate,
 a wood), N seeded times, and prints the distribution of outcomes, not one result. It is built in
 **phase 1** and grows with each phase. The matchups, sized to this game, are its tests
-(`test_battle_lab`, each an expected **direction** over many seeds, not an exact number):
+(`test_battle_lab`, each an expected **direction** over many seeds, not an exact number).
+Each matchup is asserted only from the phase that builds what it tests, so no test is written
+against rules not built yet:
 
-| Matchup | Expect |
-|---|---|
-| 6 spears vs 6 clubs, open ground, the clubs charging | the spears win more often when braced, less often when caught moving |
-| 4 at a ford vs 8 attacking | the defenders win more often than the same 4 vs 8 in the open |
-| 6 in `line` vs 6 in `swarm` (same men) | the line keeps cohesion longer and wins more |
-| 8 with a commander vs 8 without | the commanded side wins more, and rotates and uses its reserve |
-| 6 fresh vs 6 at 0.3 stamina | the fresh side wins clearly more |
-| 6 + a reserve of 3 vs 9 | committing the reserve when the enemy is committed beats committing it at once |
-| 4 slings vs 4 clubs in bronze (high DEF) | slings do little; vs 4 in hide they do more |
-| 6 withdrawing with a rear guard vs 6 pursuing | fewer dead than 6 routing; more than none |
-| a commander killed at 20 s, with and without a successor | succession recovers part of the loss |
-| a 2-group side whose left is flanked | the left breaks first, and the centre holds as often as it is dragged down, according to its cohesion |
+| Phase | Matchup | Expect |
+|---|---|---|
+| 1 | 6 vs 6, same men | each side wins 35–65% of fights, and most end in a break, not a wipe-out |
+| 1 | 8 vs 5 | the 8 win at least 80%, but not 100% |
+| 1 | 6 with a commander vs 6 without (aura and succession only) | the commanded side wins more |
+| 1 | a commander killed at 20 s, with and without a successor | succession recovers part of the loss |
+| 1 | 6 defending by their fire vs 6 in the open | the hearth side wins more |
+| 1 | 6 ordered to withdraw vs 6 routed, the same pursuers | the withdrawal loses fewer, and more than none |
+| 1 | a 2-group side, one group set on by twice its number | that group breaks first; the other holds in some fights and is dragged down in others |
+| 1 | any battle | no group rallies more than `rally_max` times, and every battle ends |
+| 2 | 6 in `line` vs 6 in `swarm` (same men) | the line keeps cohesion longer and wins more |
+| 2 | 4 slings vs 4 clubs in bronze, and vs 4 in hide | slings do little against bronze, more against hide |
+| 2 | 6 fresh vs 6 at 0.3 stamina | the fresh side wins clearly more |
+| 2 | a group flanked vs the same group met head-on | the flanked group breaks sooner |
+| 3 | 4 at a ford vs 8 attacking | the defenders win more often than the same 4 vs 8 in the open |
+| 3 | 8 with a commander vs 8 without (tactics now) | the commanded side rotates and uses its reserve, and wins more than in phase 1 |
+| 3 | 6 + a reserve of 3 vs 9 | committing the reserve when the enemy is committed beats committing it at once |
+| 4 | 6 spears vs 6 clubs, the clubs charging | the spears win more when braced, less when caught moving |
+| 4 | 6 withdrawing with a rear guard vs 6 pursuing | fewer dead than without the rear guard |
 
 ## 8. Open decisions
 
@@ -595,9 +665,11 @@ a wood), N seeded times, and prints the distribution of outcomes, not one result
 Each phase is playable, tested (`test_battle_*`, the battle lab's matchups so far), and moves the
 replay fingerprints and the balance baseline on purpose.
 
-1. **The model.** Battle, sides (a list), groups (one group for a small side), fighter states;
-   cohesion from gaps, movement, thinning and pressure, and its effect on DEF and morale; group
-   morale with the cap and shocks; side resolve; breaking, withdrawal (with its costs) and
+1. **The model.** Battle, sides (a list) with `hostile()`, groups (one group for a small side),
+   fighter states; cohesion from the terms that need no slots (`moving`, `turning`, `sides`,
+   `penetrated`, `thinned`; `gap` and `tired` come with slots and stamina in phase 2), and its
+   effect on DEF and morale; group
+   morale with the cap and shocks; side resolve; breaking, withdrawal (with its costs; the rear guard waits for phase 4) and
    rallies with rising thresholds; commanders and succession (no tactics yet: `hold`, `pursue`,
    `withdraw`); merging; the log; `battle.summary()`, signals; a minimal tide bar and moment
    popups (enough to watch what is being tuned); **the battle lab**. Replace `break_at` and the
@@ -608,7 +680,7 @@ replay fingerprints and the balance baseline on purpose.
 3. **Command and ground.** Command quality, tactic rules and the verbs, the reserve, cover-flank,
    refusing a fight; usable frontage, fords, woods, the dark; choosing the ground. The lab's
    ford, reserve, commander and flank matchups.
-4. **Battle dynamics.** The charge and the set spear; missiles and the screen; pursuit and the
+4. **Battle dynamics.** The charge and the set spear; the rear guard; missiles and the screen; pursuit and the
    era-3 ambush; duels; last stands; three-sided battles.
 5. **Show.** The drawn fronts, banners, dust, chapters, hit-stop, the battle music, the aftermath
    report; player orders and the dials.
@@ -653,3 +725,14 @@ merging defined; the direction of each dial fixed.
 - *Not taken* (§10): the injury table and the six-stage blow resolution; swords and cavalry. Also
   presentation last: phase 1 keeps a minimal tide bar and popups, because a battle that cannot
   be watched cannot be tuned for being watched.
+
+**Fourth review** (taken; this revision): who fights whom (`battle.hostile()`, coalitions as
+sides, neutrals never join, three-sided battles end when no two hostile sides remain) and merging
+only battles that share a side (§3). The morale dial renamed **grit** so it is not confused with a
+fighter's nerve, every dial key written by its full `block.key` as in §5.1, and why
+`cohesion.loose_morale` is under grit (§5.2). Stagger defined: on every blow that lands with the
+weapon, never stacking, with a guard after it (§3.4). The rear guard as a group of its own, and
+the group's states with the only ways between them: a broken group rallies before it can
+withdraw (§3.5). Player orders shown as relayed, with no delay within the commander's voice
+(§3.6, §5.4). The lab's matchups each tied to the phase that builds what they test, and phase 1's
+cohesion limited to the terms that need no slots (§7.2, §9).
