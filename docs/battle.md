@@ -1,6 +1,6 @@
 # Battle: dynamic, watchable, tunable
 
-Status: phase 1 built (`scripts/battle.gd`, `config/battle.json`, `tools/battle_lab.gd`); §12 records
+Status: phases 1 and 2 built (`scripts/battle.gd`, `config/battle.json`, `tools/battle_lab.gd`); §12 and §13 record
 what the build changed from this design and what the lab measured. §11 records what each review
 changed. Builds on `warfare.gd` (the operation before contact:
 muster, scout, feint, strike), `hunt.gd` (band tactics against beasts), `threat.gd` (who is
@@ -1181,3 +1181,62 @@ No invariant was breached in any of them.
   routs start only after two or three deaths. Phase 2's places round a foe and rotation should
   keep the hurt out of the press.
 
+
+## 13. Build notes: phase 2
+
+What was built: inside a battle every melee fighter, ours and theirs, is moved and strikes by one
+piece of code (`battle.gd _fight`), so the two sides no longer fight by different rules. Groups
+take a formation (`formation_rules`: from the second age with a commander, a line; else a swarm;
+`force` for a test, the lab or a game master); a line advances its front to contact, gives ground
+when ragged and pressed, and gives its fighters slots (the hardiest and the rested in front,
+spears behind), re-given when membership, the front or fatigue calls for it (rotation). Places
+round a foe by direction (closed by a friend of the foe on that side, `max_on_one` at most; a
+spear strikes past a friend). The blow contract (`harm()`: body and place defence apart, pierce
+on the body only, press in a crush, flanking against the struck group's facing, the free blow).
+Weapons' `pierce`, `stagger`, `press`, `brace` (weapons.json); clan warriors carry the weapon of
+their clan's age (`clan_weapons`) and strike every `blow_secs`. Stamina and its floor; the gap and
+tired cohesion terms. Clans at war with each other (`battle.wars`, used by the lab's mirror
+fights). `test_battle_melee`.
+
+**What the lab made us change:**
+
+| Change | Why |
+|---|---|
+| blows are struck together: after everyone has moved, every fighter with a foe in reach and a blow ready strikes, all harms worked out first, then dealt (`_resolve_strikes`) | whoever acted later in a tick won: with the order of two identical bands swapped, the winner swapped (77 % to the later side) |
+| wounds cost a group morale (`morale.wounds`), not only deaths | a band was cut up and died before it broke: morale moved only when men fell, all at once at the end |
+| a battle ends after `over_secs` with no two fighters still fighting near each other; winners with nobody to strike go back to hold the field (`hold_r`) | winners stood beside the losers' rally point for ever: nobody could rally and nobody could end it |
+| a group's first facing is no turn | one band arrived 180° "turned" and ragged from its first second |
+| each fighter's own `fighter.grit` (±0.1 on their nerve, rolled at joining) | every seed was the same fight: a tiny edge, amplified by the chain morale → nerve → stepping back → spent → break, decided it 100 % of the time |
+| a fighter in reach stands and strikes rather than walking to its exact place | a spear kept stepping to its full reach and a club could never close: they circled for ever |
+
+**The lab now** (40 seeds, dt 0.05). *Mirror fights* are two clans' bands alike through the same
+code, so they measure the battle rules alone:
+
+| Mirror matchup | A won / B won / neither | Reads |
+|---|---|---|
+| even 6 v 6 | 47 / 45 / 8 % | a coin, as it should be |
+| line v line | 37 / 33 / 30 % | |
+| A line v B swarm | 70 / 20 / 10 % | the line wins, whichever side has it |
+| A swarm v B line | 2 / 75 / 23 % | |
+| B tired (stamina 0.3 at first blow) | 90 / 5 / 5 % | fatigue counts |
+| 8 v 5 | 100 / 0 / 0 % | |
+| 8 v a line of 6, head-on | 97 / 0 / 3 % | |
+| 8 v a line of 6, half from the side | 75 / 10 / 15 % | a split attack is beaten in detail: the side group arrives alone. This does **not** test the design's "flanked breaks sooner"; that needs the attackers to arrive together (phase 3's tactics) |
+
+*Our people against raiders* (the game's own fighters; ours carry crits, traits, healing):
+even 80 / 12 %; outnumbered 5 v 8, 0 / 97 % with 4 of 5 of ours dead; ours in a swarm against
+their line 50 / 40 %; two groups a side 77 / 7 %.
+
+Tick robustness (mirror even): dt 0.025 and 0.05 agree within noise (40/42 and 47/45); at 0.1 the
+order of movement shows again (25/67), since a step is twice as long. The game runs at 0.05.
+
+**Open findings**, for phase 3:
+
+- *Outnumbered, a broken group rallies and walks back into a fight it cannot win*, and dies (3
+  breaks a fight, 4 of 5 dead). Whether to go back in is a commander's decision: phase 3's tactics
+  (and `refuse_below`).
+- *Mismatched fights still end in wipe-outs* (8 v 5: 4.8 of 5 dead in mirror fights): the losers
+  break, but the pursuit within `pursue_r` catches the hurt. Phase 4's pursuit and rear guard.
+- *Few deaths between lines* (0.1-0.6 a fight): the badly hurt step behind the second rank and
+  are not reached. That is how a line is meant to work; the wounded (phase 6) will give them a
+  fate.

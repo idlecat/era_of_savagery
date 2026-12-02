@@ -18,6 +18,24 @@ const MATCHUPS := {
 	"split": {"ours": 10, "theirs": 10, "split": true, "focus": true, "their_leader": false},
 	"chief": {"ours": 6, "theirs": 6, "chief": true, "their_leader": false},
 	"fire": {"ours": 6, "theirs": 6, "near_fire": true, "their_leader": false},
+	"line": {"ours": 6, "theirs": 6, "their_leader": false, "formation": {"ours": "line", "clan": "swarm"}},
+	"swarm": {"ours": 6, "theirs": 6, "their_leader": false, "formation": {"ours": "swarm", "clan": "line"}},
+	"lines": {"ours": 6, "theirs": 6, "their_leader": false, "formation": {"ours": "line", "clan": "line"}},
+	"tired": {"ours": 6, "theirs": 6, "their_leader": false, "their_stamina": 0.3},
+	"head": {"ours": 8, "theirs": 6, "their_leader": false, "formation": {"clan": "line"}},
+	"pincer": {"ours": 8, "theirs": 6, "their_leader": false, "formation": {"clan": "line"}, "pincer": true},
+	# mirror fights: two clans' bands alike, through the same code: the battle rules alone (docs/battle.md §7.2)
+	"m_even": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false},
+	"m_even_last": {"mirror": true, "a_last": true, "ours": 6, "theirs": 6, "their_leader": false},
+	"m_even_swap": {"mirror": true, "swap": true, "ours": 6, "theirs": 6, "their_leader": false},
+	"m_strong": {"mirror": true, "ours": 8, "theirs": 5, "their_leader": false},
+	"m_lines": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "formation": {"ours": "line", "clan": "line"}},
+	"m_line": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "formation": {"ours": "line", "clan": "swarm"}},
+	"m_swarm": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "formation": {"ours": "swarm", "clan": "line"}},
+	"m_led": {"mirror": true, "ours": 6, "theirs": 6, "chief": true, "formation": {"ours": "swarm", "clan": "swarm"}},
+	"m_tired": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "their_stamina": 0.3},
+	"m_head": {"mirror": true, "ours": 8, "theirs": 6, "their_leader": false, "formation": {"clan": "line"}},
+	"m_pincer": {"mirror": true, "ours": 8, "theirs": 6, "their_leader": false, "formation": {"clan": "line"}, "pincer": true},
 }
 
 func _initialize() -> void:

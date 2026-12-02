@@ -162,6 +162,8 @@ class Predator:
 	var raid: bool = false # a den tiger out hunting in the village
 	var raid_t: float = 0.0
 	var aim_id: int = -1 # a raider's target: a building of ours outside the wall (-1: the village itself)
+	var blow_secs: float = 1.25 # seconds between a clan warrior's blows in a battle (battle.json clan_cd at its making)
+	var weapon: String = "club" # a clan warrior's weapon (config/weapons.json id; battle.json clan_weapons by its clan's era)
 	var leader: bool = false # its war band's leader (battle.gd: the side's commander)
 	var hit_t: float = -100.0 # sim time it was last struck (battle.gd: a struck warrior fights)
 	var band_id: int = -1 # the war band (warfare.gd) that moves it while the band musters, scouts or waits; -1: on its own

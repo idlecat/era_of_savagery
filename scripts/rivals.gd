@@ -224,6 +224,9 @@ func _spawn(c: Dictionary, kind: String, goal: Variant = null) -> E.Predator:
 	p.atk = float(st["atk"]) * c["strength"]
 	p.def = float(cp["def"])
 	p.spd = float(cp["spd"])
+	if kind == "warrior":
+		p.weapon = sim.battle.clan_weapon(int(c.get("era", 1))) # (what a clan of its age fights with: battle.json)
+		p.blow_secs = float(sim.battle.C["clan_cd"])
 	return p
 
 # ------------------------------------------------------------ queries
@@ -348,6 +351,13 @@ func on_rival_killed(p: E.Predator, by) -> void:
 	var raiding: bool = p.kind == "warrior" and (p.raid or p.guard or p.band_id >= 0) # killed in a fight they chose / in our attack
 	if not raiding: _break_peace(p.clan)
 	_deed(p.clan, "killed_raider" if raiding else "killed", p.pos, {"kind": tr({"hunter": "hunter", "trader": "trader"}.get(p.kind, "warrior"))})
+
+## A clan's person fell to another clan (battle.gd): one fewer of them, and nothing against us.
+func on_clan_loss(p: E.Predator) -> void:
+	if p.clan == "" or not clans.has(p.clan): return
+	var c: Dictionary = clans[p.clan]
+	c["pop"] = maxi(2, c["pop"] - 1)
+	if p.kind == "warrior": c["warriors"] = maxi(0, c["warriors"] - 1)
 
 ## A hunter we attacked runs home with the story.
 func on_hunter_attacked(p: E.Predator) -> void:

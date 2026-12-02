@@ -47,60 +47,102 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 	var matched: bool = opts.get("matched", true)
 	var spot := _field(sim, bool(opts.get("near_fire", false)))
 	var toward := _toward(spot)
-	var cid: String = sim.rivals.clans.keys()[0]
+	var cid: String = sim.rivals.clans.keys()[1 if opts.get("swap", false) else 0]
 	var c: Dictionary = sim.rivals.clans[cid]
 	c["met"] = true
 	sim.predators.clear()
-	# our people: the grown-ups of the tribe (and newcomers when there are too few), the rest far off
-	var pool: Array = sim.living().filter(func(u): return u.role == "")
-	while pool.size() < n_ours:
-		var nu: E.Unit = sim.make_unit({"name": sim.new_name(), "traits": [], "hp": 46, "atk": 5, "def": 2, "spd": 1.0, "skills": {}}, D.VILLAGE)
-		sim.units.append(nu)
-		pool.append(nu)
-	var ours: Array = pool.slice(0, n_ours)
-	for u in pool.slice(n_ours): u.pos = D.VILLAGE
-	if bool(opts.get("chief", false)): sim.appoint(ours[randi() % ours.size()], "warchief")
+	var mirror: bool = opts.get("mirror", false) # (both sides clan warriors alike, through the same code: the battle rules alone)
+	var key_ours := "ours"
 	var gap := float(opts.get("split_gap", 200.0))
+	var ours: Array = []
+	var a_sum := 0.0 # (matched: the warriors' attack, blow time and defence the mean of ours)
+	var d_sum := 0.0
+	var cd_sum := 0.0
+	for u in sim.living(): u.pos = D.VILLAGE
+	if mirror:
+		var ca: Dictionary = sim.rivals.clans[sim.rivals.clans.keys()[0 if opts.get("swap", false) else 1]]
+		ca["met"] = true
+		key_ours = "clan:" + String(ca["id"])
+		sim.battle.wars = [[key_ours, "clan:" + cid]]
+		for i in n_ours:
+			var a: E.Predator = sim.rivals._spawn(ca, "warrior")
+			a.raid = true
+			a.raid_t = 9999.0
+			a.goal = spot + toward * 150.0
+			a.den = spot - toward * 400.0
+			a.max_hp = 46.0
+			a.hp = 46.0
+			a.def = 2.5
+			a.atk = 6.0
+			a.weapon = "club"
+			a.blow_secs = 1.0
+			ours.append(a)
+			a_sum += a.atk
+			d_sum += a.def
+			cd_sum += a.blow_secs
+		if bool(opts.get("chief", false)): ours[randi() % ours.size()].leader = true
+	else:
+		# our people: the grown-ups of the tribe (and newcomers when there are too few)
+		var pool: Array = sim.living().filter(func(u): return u.role == "")
+		while pool.size() < n_ours:
+			var nu: E.Unit = sim.make_unit({"name": sim.new_name(), "traits": [], "hp": 46, "atk": 5, "def": 2, "spd": 1.0, "skills": {}}, D.VILLAGE)
+			sim.units.append(nu)
+			pool.append(nu)
+		ours = pool.slice(0, n_ours)
+		if bool(opts.get("chief", false)): sim.appoint(ours[randi() % ours.size()], "warchief")
+		for u in ours:
+			u.path = []
+			u.sleeping = false
+			u.hunger = 90.0
+			if matched:
+				u.max_hp = 46.0
+				u.hp = 46.0
+				u.def = 2.5
+				u.skills["combat"]["lv"] = 0
+			a_sum += sim.unit_atk(u)
+			d_sum += sim.unit_def(u)
+			cd_sum += sim.arms.cd(u)
 	for i in ours.size():
-		var u: E.Unit = ours[i]
 		var at := spot + toward.orthogonal() * (float(i % 4) - 1.5) * 24.0 - toward * float(i / 4) * 22.0
 		if bool(opts.get("split", false)): at += toward.orthogonal() * (gap * 0.5 if i % 2 == 0 else -gap * 0.5)
-		u.pos = at
-		u.path = []
-		u.sleeping = false
-		u.hunger = 90.0
-		if matched:
-			u.max_hp = 46.0
-			u.hp = 46.0
-			u.def = 2.5
-			u.skills["combat"]["lv"] = 0
-	var a_sum := 0.0 # (matched: the warriors' blows a second and defence equal to ours; they strike every 1.25 s)
-	var d_sum := 0.0
-	for u in ours:
-		a_sum += sim.unit_atk(u) * 1.25 / sim.arms.cd(u)
-		d_sum += sim.unit_def(u)
+		if bool(opts.get("pincer", false)) and i % 2 == 1: at = spot + toward * 220.0 + toward.orthogonal() * 170.0 + toward * float(i / 4) * 22.0 # (half come at their side)
+		ours[i].pos = at + Vector2(randf_range(-8, 8), randf_range(-8, 8)) # (no two fights start quite alike)
 	var warriors: Array = []
 	for i in n_theirs:
 		var w: E.Predator = sim.rivals._spawn(c, "warrior")
-		w.pos = spot + toward * 220.0 + toward.orthogonal() * (float(i % 4) - 1.5) * 24.0 + toward * float(i / 4) * 22.0
+		var off := 300.0 if mirror else 220.0 # (mirror: both start beyond engage_r and walk to meet halfway, so neither receives the other standing)
+		w.pos = spot + toward * off + toward.orthogonal() * (float(i % 4) - 1.5) * 24.0 + toward * float(i / 4) * 22.0 + Vector2(randf_range(-8, 8), randf_range(-8, 8))
 		w.raid = true
 		w.raid_t = 9999.0
-		w.goal = spot
+		w.goal = spot + toward * (off * 0.5) if mirror else spot
 		w.den = c["pos"]
 		if matched:
 			w.max_hp = 46.0
 			w.hp = 46.0
 			w.def = d_sum / maxf(1.0, float(ours.size()))
 			w.atk = a_sum / maxf(1.0, float(ours.size()))
+			w.weapon = String(opts.get("their_weapon", "club")) # (matched: the same weapon as ours)
+			w.blow_secs = cd_sum / maxf(1.0, float(ours.size()))
 		warriors.append(w)
 	if bool(opts.get("their_leader", true)) and not warriors.is_empty(): warriors[randi() % warriors.size()].leader = true
 	if bool(opts.get("focus", false)):
 		for w in warriors: w.goal = ours[0].pos
+	if mirror and bool(opts.get("a_last", false)): # (an experiment: side A acts after side B each tick)
+		for a in ours:
+			sim.predators.erase(a)
+			sim.predators.append(a)
 	for u in ours:
+		if mirror: continue
 		var near: E.Predator = warriors[0]
 		for w in warriors:
 			if w.pos.distance_to(u.pos) < near.pos.distance_to(u.pos): near = w
 		sim.assign_attack(u, near)
+	var fm: Dictionary = opts.get("formation", {})
+	sim.battle.force = {}
+	if fm.has("ours"): sim.battle.force[key_ours] = fm["ours"]
+	if fm.has("clan"): sim.battle.force["clan:" + cid] = fm["clan"]
+	var their_stamina := float(opts.get("their_stamina", 1.0))
+	var tired_set := {}
 	var rep := {}
 	var moments: Array = []
 	sim.battle_ended.connect(func(r): if rep.is_empty(): rep.merge(r))
@@ -119,9 +161,26 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 			if sim.pending_event != "": sim.resolve_event(sim.pending_event, 0)
 			sim.paused = false
 		t += dt
+		if their_stamina < 1.0:
+			for w in warriors:
+				if not tired_set.has(w.id) and sim.battle.fighters.has(w.id) and ours.any(func(u): return not u.dead and u.pos.distance_to(w.pos) < 40.0):
+					sim.battle.fighters[w.id]["stamina"] = their_stamina # (they come to blows worn out)
+					tired_set[w.id] = true
 		if not sim.battle.battles.is_empty(): started = true
+		var dbg := float(opts.get("debug_every", 0.0))
+		if dbg > 0.0 and fmod(t + 1e-6, dbg) < dt:
+			var line := "%5.1f" % t
+			for e in ours + warriors:
+				var f: Dictionary = sim.battle.fighters.get(e.id, {})
+				if e == warriors[0]: line += "  ||"
+				if f.is_empty():
+					line += "  %s" % ("x" if e.dead else "-")
+					continue
+				var tg = sim.battle._ent(int(f.get("tgt", -1)))
+				line += "  %s%s/%s%s h%d" % [String(f["st"]).substr(0, 1), "T" if tg else ".", str(f.get("place", -1)), ("@%d" % roundi(e.pos.distance_to(tg.pos))) if tg else "", roundi(e.hp)]
+			print(line)
 		for b in sim.battle.battles:
-			var gs: Array = b["groups"].filter(func(g): return g["side"] == "ours")
+			var gs: Array = b["groups"].filter(func(g): return g["side"] == key_ours)
 			max_groups_ours = maxi(max_groups_ours, gs.size())
 			if gs.any(func(g): return g["state"] == "broken") and gs.any(func(g): return g["state"] == "formed" and int(g["rallies"]) == 0): held_while_broke = true
 			errors.append_array(_invariants(sim, b))
@@ -134,19 +193,19 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 						if g["side"] == sd["key"]: line += " g%d:%s m%.2f c%.2f %d/%d" % [g["id"], g["state"].substr(0, 4), g["morale"], g["cohesion"], sim.battle._count_in(g), g["members"].size()]
 				print(line)
 		if started and sim.battle.battles.is_empty() and not rep.is_empty(): break
-		if not sim.battle.on and (ours.all(func(u): return u.dead or u.job.get("type", "") != "attack") or warriors.all(func(w): return w.dead or w.fleeing)): break
+		if not sim.battle.on and (ours.all(func(u): return u.dead or (u is E.Unit and u.job.get("type", "") != "attack")) or warriors.all(func(w): return w.dead or w.fleeing)): break
 	var ours_dead := ours.filter(func(u): return u.dead).size()
 	var theirs_dead := warriors.filter(func(w): return w.dead).size()
 	var standing: Array = rep.get("standing", [])
 	var w: String = rep.get("winner", "")
-	var winner := "none" if w == "" else ("ours" if w == "ours" else "theirs")
+	var winner := "none" if w == "" else ("ours" if w == key_ours else "theirs")
 	var breaks := 0
 	var rallies := 0
 	var our_breaks := 0
 	for m in moments:
 		if m["kind"] == "breaks":
 			breaks += 1
-			if m.get("side", "") == "ours": our_breaks += 1
+			if m.get("side", "") == key_ours: our_breaks += 1
 		elif m["kind"] == "rallies": rallies += 1
 	return {"winner": winner, "secs": float(rep.get("secs", t)), "ours_dead": ours_dead, "theirs_dead": theirs_dead,
 		"ours_n": n_ours, "theirs_n": n_theirs, "breaks": breaks, "our_breaks": our_breaks, "rallies": rallies, "broke_why": rep.get("broke_why", []),
@@ -166,7 +225,7 @@ static func _invariants(sim, b: Dictionary) -> Array:
 			seen[id] = true
 			var f: Dictionary = sim.battle.fighters.get(id, {})
 			if f.is_empty() or int(f["g"]) != int(g["id"]) or int(f["b"]) != int(b["id"]): out.append("fighter %d's record disagrees with its group" % id)
-		if float(g["cohesion"]) < -1e-6 or float(g["cohesion"]) > float(sim.battle.C["cohesion"]["max"]) + 1e-6: out.append("group %d cohesion %.3f out of bounds" % [g["id"], g["cohesion"]])
+		if float(g["cohesion"]) < -1e-6 or float(g["cohesion"]) > float(sim.battle._formation(g).get("cohesion_max", 1.0)) + 1e-6: out.append("group %d cohesion %.3f out of bounds" % [g["id"], g["cohesion"]])
 		if float(g["morale"]) < -1e-6 or float(g["morale"]) > 1.0 + 1e-6: out.append("group %d morale %.3f out of bounds" % [g["id"], g["morale"]])
 	return out
 

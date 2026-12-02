@@ -993,17 +993,51 @@ func unit_atk(u: E.Unit) -> float:
 	return a
 
 func unit_def(u: E.Unit) -> float:
-	var d := u.def * (1.0 + 0.15 * u.lv("combat"))
-	d += inv.add("def") # (hide tailoring +2, and the rest)
-	if has_bronze(): d += 3
-	d += wall_def(u.pos)
-	d += crisis.def_bonus(u) # (rallied together)
+	var parts := unit_def_parts(u)
+	return (float(parts[0]) + float(parts[1])) * float(parts[2])
+
+## A person's defence in its parts (the blow contract, docs/battle.md §3.4): [what they wear and
+## are (body: their own, the methods', bronze), where they stand (place: a wall, a rally), the
+## Centurion aura's multiplier]. unit_def() is (body + place) x the multiplier.
+func unit_def_parts(u: E.Unit) -> Array:
+	var body := u.def * (1.0 + 0.15 * u.lv("combat"))
+	body += inv.add("def") # (hide tailoring +2, and the rest)
+	if has_bronze(): body += 3
+	var place := wall_def(u.pos)
+	place += crisis.def_bonus(u) # (rallied together)
+	var mult := 1.0
 	var aura: Dictionary = SKILL_RULES["aura"]
 	for o in units_near(u.pos, float(aura["radius"])): # Centurion Aura (the grid: only those near)
 		if o != u and ranks.has(o, "combat", aura["rank"]) and o.pos.distance_to(u.pos) < float(aura["radius"]):
-			d *= float(aura["def_mult"])
+			mult = float(aura["def_mult"])
 			break
-	return d
+	return [body, place, mult]
+
+## One of ours lands a blow of `dmg` on a beast or clan warrior (the attack job and battle.gd):
+## the weapon's practice, the harm (x1.8 on a critical blow), the combat experience.
+func blow_on_pred(u: E.Unit, p: E.Predator, dmg: float, crit: bool) -> void:
+	arms.used(u)
+	damage_pred(p, dmg * 1.8 if crit else dmg, u, crit)
+	gain_xp(u, "combat", 1.2)
+
+## A clan warrior lands a blow of `dmg` on another clan's (battle.gd: clans at war with each
+## other, battle.wars). The fallen is the clan's loss, not a deed of ours.
+func blow_clan_on_clan(a: E.Predator, t: E.Predator, dmg: float) -> void:
+	a.struck_t = time
+	t.hp -= dmg
+	t.hit_t = time
+	popup(t.pos + Vector2(randf_range(-8, 8), -20), tr("-%d") % roundi(dmg), Color("#ffd0d0"))
+	if t.hp <= 0 and not t.dead:
+		t.dead = true
+		battle.on_fall(t, a)
+		rivals.on_clan_loss(t)
+
+## A beast or clan warrior lands a blow of `dmg` on one of ours (update_predator and battle.gd).
+func blow_on_unit(p: E.Predator, prey: E.Unit, dmg: float) -> void:
+	p.struck_t = time
+	hurt_unit(prey, dmg, p)
+	react.trigger("attacked", {"victim": prey, "attacker": p, "at": prey.pos})
+	popup(prey.pos + Vector2(0, -20), tr("-%d") % roundi(dmg), Color("#ff8080"))
 
 func unit_speed(u: E.Unit) -> float:
 	var s := 58.0 * u.spd
@@ -1468,11 +1502,9 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 			if close and u.cd <= 0:
 				u.cd = arms.cd(u)
 				var dmg := unit_atk(u) * blow_roll() * armor_mult(p.def) * hunt.dmg_mult(u, p) * battle.blow_mult(u, p)
-				battle.on_blow(u, p)
+				battle.on_blow(u, p, dmg)
 				var crit := randf() < 0.05 * u.lv("forage") + arms.crit(u)
-				arms.used(u)
-				damage_pred(p, dmg * 1.8 if crit else dmg, u, crit)
-				gain_xp(u, "combat", 1.2)
+				blow_on_pred(u, p, dmg, crit)
 		"envoy":
 			if j.get("parley", false):
 				u.act = "Parleying"
@@ -3000,7 +3032,7 @@ func update_predator(p: E.Predator, dt: float) -> void:
 	var prey_was: int = p.prey_id
 	for u in (units_near(p.pos, best) if p.kind != "hunter" and p.kind != "trader" else []): # (the grid: only those within reach)
 		if in_hut(u): continue
-		var d: float = u.pos.distance_to(p.pos) + battle.aim_cost(p, u) # (one stepped back from a fight is the last to be gone for)
+		var d: float = u.pos.distance_to(p.pos)
 		if p.kind == "wolf" and not _wolf_target(u): continue
 		if not battle.may_strike(p, u) or (prey_was != u.id and not battle.room(p, u)): continue # (no chasing the routed past the pursuit's reach; no more than max_on_one on one: battle.gd)
 		if d < best and D.same_side(u.pos, p.pos) and (p.den == null or p.raid or u.pos.distance_to(p.den) < 380):
@@ -3016,15 +3048,13 @@ func update_predator(p: E.Predator, dt: float) -> void:
 			step_move(p, dt, p.spd)
 		if prey.pos.distance_to(p.pos) <= 20 and p.cd <= 0: # (in reach after the step: it strikes in the same moment, as people do)
 			p.cd = 1.25
-			p.struck_t = time
 			if prey == guardian:
+				p.struck_t = time
 				guardian.hp -= p.atk * 0.6
 			else:
 				var dmg := p.atk * blow_roll() * armor_mult(unit_def(prey)) * battle.blow_mult(p, prey)
-				battle.on_blow(p, prey)
-				hurt_unit(prey, dmg, p)
-				react.trigger("attacked", {"victim": prey, "attacker": p, "at": prey.pos})
-				popup(prey.pos + Vector2(0, -20), tr("-%d") % roundi(dmg), Color("#ff8080"))
+				battle.on_blow(p, prey, dmg)
+				blow_on_unit(p, prey, dmg)
 	elif p.goal != null:
 		if p.pos.distance_to(p.goal) > 30:
 			if p.raid or p.kind == "wolf" or p.kind == "warrior" or p.kind == "trader": # long trips: route over the ford
