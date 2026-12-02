@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -6531,21 +6531,21 @@ func test_households_purses() -> void:
 	S["households"]["leisure"] = 0.0
 	# purses: the worth of their work, kept and given
 	for o in sim.living():
-		o.purse = 0.0
+		sim.fam.of(o).purse = 0.0
 		if o != u: o.job = {}
 	sim.soc.public_purse = 0.0
 	u.job = {"type": "gather", "res": "wood"}
 	sim.soc._pay(60.0)
 	var earned: float = sim.soc.work_value(u, "wood") * 60.0 / float(sim.soc.S["work"]["job_secs"])
 	check(earned > 0.0 and absf(sim.soc.work_value(u, "wood") - sim.soc.rate_of("wood") * sim.soc.price_of("wood") * sim.soc.productivity(u, "wood")) < 1e-6, "a woodcutter's day is worth the wood it brings in, at the trade price (%.1f)" % earned)
-	check(absf(u.purse - earned * 0.4) < 1e-4 and absf(sim.soc.public_purse - earned * 0.6) < 1e-4, "a day's work: they keep their share, the rest is tribute (%.2f, %.2f)" % [u.purse, sim.soc.public_purse])
+	check(absf(sim.fam.of(u).purse - earned * 0.4) < 1e-4 and absf(sim.soc.public_purse - earned * 0.6) < 1e-4, "a day's work: they keep their share, the rest is tribute (%.2f, %.2f)" % [sim.fam.of(u).purse, sim.soc.public_purse])
 	check(sim.soc.gini() > 0.5, "one purse among empty ones is unequal (%.2f)" % sim.soc.gini())
 	var hs: Dictionary = sim.soc.summary()["households"]
 	check(hs.has("keep") and hs.has("civic") and hs.has("public_purse") and hs.has("gini"), "a game master reads the households")
 	var data: Dictionary = SaveGame.encode(sim)
 	var sim2 = _new_sim()
 	SaveGame.decode_into(sim2, data)
-	check(absf(sim2.unit_by_id(u.id).purse - u.purse) < 1e-6 and absf(sim2.soc.public_purse - sim.soc.public_purse) < 1e-6, "purses are saved")
+	check(absf(sim2.fam.of(sim2.unit_by_id(u.id)).purse - sim.fam.of(u).purse) < 1e-6 and absf(sim2.soc.public_purse - sim.soc.public_purse) < 1e-6, "purses are saved")
 	check(sim.policy.C["policies"].has("tribute"), "the Council sets the tribute")
 	# stage 3: what purses buy (society.md §15.4)
 	var hut = sim.structures.filter(func(x): return x.type == "hut" and x.built and sim.ours(x))[0]
@@ -6553,21 +6553,21 @@ func test_households_purses() -> void:
 	var dwellers: Array = sim.living().filter(func(o): return o.role != "child").slice(0, cap)
 	for o in sim.living(): o.home_id = -1
 	for o in dwellers: o.home_id = hut.id
-	for o in sim.living(): o.purse = 0.0
+	for o in sim.living(): sim.fam.of(o).purse = 0.0
 	var rich = dwellers[0]
 	sim.stock["wood"] = 500.0
 	sim.stock["stone"] = 500.0
 	var opts: Array = sim.upgrades_for(hut).filter(func(o): return o["why"] == "")
 	check(not opts.is_empty(), "a hut can be enlarged")
 	var cost_v: float = sim.soc.cost_value({"wood": opts[0]["wood"], "stone": opts[0]["stone"]})
-	rich.purse = cost_v * 1.4
+	sim.fam.of(rich).purse = cost_v * 1.4
 	sim.soc._own_t = 999.0
 	check(sim.soc.household_builds(0.0) == null, "a purse short of the margin waits")
-	rich.purse = cost_v * 2.0
+	sim.fam.of(rich).purse = cost_v * 2.0
 	sim.soc._own_t = 999.0
 	var did = sim.soc.household_builds(0.0)
 	check(did == rich and hut.reno and hut.household == rich.id, "a household whose home is full enlarges it from its purse, and owns it")
-	check(absf(rich.purse - cost_v) < 1e-4, "paying what it costs at the trade prices (%.1f left)" % rich.purse)
+	check(absf(sim.fam.of(rich).purse - cost_v) < 1e-4, "paying what it costs at the trade prices (%.1f left)" % sim.fam.of(rich).purse)
 	check(sim.log_lines[0]["text"].contains(sim.tr(rich.name)), "the chronicle names the family")
 	var own = sim.add_structure("hut", sim.dry_spot(D.VILLAGE + Vector2(-320, 200)))
 	sim.complete_structure(own, null)
@@ -6581,13 +6581,13 @@ func test_households_purses() -> void:
 	own.household = -1
 	# the planner's new home: its household pays its share, the public purse the rest
 	var homeless = sim.living().filter(func(o): return o.role != "child" and not o in dwellers)[0]
-	homeless.purse = 100.0
+	sim.fam.of(homeless).purse = 100.0
 	sim.soc.public_purse = 100.0
 	var site = sim.place_structure("hut", sim.dry_spot(D.VILLAGE + Vector2(300, -260)))
 	var hv: float = sim.soc.cost_value({"wood": D.STRUCTURES["hut"]["wood"], "stone": D.STRUCTURES["hut"].get("stone", 0)})
 	var buyer = sim.soc.fund_build(site, {"wood": D.STRUCTURES["hut"]["wood"], "stone": D.STRUCTURES["hut"].get("stone", 0)})
 	check(buyer == homeless and site.household == homeless.id, "a new home is paid for by the household without a bed of its own (%s)" % (buyer.name if buyer else "nobody"))
-	check(absf(homeless.purse - (100.0 - hv * sim.soc.keep_now())) < 1e-4 and absf(sim.soc.public_purse - (100.0 - hv * (1.0 - sim.soc.keep_now()))) < 1e-4, "its share what it keeps; the public purse the rest")
+	check(absf(sim.fam.of(homeless).purse - (100.0 - hv * sim.soc.keep_now())) < 1e-4 and absf(sim.soc.public_purse - (100.0 - hv * (1.0 - sim.soc.keep_now()))) < 1e-4, "its share what it keeps; the public purse the rest")
 	var shrine = sim.place_structure("totem_shrine", sim.dry_spot(D.VILLAGE + Vector2(-300, -260)))
 	if shrine:
 		var pp: float = sim.soc.public_purse
@@ -6649,32 +6649,32 @@ func test_ventures() -> void:
 	check(sim.soc.venture_room("potters_yard") == 1 and sim.soc.venture_income("potters_yard") > 0.0, "four potters at work make room for a potters' yard that would pay (%.1f a day)" % sim.soc.venture_income("potters_yard"))
 	var rich = grown[5]
 	var v: float = sim.soc.cost_value(sim.place_cost("potters_yard"))
-	rich.purse = v * 2.0
+	sim.fam.of(rich).purse = v * 2.0
 	sim.soc._venture_t = 999.0
 	var who = sim.soc._ventures(0.0)
 	var yard = sim.structures.filter(func(x): return x.type == "potters_yard").back() if sim.structures.any(func(x): return x.type == "potters_yard") else null
 	check(who == rich and yard != null and yard.household == rich.id, "the richest household raises it, and owns it")
-	check(absf(rich.purse - v) < 1e-4, "paying its cost from its purse")
+	check(absf(sim.fam.of(rich).purse - v) < 1e-4, "paying its cost from its purse")
 	sim.complete_structure(yard, null)
 	var potter = grown[0]
 	potter.job = {}
-	potter.purse = 50.0
+	sim.fam.of(potter).purse = 50.0
 	check(sim.soc.assign_craft(potter, "pots") and int(potter.job["struct_id"]) == yard.id, "a potter now works at the yard")
 	potter.inside = yard.id
-	var p0: float = rich.purse
+	var p0: float = sim.fam.of(rich).purse
 	for i in 400: sim.soc.do_craft(potter, potter.job, 0.1)
-	check(rich.purse > p0 and potter.purse < 50.0, "and pays the yard's family its fee for each pot (%.1f)" % (rich.purse - p0))
+	check(sim.fam.of(rich).purse > p0 and sim.fam.of(potter).purse < 50.0, "and pays the yard's family its fee for each pot (%.1f)" % (sim.fam.of(rich).purse - p0))
 	# the tavern: brewing while food is plentiful
 	var tav = sim.add_structure("tavern", sim.dry_spot(D.VILLAGE + Vector2(260, 200)))
 	sim.complete_structure(tav, null)
 	tav.household = grown[6].id
-	grown[6].purse = 0.0
+	sim.fam.of(grown[6]).purse = 0.0
 	var g0: float = float(sim.stock.get("goods", 0.0))
 	var f0: float = sim.stock["food"]
 	sim.soc._cache_secure_t = -100.0
 	check(sim.soc.food_security() >= float(D.STRUCTURES["tavern"]["brew"]["secure"]), "with the stores full, food is secure (%.2f)" % sim.soc.food_security())
 	sim.soc._brew(D.DAY_LEN)
-	check(float(sim.stock["goods"]) > g0 and sim.stock["food"] < f0 and grown[6].purse > 0.0, "a tavern brews surplus food into comforts, and its family profits (%.1f)" % grown[6].purse)
+	check(float(sim.stock["goods"]) > g0 and sim.stock["food"] < f0 and sim.fam.of(grown[6]).purse > 0.0, "a tavern brews surplus food into comforts, and its family profits (%.1f)" % sim.fam.of(grown[6]).purse)
 	sim.stock["food"] = 0.0
 	sim.soc._cache_secure_t = -100.0
 	var g1: float = float(sim.stock["goods"])
@@ -6724,7 +6724,7 @@ func test_home_ownership() -> void:
 	b.home_id = -1 # (and has no home of their own)
 	sim.soc.keep_homes(100.0)
 	check(hut.household == a.id, "a home nobody owns is held by the family that lives in it (%d, %d)" % [hut.household, a.id])
-	check(sim.soc.owner_of(hut) == a and sim.soc.home_owned(a) == hut, "owner_of and home_owned agree")
+	check(sim.soc.owner_head(hut) == a and sim.soc.owner_of(hut) == sim.fam.of(a) and sim.soc.home_owned(a) == hut, "owner_of and home_owned agree")
 	sim.soc.keep_homes(100.0)
 	check(hut.household == a.id, "and it stays theirs")
 	sim.kill_unit(a, null)
@@ -6739,6 +6739,66 @@ func test_home_ownership() -> void:
 	sim.soc.keep_homes(100.0)
 	check(hut.household == -1, "with nobody, it is the tribe's again (%d)" % hut.household)
 	check(sim.log_lines.any(func(l): return "passes to" in str(l["text"])), "the chronicle tells it")
+
+## Families, step 1 (docs/families.md §6): everyone founds a family of one, which owns the
+## purse, the goods and the homes; kin read families; old saves are converted.
+func test_families() -> void:
+	print("\n== Families of one ==")
+	var sim = _new_sim()
+	var people: Array = sim.living()
+	check(people.all(func(u): return u.family_id == u.id and sim.fam.of(u).members == [u.id] and sim.fam.of(u).head_id == u.id), "every founder heads a family of one, with their own id")
+	check(sim.fam.list.size() == sim.units.size(), "one family a person (%d, %d)" % [sim.fam.list.size(), sim.units.size()])
+	var kid = sim.folk.make_child("Kesh", people[0])
+	sim.units.append(kid)
+	sim.tick(0.05)
+	check(kid.family_id == kid.id and sim.fam.of(kid).founded_t > 0.0, "a newborn founds a family at the next tick")
+	var newcomers: Array = sim.folk.add_family(1, "")
+	check(sim.fam.of(newcomers[0]).origin == "newcomer", "a newcomer's family says so")
+	# the money is the family's
+	var u = people[1]
+	sim.fam.of(u).purse = 12.5
+	check(sim.soc.purse_of(u) == 12.5 and sim.soc.summary()["households"]["purses"] >= 12.5, "the purse is the family's, and the summary counts it")
+	# a family of two (an adoption by hand: step 2's births do this): kin, a shared purse, the goods per member
+	var a = people[2]
+	var b = people[3]
+	var fa = sim.fam.of(a)
+	sim.fam.of(b).members.erase(b.id)
+	fa.members.append(b.id)
+	b.family_id = fa.id
+	check(sim.life.kin(a, b) and b in sim.life.kin_of(a) and a in sim.life.kin_of(b), "members of one family are kin")
+	check(sim.soc.purse_of(b) == fa.purse, "and share a purse")
+	fa.goods = {"tools": 1.0}
+	check(absf(sim.soc.own_coverage(a, "tools") - 0.5) < 1e-6, "one tool between two grown-ups covers each by half")
+	var hs: Array = sim.fam.households()
+	check(hs.count(fa) == 1, "a family is one household in the spread, however many earn for it")
+	# a family ends with its last member; its home passes on
+	var c = people[4]
+	var fc = sim.fam.of(c)
+	sim.kill_unit(c, null)
+	sim.fam.settle_ended()
+	check(fc.ended_t >= 0.0 and fc.end_cause == "died out" and not sim.fam.alive(fc), "a family ends when its last member dies (%s)" % fc.end_cause)
+	sim.kill_unit(a, null)
+	sim.fam.settle_ended()
+	check(sim.fam.alive(fa) and sim.fam.head(fa) == b, "a family with a member left goes on, and they speak for it")
+	var sm: Dictionary = sim.fam.summary()
+	check(int(sm["ended"]) == 2 and int(sm["living"]) == sim.fam.list.size() - 2 and not (sm["largest"] as Array).is_empty() and (sm["largest"] as Array).size() <= 5, "a game master reads the families (%d living, %d ended)" % [sm["living"], sm["ended"]])
+	# saved, and an old save converted
+	var data: Dictionary = SaveGame.encode(sim)
+	var sim2 = _new_sim()
+	SaveGame.decode_into(sim2, data)
+	check(sim2.fam.of(sim2.unit_by_id(b.id)).id == fa.id and sim2.fam.of(sim2.unit_by_id(b.id)).goods.get("tools", 0.0) == 1.0, "families are saved")
+	var old: Dictionary = SaveGame.encode(sim)
+	old.erase("fam")
+	for e in old["units"]:
+		e.erase("family_id")
+		var f = sim.fam.of(sim.unit_by_id(int(e["id"])))
+		e["purse"] = f.purse if f.members[0] == int(e["id"]) else 0.0
+		e["goods"] = {"cloth": 1.0} if int(e["id"]) == u.id else {}
+	var sim3 = _new_sim()
+	SaveGame.decode_into(sim3, old)
+	var u3 = sim3.unit_by_id(u.id)
+	check(sim3.fam.list.size() == sim3.units.size() and sim3.units.all(func(x): return x.family_id == x.id), "an old save: each person founds a family of one")
+	check(sim3.soc.purse_of(u3) == 12.5 and float(sim3.fam.of(u3).goods.get("cloth", 0.0)) == 1.0, "taking their purse and goods with them")
 
 func test_merge_settlements() -> void:
 	print("\n== Settlements that grow together become one ==")
@@ -6797,72 +6857,72 @@ func test_owned_goods() -> void:
 	sim.techs["tools"] = true
 	sim.techs["hide"] = true
 	var grown: Array = sim.living().filter(func(u): return u.role == "")
-	for u in sim.living(): u.goods = {}
+	for u in sim.living(): sim.fam.of(u).goods = {}
 	sim.stock["tools"] = 3.0
 	sim.soc._hand_out()
-	var with_tools: Array = grown.filter(func(u): return float(u.goods.get("tools", 0.0)) >= 1.0)
+	var with_tools: Array = grown.filter(func(u): return float(sim.fam.of(u).goods.get("tools", 0.0)) >= 1.0)
 	check(with_tools.size() == 3 and sim.stock["tools"] < 1.0, "a band shares what is in store: three tools to three people (%d)" % with_tools.size())
-	check(sim.living().filter(func(u): return u.role == "child").all(func(u): return float(u.goods.get("tools", 0.0)) == 0.0), "tools go to grown-ups")
+	check(sim.living().filter(func(u): return u.role == "child").all(func(u): return float(sim.fam.of(u).goods.get("tools", 0.0)) == 0.0), "tools go to grown-ups")
 	check(absf(sim.soc.coverage_of("tools") - minf(1.0, 3.0 / sim.soc.good_target("tools"))) < 1e-4 and sim.soc.coverage_of("tools") > 0.0, "the tribe's coverage counts what is owned")
 	var a = with_tools[0]
 	var b = grown.filter(func(u): return not u in with_tools)[0]
 	check(sim.soc.tool_mult_for(a, "wood") > 1.0 and sim.soc.tool_mult_for(b, "wood") == 1.0, "a tool speeds its owner's work, not another's")
 	a.job = {"type": "gather", "res": "wood"}
 	b.job = {"type": "gather", "res": "wood"}
-	var t0: float = float(a.goods["tools"])
+	var t0: float = float(sim.fam.of(a).goods["tools"])
 	var c = with_tools[1]
 	c.job = {}
 	sim.soc._wear_t = 0.0
 	sim.soc.tick(D.DAY_LEN * 0.5)
-	check(float(a.goods["tools"]) < t0 and float(c.goods["tools"]) == 1.0, "a tool wears at the work it serves, not when idle")
+	check(float(sim.fam.of(a).goods["tools"]) < t0 and float(sim.fam.of(c).goods["tools"]) == 1.0, "a tool wears at the work it serves, not when idle")
 	# the price of a tool: a whole tool's gain to the next at the work who lacks one
 	for u in sim.living():
-		u.goods = {}
+		sim.fam.of(u).goods = {}
 		u.job = {}
 	for u in grown.slice(0, 3): u.job = {"type": "gather", "res": "wood"}
-	grown[0].goods = {"tools": 1.0}
+	sim.fam.of(grown[0]).goods = {"tools": 1.0}
 	sim.soc._cache_needy_t = -100.0
 	sim.soc._cache_needy = {}
 	check(sim.soc.needy("tools").size() == 2, "two at the work lack a tool")
 	check(absf(sim.soc.next_gain("tools", 0.0, 1.0) - 1.0) < 1e-6 and absf(sim.soc.next_gain("tools", 0.0, 3.0) - 2.0) < 1e-6, "a piece gains a whole tool's worth to the next who lacks one, as many as lack one")
 	check(sim.soc.next_gain("tools", 2.0, 1.0) == 0.0, "nothing once those in store and being made reach them all")
 	# cloth against the cold
-	a.goods["cloth"] = 1.0
-	b.goods.erase("cloth")
+	sim.fam.of(a).goods["cloth"] = 1.0
+	sim.fam.of(b).goods.erase("cloth")
 	check(sim.soc.cold_mult_for(a) < sim.soc.cold_mult_for(b), "cloth keeps its wearer warmer, not another")
 	# with a share kept, a household pays for what it gets, or goes without
 	var S: Dictionary = sim.soc.S.duplicate(true)
 	S["households"]["keep"]["band"] = 0.5
 	sim.soc.S = S
-	for u in sim.living(): u.goods = {}
-	for u in sim.living(): u.purse = 0.0
+	for u in sim.living(): sim.fam.of(u).goods = {}
+	for u in sim.living(): sim.fam.of(u).purse = 0.0
 	var rich = grown[2]
-	rich.purse = 100.0
+	sim.fam.of(rich).purse = 100.0
 	sim.soc.public_purse = 0.0
 	sim.stock["cloth"] = 2.0
 	sim.soc._hand_out()
 	var cost: float = sim.soc.price_of("cloth") * 0.5
-	check(float(rich.goods.get("cloth", 0.0)) == 1.0 and absf(rich.purse - (100.0 - cost)) < 1e-4 and absf(sim.soc.public_purse - cost) < 1e-4, "who can pay gets it, paying the share they keep (%.1f)" % cost)
-	check(grown.filter(func(u): return u != rich and float(u.goods.get("cloth", 0.0)) > 0.0).is_empty() and sim.stock["cloth"] >= 1.0, "who can't, goes without, and it stays in store")
+	check(float(sim.fam.of(rich).goods.get("cloth", 0.0)) == 1.0 and absf(sim.fam.of(rich).purse - (100.0 - cost)) < 1e-4 and absf(sim.soc.public_purse - cost) < 1e-4, "who can pay gets it, paying the share they keep (%.1f)" % cost)
+	check(grown.filter(func(u): return u != rich and float(sim.fam.of(u).goods.get("cloth", 0.0)) > 0.0).is_empty() and sim.stock["cloth"] >= 1.0, "who can't, goes without, and it stays in store")
 	var kid = sim.living().filter(func(u): return u.role == "child")
 	if not kid.is_empty():
 		var par = sim.unit_by_id(kid[0].parent_id)
 		if par != null and not par.dead:
-			par.purse = 50.0
+			sim.fam.of(par).purse = 50.0
 			sim.soc._hand_out()
-			check(float(kid[0].goods.get("cloth", 0.0)) == 1.0 and par.purse < 50.0, "a child's cloth is paid for by its parent")
+			check(float(sim.fam.of(kid[0]).goods.get("cloth", 0.0)) == 1.0 and sim.fam.of(par).purse < 50.0, "a child's cloth is paid for by its parent")
 	# the dead's goods go back to the store
-	rich.goods = {"cloth": 1.0}
+	sim.fam.of(rich).goods = {"cloth": 1.0}
 	var s0: float = sim.stock["cloth"]
 	sim.kill_unit(rich, null)
 	sim.soc._hand_out()
-	check(rich.goods.is_empty() and sim.stock["cloth"] + sim.soc.owned_total("cloth") >= s0 + 1.0 - 1e-6, "what the dead owned goes back to the store")
+	check(sim.fam.of(rich).goods.is_empty() and sim.stock["cloth"] + sim.soc.owned_total("cloth") >= s0 + 1.0 - 1e-6, "what the dead owned goes back to the store")
 	check(sim.soc.summary()["households"]["goods"].has("cloth"), "a game master reads who owns what")
-	a.goods = {"tools": 0.75}
+	sim.fam.of(a).goods = {"tools": 0.75}
 	var data: Dictionary = SaveGame.encode(sim)
 	var sim2 = _new_sim()
 	SaveGame.decode_into(sim2, data)
-	check(absf(float(sim2.unit_by_id(a.id).goods.get("tools", 0.0)) - 0.75) < 1e-6, "owned goods are saved")
+	check(absf(float(sim2.fam.of(sim2.unit_by_id(a.id)).goods.get("tools", 0.0)) - 0.75) < 1e-6, "owned goods are saved")
 
 ## Households stage 5 (society.md §14.32): what inequality does: envy, order, disputes,
 ## patronage.
@@ -6877,11 +6937,11 @@ func test_consequences() -> void:
 	sim.soc.S = S
 	var m0: float = sim.soc.mood_term()
 	var o0: float = sim.soc.order_demand_hands()
-	for u in grown: u.purse = 1.0
+	for u in grown: sim.fam.of(u).purse = 1.0
 	var rich = grown[0]
 	var poor = grown[1]
-	rich.purse = 500.0
-	poor.purse = 0.0
+	sim.fam.of(rich).purse = 500.0
+	sim.fam.of(poor).purse = 0.0
 	sim.soc._cache_spread_t = -10.0
 	sim.soc._cache_order_t = -10.0
 	check(sim.soc.spread_gini() > 0.5, "one rich family among poor ones: a wide spread (%.2f)" % sim.soc.spread_gini())
@@ -6897,19 +6957,19 @@ func test_consequences() -> void:
 	var view: Dictionary = sim.event_def("dispute")
 	check(str(view.get("text", "")).contains(sim.tr(rich.name)) and str(view.get("text", "")).contains(sim.tr(poor.name)), "naming the richest and the poorest family")
 	sim.soc.public_purse = 1000.0
-	var p0: float = poor.purse
+	var p0: float = sim.fam.of(poor).purse
 	sim.soc.pending = ""
 	sim.resolve_event("dispute", 0)
-	check(sim.soc.public_purse < 1000.0 and poor.purse > p0, "sharing out the commons' purse gives the poorer families a share (%.0f)" % poor.purse)
+	check(sim.soc.public_purse < 1000.0 and sim.fam.of(poor).purse > p0, "sharing out the commons' purse gives the poorer families a share (%.0f)" % sim.fam.of(poor).purse)
 	check(sim.soc.dispute_day == sim.day(), "and the grumbling waits some days before it comes again")
 	# patronage
-	for u in grown: u.purse = 0.0
-	rich.purse = 500.0
+	for u in grown: sim.fam.of(u).purse = 0.0
+	sim.fam.of(rich).purse = 500.0
 	rich.skills["craft"]["lv"] = 8
 	var app = grown[3]
 	app.skills["craft"]["lv"] = 1
 	for u in grown:
-		if u != rich and u != app: u.purse = 5.0
+		if u != rich and u != app: sim.fam.of(u).purse = 5.0
 	S["consequences"]["patronage"]["per_people"] = 1
 	sim.soc.patrons = {}
 	sim.soc._patron_t = 999.0
@@ -6917,10 +6977,10 @@ func test_consequences() -> void:
 	check(int(sim.soc.patrons.get(app.id, -1)) == rich.id or sim.soc.patrons.values().has(rich.id), "a rich master takes the poorest without a master as apprentice (%s)" % str(sim.soc.patrons))
 	var pupil = sim.unit_by_id(int(sim.soc.patrons.keys()[0])) if not sim.soc.patrons.is_empty() else null
 	if pupil:
-		var pp: float = pupil.purse
+		var pp: float = sim.fam.of(pupil).purse
 		var xp0: float = float(pupil.skills[sim.soc._best_skill(rich)]["xp"]) + 100.0 * pupil.lv(sim.soc._best_skill(rich))
 		sim.soc._patronage(D.DAY_LEN)
-		check(pupil.purse > pp and rich.purse < 500.0, "the master pays the apprentice's keep")
+		check(sim.fam.of(pupil).purse > pp and sim.fam.of(rich).purse < 500.0, "the master pays the apprentice's keep")
 		check(float(pupil.skills[sim.soc._best_skill(rich)]["xp"]) + 100.0 * pupil.lv(sim.soc._best_skill(rich)) > xp0, "and teaches them")
 
 ## Methods found by necessity (vision_plan.md phase 2, society.md §14.33): practice toward a
@@ -7111,16 +7171,16 @@ func test_building_looks() -> void:
 	var people: Array = sim.living().filter(func(u): return u.role != "child")
 	var o = people[0]
 	hut.household = o.id
-	for u in people: u.purse = 0.0
+	for u in people: sim.fam.of(u).purse = 0.0
 	check(sim.soc.building_look(hut)["standing"] == 1, "a band sharing all looks middling")
-	for u in people: u.purse = 20.0
-	o.purse = 1.0
+	for u in people: sim.fam.of(u).purse = 20.0
+	sim.fam.of(o).purse = 1.0
 	sim.soc._cache_mean_worth = [0.0, -10.0]
 	check(sim.soc.building_look(hut)["standing"] == 0, "a family far below the mean is poor")
-	o.purse = 200.0
+	sim.fam.of(o).purse = 200.0
 	sim.soc._cache_mean_worth = [0.0, -10.0]
 	check(sim.soc.building_look(hut)["standing"] == 2, "a family far above the mean is well-off")
-	o.purse = 20.0 * 1.6 * 1.05 # (just past the line on the way down: held by the margin)
+	sim.fam.of(o).purse = 20.0 * 1.6 * 1.05 # (just past the line on the way down: held by the margin)
 	sim.soc._cache_mean_worth = [0.0, -10.0]
 	check(sim.soc.building_look(hut)["standing"] == 2, "a standing is held until it is clearly lost")
 	check(sim.soc.building_look(hut)["trade"] == "", "no career, no calling: no trade by the door")

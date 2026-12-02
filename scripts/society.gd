@@ -686,7 +686,9 @@ func _pay(dt: float) -> void:
 		if c == "": continue
 		var earned := work_value(u, c) * per
 		if earned <= 0.0: continue
-		u.purse += earned * k
+		var f = sim.fam.of(u)
+		f.purse += earned * k
+		sim.fam.note_brought(f, u, earned * k)
 		public_purse += earned * (1.0 - k)
 
 # ------------------------------------------------------------------ households, stage 3: what purses buy (§15.4)
@@ -707,8 +709,8 @@ func _brew(dt: float) -> void:
 			var made: float = float(bw["goods"]) * sim.inv.mul("venture") * dt / D.DAY_LEN # (money and markets: a venture sells, so makes, more)
 			sim.stock[g] = float(sim.stock.get(g, 0.0)) + made
 			note_yield(g, made)
-			var owner = sim.unit_by_id(s.household)
-			if owner != null and not owner.dead:
+			var owner = owner_of(s)
+			if owner != null:
 				owner.purse += made * price_of(g) - f * price_of("food")
 				public_purse += f * price_of("food")
 
@@ -765,15 +767,16 @@ func _ventures(dt: float) -> E.Unit:
 		if inc <= 0.0 or v / inc > float(vc["payback_days"]) or not sim.can_afford({"wood": cost["wood"], "stone": cost["stone"]}): continue
 		var buyer: E.Unit = null
 		for u in sim.living():
-			if u.role == "child" or u.purse < v * float(pc["margin"]): continue
-			if buyer == null or u.purse > buyer.purse or (u.purse == buyer.purse and u.id < buyer.id): buyer = u
+			if u.role == "child" or purse_of(u) < v * float(pc["margin"]): continue
+			if buyer == null or purse_of(u) > purse_of(buyer) or (purse_of(u) == purse_of(buyer) and u.id < buyer.id): buyer = u
 		if buyer == null: continue
 		var p: Vector2 = sim.improve.spot(t, "village")
 		if p == Vector2.INF: continue
 		var site = sim.place_structure(t, p)
 		if site == null: continue
-		site.household = buyer.id
-		buyer.purse -= v
+		var bf = sim.fam.of(buyer)
+		site.household = bf.id
+		bf.purse -= v
 		sim.add_log(sim.tr("%s's family raises a %s: it will pay them.") % [sim.tr(buyer.name), sim.tr(D.STRUCTURES[t]["name"])], "build", [buyer])
 		return buyer
 	return null
@@ -811,7 +814,7 @@ func home_buyer(s: E.Structure) -> E.Unit:
 		var h = sim.struct_by_id(u.home_id) if u.home_id >= 0 else null
 		var crowded: bool = h == null or (h == s) or int(lives.get(h.id, 0)) >= int(D.STRUCTURES[h.type].get("cap", 0))
 		if not crowded: continue
-		if best == null or u.purse > best.purse or (u.purse == best.purse and u.id < best.id): best = u
+		if best == null or purse_of(u) > purse_of(best) or (purse_of(u) == purse_of(best) and u.id < best.id): best = u
 	return best
 
 ## Pay for a building raised or enlarged by the commons' planner (improve.gd): a home's buyer
@@ -824,12 +827,13 @@ func fund_build(s: E.Structure, cost: Dictionary) -> E.Unit:
 	if is_private(s.upgrade if s.upgrade != "" else s.type):
 		buyer = home_buyer(s)
 		share = v * keep_now()
-		if buyer == null or share <= 0.0 or buyer.purse < share:
+		if buyer == null or share <= 0.0 or purse_of(buyer) < share:
 			buyer = null
 			share = 0.0
 	if buyer:
-		buyer.purse -= share
-		s.household = buyer.id
+		var bf = sim.fam.of(buyer)
+		bf.purse -= share
+		s.household = bf.id
 	public_purse = maxf(0.0, public_purse - (v - share))
 	return buyer
 
@@ -844,8 +848,10 @@ func household_builds(dt: float) -> E.Unit:
 	_own_t = 0.0
 	if keep_now() <= 0.0 or sim.rest_time(): return null
 	var lives := residents()
-	var rich: Array = sim.living().filter(func(u): return u.role != "child" and u.home_id >= 0 and u.purse > 0.0)
-	rich.sort_custom(func(a, b): return a.purse > b.purse or (a.purse == b.purse and a.id < b.id))
+	var rich: Array = sim.living().filter(func(u): return u.role != "child" and u.home_id >= 0 and purse_of(u) > 0.0)
+	var pk := {} # (each one's family purse, asked once for the sort)
+	for u in rich: pk[u.id] = purse_of(u)
+	rich.sort_custom(func(a, b): return float(pk[a.id]) > float(pk[b.id]) or (float(pk[a.id]) == float(pk[b.id]) and a.id < b.id))
 	for u in rich:
 		var h = sim.struct_by_id(u.home_id)
 		if h == null or not sim.ours(h) or not h.built or h.reno or not is_private(h.type): continue
@@ -854,10 +860,11 @@ func household_builds(dt: float) -> E.Unit:
 			if o["why"] != "": continue
 			var cost := {"wood": o["wood"], "stone": o["stone"]}
 			var v := cost_value(cost)
-			if u.purse < v * float(pc["margin"]) or not sim.can_afford(cost): continue
+			var f = sim.fam.of(u)
+			if f.purse < v * float(pc["margin"]) or not sim.can_afford(cost): continue
 			if sim.upgrade(h.id, o["to"]) != "": continue
-			u.purse -= v
-			h.household = u.id
+			f.purse -= v
+			h.household = f.id
 			sim.add_log(sim.tr("%s's family enlarges their home into a %s.") % [sim.tr(u.name), sim.tr(D.STRUCTURES[o["to"]]["name"])], "build", [u])
 			return u
 	return null
@@ -872,7 +879,7 @@ func keep_homes(dt: float) -> int:
 	if _claim_t < float(cc.get("every", 5)): return 0
 	_claim_t = 0.0
 	var n := 0
-	var owns := {} # person id -> they own a home (one home a family)
+	var owns := {} # family id -> it owns a home (one home a family)
 	for s in sim.our_built():
 		if s.household >= 0 and is_home(s.type): owns[s.household] = true
 	var lives := {} # home id -> who has it as their home, by id
@@ -882,25 +889,26 @@ func keep_homes(dt: float) -> int:
 			else: lives[u.home_id] = [u]
 	for s in sim.our_built():
 		if not is_private(s.type): continue
-		var o = sim.unit_by_id(s.household) if s.household >= 0 else null
-		if o != null and not o.dead: continue
-		if o != null: # (dead or gone: it passes on)
+		var o = sim.fam.by_id(s.household) if s.household >= 0 else null
+		if o != null and sim.fam.alive(o): continue
+		if o != null: # (died out or gone: it passes on)
 			if inherit(s, lives.get(s.id, []), owns) != null or s.household == -1: n += 1
 		elif cc.get("on", true) and is_home(s.type): # (nobody's: the family that lives in it holds it)
 			for u in lives.get(s.id, []):
-				if u.role == "child" or owns.has(u.id): continue
-				s.household = u.id
-				owns[u.id] = true
+				if u.role == "child" or owns.has(sim.fam.of(u).id): continue
+				s.household = sim.fam.of(u).id
+				owns[s.household] = true
 				n += 1
 				break
 	return n
 
-## A building whose owner is dead goes to their heir: of a home, their kin who live in it,
-## else their kin without a home of their own, else another family that lives there; of a
-## venture, their kin. With no heir it is the commons' again (household -1). `lives`: who has
-## it as their home; `owns`: who owns a home already. Returns the heir, or null.
+## A building whose family has ended goes to an heir (its last head's): of a home, their kin
+## who live in it, else their kin whose family has no home of its own, else another family
+## that lives there; of a venture, their kin. With no heir it is the commons' again
+## (household -1). `lives`: who has it as their home; `owns`: the families that own a home
+## already (by family id). Returns the heir (a person; their family owns it now), or null.
 func inherit(s: E.Structure, lives: Array, owns: Dictionary) -> E.Unit:
-	var o = sim.unit_by_id(s.household)
+	var o = sim.fam.head(sim.fam.by_id(s.household))
 	var home: bool = is_home(s.type)
 	var heir: E.Unit = null
 	var kin: Array = sim.life.kin_of(o) if o != null else []
@@ -913,48 +921,59 @@ func inherit(s: E.Structure, lives: Array, owns: Dictionary) -> E.Unit:
 				break
 		if heir == null:
 			for k in kin:
-				if not owns.has(k.id):
+				if not owns.has(sim.fam.of(k).id):
 					heir = k
 					break
 		if heir == null:
 			for u in lives:
-				if u.role != "child" and not owns.has(u.id):
+				if u.role != "child" and not owns.has(sim.fam.of(u).id):
 					heir = u
 					break
 	elif not kin.is_empty(): heir = kin[0]
 	var what: String = sim.tr(D.STRUCTURES[s.type]["name"]).to_lower()
 	if heir != null:
-		s.household = heir.id
-		if home: owns[heir.id] = true
+		s.household = sim.fam.of(heir).id
+		if home: owns[s.household] = true
 		sim.add_log(sim.tr("%s's %s passes to %s.") % [sim.tr(o.name), what, sim.tr(heir.name)], "story", [heir])
 	else:
 		s.household = -1
 		sim.add_log(sim.tr("%s's %s has no heir: it is the tribe's again.") % [sim.tr(o.name), what], "story", [])
 	return heir
 
-## The family that owns s (null: the commons').
-func owner_of(s: E.Structure) -> E.Unit:
+## The family that owns s (null: the commons', or a family that has ended).
+func owner_of(s: E.Structure) -> E.Family:
 	if s.household < 0: return null
-	var o = sim.unit_by_id(s.household)
-	return o if o != null and not o.dead else null
+	var f = sim.fam.by_id(s.household)
+	return f if sim.fam.alive(f) else null
+
+## Who speaks for the family that owns s (its head: their name and colour stand for it on
+## screen), or null.
+func owner_head(s: E.Structure) -> E.Unit:
+	var f := owner_of(s)
+	return sim.fam.head(f) if f != null else null
+
+## What u's family holds in its purse.
+func purse_of(u: E.Unit) -> float:
+	return sim.fam.of(u).purse
 
 ## The home u's family owns (null: none).
 func home_owned(u: E.Unit) -> E.Structure:
+	var fid: int = sim.fam.of(u).id
 	for t in S["households"]["private"]["types"]:
 		if not is_home(t): continue
 		for s in sim.built_of(t):
-			if s.household == u.id: return s
+			if s.household == fid: return s
 	return null
 
 # ------------------------------------------------------------------ how buildings look (config/looks.json)
 var LOOKS: Dictionary = preload("res://scripts/config.gd").load_cfg("looks")
-var _cache_standing := {} # unit id -> standing last shown (the hold margin needs the last one)
+var _cache_standing := {} # family id -> standing last shown (the hold margin needs the last one)
 var _cache_mean_worth := [0.0, -10.0] # [mean, sim.time]
 
 ## What a household is worth: its purse and the goods it owns at today's prices.
-func worth(u: E.Unit) -> float:
-	var v := maxf(0.0, u.purse)
-	for g in u.goods: v += float(u.goods[g]) * price_of(str(g))
+func worth(f: E.Family) -> float:
+	var v := maxf(0.0, f.purse)
+	for g in f.goods: v += float(f.goods[g]) * price_of(str(g))
 	return v
 
 ## The mean worth of the grown-ups, kept for a second (every home on screen asks for it).
@@ -962,28 +981,27 @@ func mean_worth() -> float:
 	if sim.time - float(_cache_mean_worth[1]) < 1.0 and sim.time >= float(_cache_mean_worth[1]): return float(_cache_mean_worth[0])
 	var tot := 0.0
 	var n := 0
-	for u in sim.living():
-		if u.role != "child":
-			tot += worth(u)
-			n += 1
+	for f in sim.fam.households():
+		tot += worth(f)
+		n += 1
 	_cache_mean_worth = [tot / maxf(1.0, float(n)), sim.time]
 	return float(_cache_mean_worth[0])
 
 ## A household's standing among the tribe's (config/looks.json standing): 0 poor, 1 middling,
 ## 2 well-off, by its worth against the mean; it changes only once it is `hold` past a line.
-func standing(u: E.Unit) -> int:
+func standing(f: E.Family) -> int:
 	var C: Dictionary = LOOKS["standing"]
 	var mean := mean_worth()
 	if mean < float(C["min_mean"]):
-		_cache_standing.erase(u.id)
+		_cache_standing.erase(f.id)
 		return 1
-	var k := worth(u) / mean
-	var was: int = _cache_standing.get(u.id, 1)
+	var k := worth(f) / mean
+	var was: int = _cache_standing.get(f.id, 1)
 	var hold := float(C["hold"])
 	var poor := float(C["poor"]) * (1.0 + (hold if was == 0 else -hold))
 	var rich := float(C["rich"]) * (1.0 + (-hold if was == 2 else hold))
 	var now := 0 if k < poor else (2 if k > rich else 1)
-	_cache_standing[u.id] = now
+	_cache_standing[f.id] = now
 	return now
 
 ## The trade a household shows by its door (config/looks.json trades): its career's prop, else
@@ -1023,7 +1041,7 @@ func building_look(s: E.Structure) -> Dictionary:
 	if not sim.ours(s): return {"standing": 1, "trade": ""}
 	var o := owner_of(s) if is_private(s.type) else null
 	if o == null: return {"standing": civic_standing(), "trade": ""}
-	return {"standing": standing(o), "trade": trade_shown(o) if is_home(s.type) else ""}
+	return {"standing": standing(o), "trade": trade_shown(sim.fam.head(o)) if is_home(s.type) else ""}
 
 ## How many of our homes and other buildings show each standing (for a game master: who
 ## lives well, who poorly, and how the commons keep theirs).
@@ -1043,10 +1061,9 @@ func _spread() -> Array:
 	_cache_spread_t = sim.time
 	var tot := 0.0
 	var n := 0
-	for u in sim.living():
-		if u.role != "child":
-			tot += maxf(0.0, u.purse)
-			n += 1
+	for f in sim.fam.households():
+		tot += maxf(0.0, f.purse)
+		n += 1
 	_cache_spread = [gini(), tot / maxf(1.0, float(n))]
 	return _cache_spread
 
@@ -1085,7 +1102,7 @@ func envy(u: E.Unit) -> float:
 	if u.role == "child" or keep_now() <= 0.0: return 0.0
 	var mean := float(_spread()[1])
 	if mean <= 0.0: return 0.0
-	return float(S["consequences"]["envy"]["morale"]) * clampf(1.0 - u.purse / mean, 0.0, 1.0)
+	return float(S["consequences"]["envy"]["morale"]) * clampf(1.0 - purse_of(u) / mean, 0.0, 1.0)
 
 ## The Gini's weight on what the tribe feels and needs: 0 while households keep nothing.
 func spread_gini() -> float:
@@ -1094,13 +1111,13 @@ func spread_gini() -> float:
 ## Give `frac` of the commons' purse to the poorer half of the families, in equal shares (the
 ## story action share_out: the dispute's answer, a game master's verb).
 func share_out(frac: float) -> void:
-	var grown: Array = sim.living().filter(func(u): return u.role != "child")
+	var grown: Array = sim.fam.households()
 	if grown.is_empty() or public_purse <= 0.0: return
 	grown.sort_custom(func(a, b): return a.purse < b.purse or (a.purse == b.purse and a.id < b.id))
 	var poor: Array = grown.slice(0, maxi(1, grown.size() / 2))
 	var amt := public_purse * frac
 	public_purse -= amt
-	for u in poor: u.purse += amt / float(poor.size())
+	for f in poor: f.purse += amt / float(poor.size())
 	_cache_spread_t = -10.0
 
 var pending := "" # "dispute": the households grumble to the Council (sim._check_events)
@@ -1119,9 +1136,9 @@ func _disputes(dt: float) -> void:
 
 ## The dispute's vars: the Gini, the richest and the poorest families.
 func dispute_vars() -> Dictionary:
-	var grown: Array = sim.living().filter(func(u): return u.role != "child")
+	var grown: Array = sim.fam.households()
 	grown.sort_custom(func(a, b): return a.purse > b.purse or (a.purse == b.purse and a.id < b.id))
-	return {"gini": roundi(float(_spread()[0]) * 100.0), "rich": sim.tr(grown[0].name) if not grown.is_empty() else "", "poor": sim.tr(grown[-1].name) if not grown.is_empty() else ""}
+	return {"gini": roundi(float(_spread()[0]) * 100.0), "rich": sim.tr(sim.fam.head(grown[0]).name) if not grown.is_empty() else "", "poor": sim.tr(sim.fam.head(grown[-1]).name) if not grown.is_empty() else ""}
 
 var patrons := {} # apprentice id -> master id (patronage, consequences.patronage)
 var _patron_t := 0.0
@@ -1134,11 +1151,12 @@ func _patronage(dt: float) -> void:
 		var p = sim.unit_by_id(int(pid))
 		var m = sim.unit_by_id(int(patrons[pid]))
 		var pay := float(pc["pay"]) * dt / D.DAY_LEN
-		if p == null or m == null or p.dead or m.dead or m.purse < pay:
+		if p == null or m == null or p.dead or m.dead or purse_of(m) < pay:
 			patrons.erase(pid)
 			continue
-		m.purse -= pay
-		p.purse += pay
+		sim.fam.of(m).purse -= pay
+		sim.fam.of(p).purse += pay
+		sim.fam.note_brought(sim.fam.of(p), p, pay)
 		sim.gain_xp(p, _best_skill(m), float(pc["xp"]) * dt / D.DAY_LEN)
 	_patron_t += dt
 	if _patron_t < float(pc["every"]): return
@@ -1147,14 +1165,14 @@ func _patronage(dt: float) -> void:
 	var grown: Array = sim.living().filter(func(u): return u.role == "")
 	var masters := {}
 	for pid in patrons: masters[int(patrons[pid])] = true
-	var rich: Array = grown.filter(func(u): return not masters.has(u.id) and not patrons.has(u.id) and u.purse >= float(pc["pay"]) * float(pc["rich_days"]))
+	var rich: Array = grown.filter(func(u): return not masters.has(u.id) and not patrons.has(u.id) and purse_of(u) >= float(pc["pay"]) * float(pc["rich_days"]))
 	if rich.is_empty(): return
-	rich.sort_custom(func(a, b): return a.purse > b.purse or (a.purse == b.purse and a.id < b.id))
+	rich.sort_custom(func(a, b): return purse_of(a) > purse_of(b) or (purse_of(a) == purse_of(b) and a.id < b.id))
 	var m = rich[0]
 	var sk := _best_skill(m)
 	var poor: Array = grown.filter(func(u): return u != m and not masters.has(u.id) and not patrons.has(u.id) and u.lv(sk) + int(pc["gap"]) <= m.lv(sk))
 	if poor.is_empty(): return
-	poor.sort_custom(func(a, b): return a.purse < b.purse or (a.purse == b.purse and a.id < b.id))
+	poor.sort_custom(func(a, b): return purse_of(a) < purse_of(b) or (purse_of(a) == purse_of(b) and a.id < b.id))
 	var p = poor[0]
 	patrons[p.id] = m.id
 	if sim.life.on: sim.life.add_bond(m, p, float(pc["bond"]))
@@ -1169,8 +1187,7 @@ func _best_skill(u: E.Unit) -> String:
 ## The spread of the purses, 0 (all alike) to 1 (one holds all): the Gini of the grown-ups'.
 func gini() -> float:
 	var xs: Array = []
-	for u in sim.living():
-		if u.role != "child": xs.append(maxf(0.0, u.purse))
+	for f in sim.fam.households(): xs.append(maxf(0.0, f.purse))
 	var n := xs.size()
 	if n < 2: return 0.0
 	xs.sort()
@@ -1359,8 +1376,9 @@ var _cache_owned_t := -1.0
 func owned_total(good: String) -> float:
 	if not (sim.in_tick() and _cache_owned_t == sim.time):
 		_cache_owned = {}
-		for u in sim.living():
-			for g in u.goods: _cache_owned[g] = float(_cache_owned.get(g, 0.0)) + float(u.goods[g])
+		for f in sim.fam.list:
+			if not sim.fam.alive(f): continue
+			for g in f.goods: _cache_owned[g] = float(_cache_owned.get(g, 0.0)) + float(f.goods[g])
 		_cache_owned_t = sim.time if sim.in_tick() else -1.0
 	return float(_cache_owned.get(good, 0.0))
 
@@ -1369,9 +1387,22 @@ func owned_total(good: String) -> float:
 func coverage_of(good: String) -> float:
 	return clampf((float(sim.stock.get(good, 0.0)) + owned_total(good)) / good_target(good), 0.0, 1.0)
 
-## How well u is provided with `good`: what they own against what one person wants (per_worker).
+## How well u is provided with `good`: what their family owns against what its members who
+## want it (users()) want, per_worker each.
 func own_coverage(u: E.Unit, good: String) -> float:
-	return clampf(float(u.goods.get(good, 0.0)) / float(GOODS[good]["per_worker"]), 0.0, 1.0)
+	var f = sim.fam.of(u)
+	return clampf(float(f.goods.get(good, 0.0)) / (float(GOODS[good]["per_worker"]) * float(users(f, good))), 0.0, 1.0)
+
+## How many of f's living members want `good` (a good for all: everyone; else the grown-ups), at least 1.
+func users(f: E.Family, good: String) -> int:
+	if f.members.size() <= 1: return 1
+	var ms: Array = sim.fam.living_members(f)
+	if ms.size() <= 1: return 1
+	var all: bool = GOODS[good].get("for", "") == "all"
+	var n := 0
+	for m in ms:
+		if all or m.role != "child": n += 1
+	return maxi(1, n)
 
 ## How much faster the goods make the work on `res` go for the tribe: 1 + (max - 1) x B(coverage),
 ## for each good that `uses` it (the planner's and a forecast's view; a worker's own is tool_mult_for).
@@ -1404,36 +1435,45 @@ func cold_mult_for(u: E.Unit) -> float:
 ## purse (a child's, its parent's), the commons the rest; one that can't pay goes without. In a
 ## band (keep 0) it is sharing. The goods of those no longer living go back to the store.
 func _hand_out() -> void:
-	for u in sim.units:
-		if not u.dead or u.goods.is_empty(): continue
-		for g in u.goods: sim.stock[g] = float(sim.stock.get(g, 0.0)) + float(u.goods[g]) # (what the dead, or a family that left, owned goes back to the store)
-		u.goods = {}
+	for f in sim.fam.list:
+		if f.goods.is_empty() or sim.fam.alive(f): continue
+		for g in f.goods: sim.stock[g] = float(sim.stock.get(g, 0.0)) + float(f.goods[g]) # (what a family that died out or left owned goes back to the store)
+		f.goods = {}
 	var k := keep_now()
 	for g in GOODS:
 		if float(sim.stock.get(g, 0.0)) < 1.0: continue
 		var per := float(GOODS[g]["per_worker"])
 		var all: bool = GOODS[g].get("for", "") == "all"
-		var want: Array = sim.living().filter(func(u): return (all or u.role != "child") and float(u.goods.get(g, 0.0)) < per)
+		var want: Array = sim.living().filter(func(u): return (all or u.role != "child") and _held(u, g) < per)
 		if want.is_empty(): continue
 		var uses: Array = GOODS[g].get("uses", [])
 		var key := {} # (least owned first; of those, a tool to those at the work it serves)
-		for u in want: key[u.id] = float(u.goods.get(g, 0.0)) * 2.0 + (0.0 if uses.is_empty() or choice_of(u.job) in uses else 1.0)
+		for u in want: key[u.id] = _held(u, g) * 2.0 + (0.0 if uses.is_empty() or choice_of(u.job) in uses else 1.0)
 		want.sort_custom(func(a, b): return float(key[a.id]) < float(key[b.id]) or (float(key[a.id]) == float(key[b.id]) and a.id < b.id))
 		var cost := price_of(g) * k
 		for u in want:
 			if float(sim.stock[g]) < 1.0: break
+			var f = sim.fam.of(u)
+			if _held(u, g) >= per: continue # (their family got one for them already this round)
 			var payer = u
-			if u.role == "child":
+			if u.role == "child" and not sim.fam.has_grown(f):
 				var par = sim.unit_by_id(u.parent_id)
 				if par != null and not par.dead: payer = par
 			if cost > 0.0:
-				if payer.purse < cost: continue # (can't pay: goes without)
-				payer.purse -= cost
+				var pf = sim.fam.of(payer)
+				if pf.purse < cost: continue # (can't pay: goes without)
+				pf.purse -= cost
+				sim.fam.note_brought(pf, u if pf == f else payer, -cost)
 				public_purse += cost
 				note_trade(payer, cost)
-			u.goods[g] = float(u.goods.get(g, 0.0)) + 1.0
+			f.goods[g] = float(f.goods.get(g, 0.0)) + 1.0
 			sim.stock[g] = float(sim.stock[g]) - 1.0
 		_cache_owned_t = -1.0
+
+## How much of good g u's family holds for each member who wants it.
+func _held(u: E.Unit, g: String) -> float:
+	var f = sim.fam.of(u)
+	return float(f.goods.get(g, 0.0)) / float(users(f, g))
 
 ## How fast stored food spoils, by the goods it is kept in (pots): 1 - (1 - spoil) x B(coverage).
 ## In place of pottery's flat halving while the society model is on (sim.spoil_rate).
@@ -1469,14 +1509,15 @@ func tick(dt: float) -> void:
 	if _wear_t < 1.0: return
 	var step := _wear_t
 	_wear_t = 0.0
-	for u in sim.living(): # (each owner's goods wear: a good for all on everyone, a tool at the work it serves)
-		if u.goods.is_empty(): continue
+	for u in sim.living(): # (a family's goods wear with each member's use: a good for all on everyone, a tool at the work it serves)
+		var f = sim.fam.of(u)
+		if f.goods.is_empty(): continue
 		var c := choice_of(u.job) if not u.job.get("leisure", false) else ""
-		for g in u.goods:
+		for g in f.goods:
 			var gd: Dictionary = GOODS.get(g, {})
 			if gd.is_empty(): continue
 			if gd.get("for", "") == "all" or c in gd.get("uses", []):
-				u.goods[g] = maxf(0.0, float(u.goods[g]) - float(gd["wear"]) * step / D.DAY_LEN)
+				f.goods[g] = maxf(0.0, float(f.goods[g]) - float(gd["wear"]) * step / D.DAY_LEN)
 	_cache_owned_t = -1.0
 
 ## The price of making `good` (the one rule): what one more maker's day saves, the rise in the
@@ -1577,13 +1618,15 @@ func do_craft(u: E.Unit, j: Dictionary, dt: float) -> void:
 	var g: String = str(j["good"])
 	sim.stock[g] = float(sim.stock.get(g, 0.0)) + 1.0
 	note_yield(g, 1.0)
-	if at_shop and hut.household >= 0 and hut.household != u.id: # (the maker pays the workshop's household its fee)
-		var owner = sim.unit_by_id(hut.household)
-		if owner != null and not owner.dead:
-			var fee := minf(maxf(0.0, u.purse), float(ws["fee"]) * price_of(g))
-			u.purse -= fee
+	if at_shop and hut.household >= 0 and hut.household != sim.fam.of(u).id: # (the maker's family pays the workshop's family its fee)
+		var owner = owner_of(hut)
+		if owner != null:
+			var mf = sim.fam.of(u)
+			var fee := minf(maxf(0.0, mf.purse), float(ws["fee"]) * price_of(g))
+			mf.purse -= fee
+			sim.fam.note_brought(mf, u, -fee)
 			owner.purse += fee
-			note_trade(owner, fee)
+			note_trade(sim.fam.head(owner), fee)
 	sim.gain_xp(u, str(gd["skill"]), 1.0)
 	if float(j.get("shift_end", INF)) <= sim.time:
 		u.inside = -1
@@ -1983,13 +2026,14 @@ func _goods_summary() -> Dictionary:
 	for g in GOODS:
 		if not can_make(g): continue
 		var all: bool = GOODS[g].get("for", "") == "all"
-		var lack: int = sim.living().filter(func(u): return (all or u.role != "child") and float(u.goods.get(g, 0.0)) <= 0.0).size()
+		var lack: int = sim.living().filter(func(u): return (all or u.role != "child") and float(sim.fam.of(u).goods.get(g, 0.0)) <= 0.0).size()
 		out[g] = {"owned": owned_total(g), "store": float(sim.stock.get(g, 0.0)), "lack": lack}
 	return out
 
 func _purses_total() -> float:
 	var t := 0.0
-	for u in sim.living(): t += u.purse
+	for f in sim.fam.list:
+		if sim.fam.alive(f): t += f.purse
 	return t
 
 func summary() -> Dictionary:

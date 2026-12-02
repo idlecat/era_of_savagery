@@ -13,6 +13,9 @@ extends RefCounted
 const E = preload("res://scripts/entities.gd")
 const DIR := "user://saves"
 const VERSION := 1
+## Fields older saves had that moved elsewhere: kept on load and handed to sim.loaded(legacy)
+## to convert (a person's purse and goods are their family's since families.gd).
+const LEGACY := {"Unit": ["purse", "goods"]}
 
 static func path_of(slot: String) -> String: return "%s/%s.sav" % [DIR, slot]
 
@@ -143,9 +146,9 @@ static func _enc(v, ctx: Dictionary):
 
 ## Fill `root` (a fresh sim after new_game()) from encode()'s output.
 static func decode_into(root: Object, data: Dictionary) -> void:
-	var ctx := {"objs": {}, "classes": _classes()}
+	var ctx := {"objs": {}, "classes": _classes(), "legacy": {}}
 	_dec(data, root, ctx)
-	if root.has_method("loaded"): root.loaded()
+	if root.has_method("loaded"): root.loaded(ctx["legacy"])
 
 static func _dec(v, existing, ctx: Dictionary):
 	if v is Dictionary:
@@ -161,6 +164,10 @@ static func _dec(v, existing, ctx: Dictionary):
 			for p in o.get_property_list():
 				if p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE: props[p["name"]] = true
 			for k in v:
+				if not props.has(k) and LEGACY.get(cn, []).has(k): # (a field an older save had, kept for the converter)
+					if not ctx["legacy"].has(o): ctx["legacy"][o] = {}
+					ctx["legacy"][o][k] = _dec(v[k], null, ctx)
+					continue
 				if k.begins_with("__") or not props.has(k) or not _saved(k): continue
 				var cur = o.get(k)
 				var val = _dec(v[k], cur, ctx)

@@ -32,6 +32,7 @@ const Battle = preload("res://scripts/battle.gd")
 const Weigh = preload("res://scripts/weigh.gd")
 const Arms = preload("res://scripts/arms.gd")
 const Life = preload("res://scripts/life.gd")
+const Families = preload("res://scripts/families.gd")
 const Challenges = preload("res://scripts/challenges.gd")
 const Scenarios = preload("res://scripts/scenarios.gd")
 const Turn = preload("res://scripts/turn/turn.gd")
@@ -145,6 +146,7 @@ var war: Warfare # how a raid is fought on both sides: the war band's operation 
 var battle: Battle # how a fight goes once the sides meet: sides, groups, cohesion, morale, rout and rally (battle.gd)
 var weigh: Weigh # the cost, risk and outcome of an errand, weighed before going (weigh.gd)
 var arms: Arms # weapons, who carries which, and weapon mastery (arms.gd)
+var fam: Families # the families: who owns the purses, goods and homes (families.gd, docs/families.md)
 var life: Life # meals, idle acts, bonds, spirits and weariness, speech (life.gd)
 var cause_hint := "" # how the next death happened (lightning, fire...), set around hurt_unit
 var rivals: Rivals
@@ -209,6 +211,7 @@ func _init() -> void:
 	weigh = Weigh.new(self)
 	arms = Arms.new(self)
 	life = Life.new(self)
+	fam = Families.new(self)
 	rivals = Rivals.new(self)
 	legacy = Legacy.new(self)
 
@@ -216,8 +219,11 @@ func _init() -> void:
 ## cycle that would otherwise keep the whole old game in memory. The sim is unusable after.
 ## Called by save_game.decode_into() once a saved game is read in: the lookups that aren't
 ## saved and don't notice the change by themselves are made afresh.
-func loaded() -> void:
+func loaded(legacy := {}) -> void:
 	wear_changed()
+	fam.loaded()
+	if not legacy.is_empty(): fam.convert_old(legacy) # (a save from before families)
+	fam.ensure()
 
 func dispose() -> void:
 	if _cache_turn: _cache_turn.stop() # (the worker threads first: they hold the runner)
@@ -265,6 +271,7 @@ func new_game() -> void:
 		kid.born_t = -D.DAY_LEN * randf_range(0.5, 1.5)
 		units.append(kid)
 	cult.setup() # (a random tribe may be led by the culture's founders)
+	fam.ensure() # (each of them founds a family)
 	life.setup() # (the first friendships and feuds)
 	_start_jobs()
 	soc.public_purse = soc.cost_value(stock) # (the commons' claim at the start: the stores the tribe holds in common)
@@ -2772,7 +2779,7 @@ func pick_bed(u: E.Unit) -> void:
 		var cap: int = int(D.STRUCTURES[s.type]["cap"])
 		var used: int = int(taken.get(s.id, 0)) - (1 if u.bed_id == s.id else 0)
 		if used >= cap: continue
-		if s.household == u.id: # (their household's own home first, while it has room)
+		if s.household == u.family_id and u.family_id >= 0: # (their family's own home first, while it has room)
 			best = s
 			break
 		if best == null or s.pos.distance_to(near) < best.pos.distance_to(near): best = s # beds at home first
@@ -3188,6 +3195,8 @@ func _tick(dt: float) -> void:
 	if _cache_parts_on: _cache_mark = Time.get_ticks_usec()
 	time += dt
 	ticks_since_llm += 1
+	fam.ensure() # (whoever joined since the last tick founds a family)
+	fam.update(dt)
 	if storyteller: story.tick(dt) # (a scenario's script is the storyteller's)
 	if _cache_parts_on: _mark("story.tick")
 	soc.tick(dt)

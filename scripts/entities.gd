@@ -97,8 +97,7 @@ class Unit:
 	var mentors: Dictionary = {} # skill -> ids of the leaders they worked under (ranks.learned_under)
 	var career: String = "" # the trade they live by (careers.gd; "" = none, they do whatever is asked)
 	var calling: Dictionary = {} # career id -> points from the work they have done (careers.gd)
-	var goods: Dictionary = {} # good id -> how much of it this household owns (tools, cloth, pots; wears with use: society.gd, households stage 4)
-	var purse: float = 0.0 # what this household has kept of its work's worth (society.gd, households stage 2: a claim on the commons)
+	var family_id: int = -1 # the family they belong to (families.gd: it owns the purse, the goods and the homes); -1 until founded
 	var resume_job: Dictionary = {}
 	var resume_key: String = ""
 	var resume_t: float = 0.0
@@ -128,6 +127,25 @@ class Unit:
 
 	func has_trait(t: String) -> bool:
 		return traits.has(t)
+
+## A family (docs/families.md): what owns, inherits and is remembered. A person is the agent
+## that walks, works and fights; their family holds the purse, the goods and the homes
+## (E.Structure.household is a family's id). An ended family stays in families.list.
+class Family:
+	var id: int # the founder's id (no other family can have it), or a fresh sim id
+	var name: String = "" # the founder's name (an id, shown via tr())
+	var founder_id: int = -1
+	var head_id: int = -1 # who speaks for it now
+	var members: Array = [] # ids of everyone who has belonged to it, in the order they joined (the living: families.living_members())
+	var purse: float = 0.0 # what it has kept of its members' work (society.gd, households stage 2: a claim on the commons)
+	var goods: Dictionary = {} # good id -> how much of it the family owns (tools, cloth, pots; worn by its members' use: households stage 4)
+	var brought: Dictionary = {} # member id -> what they brought into the purse, less what was spent on them alone (the ledger: docs/families.md §4.5)
+	var origin: String = "founder" # "founder", "born", "newcomer", "clan:<id>"
+	var parent_family: int = -1 # the family it split from (-1 none)
+	var founded_t: float = 0.0
+	var ended_t: float = -1.0 # when its last member died or left (-1: it lives)
+	var end_cause: String = "" # "died out", "left" ("" while it lives)
+	var history: Array = [] # [{t, text}] short records: founded, an inheritance...
 
 class Predator:
 	var id: int

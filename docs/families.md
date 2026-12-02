@@ -1,6 +1,7 @@
 # Families: a person is one life, a family is many (design, 2026-12-01)
 
-**Proposal under review.** The game currently treats each worker as a household.
+**Step 1 built (2026-12-02): families of one** (§6). The rest is the design, decided as
+D2 on 2026-12-01; marriage (§4.8) is still yours to confirm.
 This design gives several people shared property while each continues to choose work.
 The [vision](VISION.md) describes the current unit and the [roadmap](vision_plan.md)
 tracks the decision as D2.
@@ -272,6 +273,30 @@ unchanged) and the metrics (where it should move).
    `families.summary()`. **The games must be the same**: with families of one, every rule
    reads the same numbers. Check with `tools/replay.gd --dump`: the state differs only by
    the new fields, and the replays play the same games.
+   *Built 2026-12-02* (`scripts/families.gd`, `sim.fam`; `test_families`). As built:
+   - A family's id is its founder's id (a fresh `sim.uid()` only if that is taken), not a
+     new id from `next_id`. Taking ids from `next_id` would have moved every later person's
+     id, and with them the tie-breaks and the knacks hashed from ids. So `household`
+     values from before stay valid, and so does every tie-break by id.
+   - Families are founded by `fam.ensure()` in the order of `sim.units`, at the start of
+     every tick and before any question about a person.
+   - `members` keeps everyone who ever belonged, in the order they joined, and
+     `living_members()` filters them, instead of removing the dead.
+   - `soc.owner_of(s)` returns the family; `soc.owner_head(s)` returns the person who
+     stands for it on screen. Rules that pick a buyer still walk people and read their
+     family's purse (`purse_of`); the spread, the mean worth and sharing out walk
+     `fam.households()`, each family once.
+   - A good is shared by the members who want it (`users()`); the ledger `brought` is
+     written by pay, patronage, workshop fees and goods bought for one member.
+   - `history` is kept but nothing writes to it yet. `ties` is left for marriage (step 7).
+     An ended family's purse is still lost, as a dead person's was: step 2 passes it on.
+   - Old saves: `save_game.LEGACY` keeps a person's `purse` and `goods` on load for
+     `fam.convert_old()`.
+   - Replays (5 games, 3 days): apart from the new and moved fields, every field matches
+     the old build. Purses and goods are identical value for value. The one exception
+     is `battle._geo_t` in the town game, and the old build's town replay gives 0.0 or
+     0.2 there depending on whether it runs alone or after the other games. So that
+     difference was already there, not one this step made.
 2. **Born into a family.** Births add a member (parent first from families with room at
    home); children take a share of the calling; heads and succession; the end of a family
    and its inheritance. The games change. Metrics: growth, the Gini over families and per

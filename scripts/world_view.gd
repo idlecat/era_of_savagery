@@ -2558,7 +2558,7 @@ func _pennant(b: Vector2, h: float, seed_id: int) -> void:
 ## Still, so the building's picture is drawn again only when it changes hands (_owner_sig).
 func _family_cloth(s) -> void:
 	if not s.built or not sim.ours(s): return
-	var o = sim.soc.owner_of(s)
+	var o = sim.soc.owner_head(s)
 	if o == null: return
 	var r: float = sim.struct_r(s)
 	var b := iso(s.pos + Vector2(r * 0.55, r * 0.75)) # (beside the door, on the side toward the viewer)
@@ -2572,7 +2572,7 @@ func _family_cloth(s) -> void:
 
 ## What a building's family cloth depends on: who owns it (0: nobody).
 func _owner_sig(s) -> int:
-	var o = sim.soc.owner_of(s)
+	var o = sim.soc.owner_head(s)
 	return 0 if o == null else (o.id + 1) * 10000000000
 
 func _draw_structure_overlay(s) -> void:
@@ -3622,7 +3622,7 @@ func _struct_info(s) -> Array:
 	if s.type == "burial_ground" and not s.graves.is_empty():
 		body += "\n" + tr("Here lie: %s") % ", ".join(s.graves.map(func(g): return tr(g["name"])))
 	if s.type == "aurochs_pen": body += "\n" + tr("Oxen %d/%d") % [sim.oxen, sim.ox_cap()]
-	var fam = sim.soc.owner_of(s)
+	var fam = sim.soc.owner_head(s)
 	if fam != null: body += "\n" + tr("Belongs to %s's family.") % tr(fam.name) # (a household's: households stage 3, or the family that lives in it)
 	return [title, body]
 

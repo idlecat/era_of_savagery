@@ -84,7 +84,7 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
 | Actor | What it is |
 |---|---|
 | **A person** | one human life: walks, works, fights, talks, feels. The only agent that acts in the world (§4) |
-| **A family** | today each person is one household. Several members sharing one purse, home and history is designed, not built (§5) |
+| **A family** | owns the purse, goods and homes (built: `families.gd`). Every family has one member today; births into a family, splits and leaving together are designed, not built (§5) |
 | **The tribe** | everyone of ours: its stores, its prices, its methods, its culture, its Council (§8, §11, §17) |
 | **A settlement** | the village and each outpost: its homes, fire, beds and people (§13) |
 | **A rival clan** | a society beyond the river, living by the same model at a coarser grain (§16) |
@@ -163,7 +163,7 @@ After a day they are counted lost and remembered by a name-stone.
 - **A trade in the blood.** A child who comes of age starts with a share of their parent's
   calling, so a potter's child leans to pottery but chooses by price like anyone else.
 
-Until families are built, each person is their own family of one (built).
+**Built (step 1 of families.md §6):** the family as an entity (`E.Family`, `sim.fam`) that owns the purse, the goods and the homes, with kin read through it, a ledger of what each member brought, the end of a family, and old saves converted. Each person still founds a family of one, so no family has two members yet: everything in this section past ownership is designed.
 
 ---
 

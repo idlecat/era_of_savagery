@@ -801,8 +801,8 @@ func _debug_shot(args: Dictionary) -> void:
 					sim.complete_structure(st, null)
 					if sim.soc.is_private(want): # (a venture: a family's)
 						for u in sim.living():
-							if u.role != "child" and sim.soc.home_owned(u) == null and sim.structures.filter(func(x): return x.household == u.id).is_empty():
-								st.household = u.id
+							if u.role != "child" and sim.soc.home_owned(u) == null and sim.structures.filter(func(x): return x.household == sim.fam.of(u).id).is_empty():
+								st.household = sim.fam.of(u).id
 								break
 			if args.has("fortunes"): # (--fortunes: the home owners given trades and purses from poor to well-off, so the homes show both)
 				var trades: Array = sim.soc.LOOKS["trades"]["careers"].keys()
@@ -811,13 +811,13 @@ func _debug_shot(args: Dictionary) -> void:
 				for st in sim.our_built():
 					if not sim.soc.is_home(st.type) or k >= people.size(): continue
 					if st.household < 0: # (each home held by a family that lives in it, as keep_homes() would in time)
-						st.household = people[k].id
+						st.household = sim.fam.of(people[k]).id
 						people[k].home_id = st.id
-					var o = sim.soc.owner_of(st)
+					var o = sim.soc.owner_head(st)
 					o.career = str(trades[(k * 5) % trades.size()])
 					o.calling[o.career] = 500.0 # (lived by long enough that it doesn't lapse)
 					k += 1
-				for i in people.size(): people[i].purse = 2.0 + 60.0 * float((i * 7) % people.size()) / people.size()
+				for i in people.size(): sim.fam.of(people[i]).purse = 2.0 + 60.0 * float((i * 7) % people.size()) / people.size()
 				for st in sim.structures:
 					var o = sim.soc.owner_of(st)
 					if o != null and sim.soc.is_home(st.type): o.purse = [1.0, 30.0, 120.0][o.id % 3]

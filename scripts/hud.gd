@@ -1135,11 +1135,12 @@ func _refresh_left_content() -> void:
 		if u.grief > 1.0 and mourned: s += tr("[color=#b8a888]Mourning:[/color] %s\n") % _name_link(mourned.id, tr(mourned.name))
 	if u.role != "child": s += _career_line(u)
 	var owns: Array = []
-	for g in u.goods:
-		if float(u.goods[g]) > 0.05: owns.append("%s %.1f" % [tr(str(g).capitalize()), float(u.goods[g])])
+	var fam = sim.fam.of(u)
+	for g in fam.goods:
+		if float(fam.goods[g]) > 0.05: owns.append("%s %.1f" % [tr(str(g).capitalize()), float(fam.goods[g])])
 	if not owns.is_empty(): s += tr("[color=#b8a888]Owns:[/color] %s\n") % ", ".join(owns)
 	if not u.dead: s += _home_line(u)
-	if u.role != "child" and (u.purse >= 0.5 or sim.soc.keep_now() > 0.0): s += tr("[color=#b8a888]Purse:[/color] %d   [color=#8a7a60]keeps %d%% of the worth of their work, cares %d%% for the commons[/color]\n") % [roundi(u.purse), roundi(sim.soc.keep_now() * 100.0), roundi(sim.soc.civic_of(u) * 100.0)]
+	if u.role != "child" and (fam.purse >= 0.5 or sim.soc.keep_now() > 0.0): s += tr("[color=#b8a888]Purse:[/color] %d   [color=#8a7a60]keeps %d%% of the worth of their work, cares %d%% for the commons[/color]\n") % [roundi(fam.purse), roundi(sim.soc.keep_now() * 100.0), roundi(sim.soc.civic_of(u) * 100.0)]
 	var knows: Array = sim.evo.known_by(u).map(func(id): return tr(sim.evo.tech_def(id)["name"]))
 	s += tr("[color=#b8a888]Knows:[/color] %s\n\n") % (", ".join(knows) if not knows.is_empty() else tr("[color=#8a7a60]only the old ways[/color]"))
 	s += tr("[color=#ffd36b]SPECIALIZATIONS[/color]\n")
@@ -1407,7 +1408,7 @@ func _home_line(u) -> String:
 	if h == null: return tr("[color=#b8a888]Home:[/color] none: they sleep by the fire or in the open\n")
 	var what: String = tr(D.STRUCTURES[h.type]["name"])
 	if own != null: return tr("[color=#b8a888]Home:[/color] [color=#%s]■[/color] their family's own %s\n") % [Color(u.color).to_html(false), what]
-	var o = sim.soc.owner_of(h)
+	var o = sim.soc.owner_head(h)
 	if o != null: return tr("[color=#b8a888]Home:[/color] lodges in %s's %s\n") % [_name_link(o.id, tr(o.name)), what]
 	return tr("[color=#b8a888]Home:[/color] a %s of the tribe's\n") % what
 
@@ -1421,7 +1422,7 @@ func _refresh_building(s) -> void:
 	left_title.text = tr("BUILDING")
 	var t := "[font_size=20][color=#ffd36b]%s[/color][/font_size]\n" % tr(sd["name"])
 	if ours: t += "[color=#b8a888]%s[/color]\n" % (tr("In %s") % sim.settlement_name(sim.settlement_of(s.pos)))
-	var fam = sim.soc.owner_of(s) if ours else null
+	var fam = sim.soc.owner_head(s) if ours else null
 	if fam != null: t += "[color=#%s]■[/color] [color=#ffe9a0]%s[/color]\n" % [Color(fam.color).to_html(false), tr("Belongs to %s's family") % _name_link(fam.id, tr(fam.name))]
 	elif ours and sim.soc.is_private(s.type) and s.built: t += "[color=#8a7a60]%s[/color]\n" % tr("Nobody's own: the tribe's")
 	else:

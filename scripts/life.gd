@@ -112,7 +112,7 @@ func on_birth(u: E.Unit) -> void:
 
 ## Is b of a's kin (one line came from the other)?
 func kin(a: E.Unit, b: E.Unit) -> bool:
-	return a != null and b != null and (a.parent_id == b.id or b.parent_id == a.id)
+	return a != null and b != null and a != b and (a.parent_id == b.id or b.parent_id == a.id or (a.family_id >= 0 and a.family_id == b.family_id))
 
 func _people(u: E.Unit, test: Callable) -> Array:
 	var out: Array = []
@@ -144,15 +144,21 @@ func _kids_index() -> Dictionary:
 				else: _cache_kids[o.parent_id] = [o]
 	return _cache_kids
 
-## u's living kin: the line it came from and the lines that came from it.
+## u's living kin: their children, their parent, and the others of their family.
 func kin_of(u: E.Unit) -> Array:
 	var out: Array = _kids_index().get(u.id, []).duplicate()
 	var p: E.Unit = sim.unit_by_id(u.parent_id) if u.parent_id >= 0 else null
 	if p and not p.dead: out.append(p)
+	var f = sim.fam.by_id(u.family_id) if u.family_id >= 0 else null
+	if f != null and f.members.size() > 1:
+		for m in sim.fam.living_members(f):
+			if m != u and not m in out: out.append(m)
 	return out
 
 ## How many living kin u has (kin_of(u).size(), without building the list).
 func _kin_count(u: E.Unit) -> int:
+	var f = sim.fam.by_id(u.family_id) if u.family_id >= 0 else null
+	if f != null and f.members.size() > 1: return kin_of(u).size()
 	var n: int = _kids_index().get(u.id, []).size()
 	var p: E.Unit = sim.unit_by_id(u.parent_id) if u.parent_id >= 0 else null
 	if p and not p.dead: n += 1
