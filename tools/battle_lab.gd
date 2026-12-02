@@ -38,6 +38,12 @@ const MATCHUPS := {
 	"m_leave": {"mirror": true, "ours": 8, "theirs": 6, "their_leader": false, "leave_at": 5.0},
 	"m_leave_norear": {"mirror": true, "ours": 8, "theirs": 6, "their_leader": false, "leave_at": 5.0, "no_rear": true},
 	"m_duel": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "era": 2, "formation": {"ours": "swarm", "clan": "swarm"}},
+	# phase 6: the wounded
+	"m_wounds": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "wounds": true},
+	"wounds": {"ours": 6, "theirs": 6, "their_leader": false, "wounds": true},
+	"weak_wounds": {"ours": 5, "theirs": 8, "their_leader": false, "wounds": true},
+	"wolves": {"ours": 4, "theirs": 4, "wolves": true},
+	"wolves_old": {"ours": 4, "theirs": 4, "wolves": true, "battle": false},
 	# mirror fights: two clans' bands alike, through the same code: the battle rules alone (docs/battle.md §7.2)
 	"m_even": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false},
 	"m_even_last": {"mirror": true, "a_last": true, "ours": 6, "theirs": 6, "their_leader": false},
@@ -118,7 +124,7 @@ static func stats(o: Dictionary, runs: int, s0: int) -> Dictionary:
 		if r["held_while_broke"]: held += 1
 		for w in r["broke_why"]: why[w] = int(why.get(w, 0)) + 1
 		for kk in r["kinds"]:
-			for want in ["challenge", "refused", "duel_won", "spears_hold", "last_stand", "rear_guard"]:
+			for want in ["challenge", "refused", "duel_won", "spears_hold", "last_stand", "rear_guard", "rescue"]:
 				if String(kk).begins_with(want): kinds[kk] = int(kinds.get(kk, 0)) + int(r["kinds"][kk])
 		if r["kinds"].has("duel_won"): duel_fights.append([r["kinds"].has("duel_won:ours"), r["winner"]])
 		errors += r["errors"].size()

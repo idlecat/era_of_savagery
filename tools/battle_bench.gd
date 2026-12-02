@@ -38,6 +38,7 @@ static func fight(opts: Dictionary = {}) -> Dictionary:
 	if opts.has("era"): sim.evo.era = int(opts["era"])
 	sim.battle.rear_guard = not bool(opts.get("no_rear", false))
 	if opts.has("dials"): sim.battle.set_dials(opts["dials"])
+	if opts.has("wounds"): sim.battle.set_wounds(bool(opts["wounds"]))
 	var res := _play(sim, opts)
 	sim.dispose()
 	return res
@@ -130,7 +131,13 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 			w.weapon = String(opts.get("their_weapon", "club")) # (matched: the same weapon as ours)
 			w.blow_secs = cd_sum / maxf(1.0, float(ours.size()))
 		warriors.append(w)
-	if bool(opts.get("their_leader", true)) and not warriors.is_empty(): warriors[randi() % warriors.size()].leader = true
+	if bool(opts.get("wolves", false)): # (a wolf pack instead of a band: the game's own wolves)
+		for w in warriors:
+			sim.hz.make_wolf(w)
+			w.clan = ""
+			w.den = null
+			w.raid_t = 9999.0
+	if bool(opts.get("their_leader", true)) and not warriors.is_empty() and not bool(opts.get("wolves", false)): warriors[randi() % warriors.size()].leader = true
 	if bool(opts.get("focus", false)):
 		for w in warriors: w.goal = ours[0].pos
 	if mirror and bool(opts.get("a_last", false)): # (an experiment: side A acts after side B each tick)

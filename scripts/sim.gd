@@ -1027,6 +1027,7 @@ func blow_clan_on_clan(a: E.Predator, t: E.Predator, dmg: float) -> void:
 	t.hp -= dmg
 	t.hit_t = time
 	popup(t.pos + Vector2(randf_range(-8, 8), -20), tr("-%d") % roundi(dmg), Color("#ffd0d0"))
+	if battle.went_down(t): return
 	if t.hp <= 0 and not t.dead:
 		t.dead = true
 		battle.on_fall(t, a)
@@ -2915,6 +2916,7 @@ func hurt_unit(u: E.Unit, dmg: float, attacker) -> void:
 	if attacker:
 		u.last_hit_t = time
 		u.attacker_id = attacker.id
+	if battle.went_down(u): return # (in a battle with wounds on: down, not dead, battle.gd)
 	if u.hp <= 0: kill_unit(u, attacker)
 
 ## Someone has left the living (died or left the tribe): the lists made from them
@@ -2966,6 +2968,7 @@ func damage_pred(p: E.Predator, dmg: float, u: E.Unit, crit: bool) -> void:
 	p.hp -= dmg
 	p.hit_t = time
 	popup(p.pos + Vector2(randf_range(-8, 8), -20), tr("%s-%d") % [tr("CRIT ") if crit else "", roundi(dmg)], Color("#ffb36b") if crit else Color("#ffd0d0"))
+	if battle.went_down(p): return # (in a battle with wounds on: down, not dead, battle.gd)
 	if p.hp <= 0 and not p.dead:
 		p.dead = true
 		battle.on_fall(p, u)

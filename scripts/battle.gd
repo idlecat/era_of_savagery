@@ -36,6 +36,7 @@ var _geo_t := 0.0 # the next look at the groups' shape and the battles' reach (g
 
 func _init(s) -> void:
 	sim = s
+	wounds_on = bool(C["wounds"]["on"])
 
 # ------------------------------------------------------------ the fight code's side
 ## Whether `e` (a person or a clan warrior) is in a battle.
@@ -180,6 +181,7 @@ func reach_of(e) -> float:
 ## The weapon `e` fights with: a person's wielded one, a clan warrior's of its clan's age.
 func _weapon(e) -> Dictionary:
 	if e is E.Unit: return sim.arms.wielded(e)
+	if e.clan == "": return C["beasts"].get(String(e.kind), {"reach": 20.0}) # (a beast's bite: no weapon's tricks)
 	var w: Dictionary = sim.arms.def(String(e.weapon))
 	return w if not w.is_empty() else sim.arms.def("club")
 
@@ -206,7 +208,14 @@ func _drive(e, dt: float, spd: float) -> bool:
 	var g := _group(int(f["b"]), int(f["g"]))
 	if g.is_empty(): return false
 	var tx: Dictionary = C["texts"]
+	if int(f.get("carry", -1)) >= 0 and _carry(e, f, g, dt, spd): return true # (carrying one of theirs out of the fight)
 	match String(f["st"]):
+		"down": # (lying wounded: where they fell, or carried)
+			e.path = []
+			if e is E.Unit:
+				e.act = tx["act_down"]
+				e.doing = ""
+			return true
 		"back":
 			_go(e, f.get("back_at", e.pos), dt, spd * 0.8)
 			if e is E.Unit: e.act = tx["act_back"]
@@ -357,6 +366,7 @@ func _set_against(t, a) -> bool:
 
 func _target_ok(e, t, b: Dictionary) -> bool:
 	if t.dead or not fighters.has(t.id) or int(fighters[t.id]["b"]) != int(b["id"]): return false
+	if fighters[t.id]["st"] == "down": return false # (nobody goes for one lying wounded)
 	if not hostile(String(fighters[e.id]["side"]), String(fighters[t.id]["side"])): return false
 	return may_strike(e, t) and t.pos.distance_to(e.pos) < float(C["engage_r"])
 
@@ -524,6 +534,7 @@ func _go(e, at: Vector2, dt: float, spd: float, near := 10.0) -> bool:
 ## one band are one side), "clan:<id>" for a clan's people on their own.
 func coalition(e) -> String:
 	if e is E.Unit: return "ours"
+	if e.clan == "": return "beasts:" + String(e.kind) # (a pack of wolves: one side)
 	var bid: int = sim.war.band_of(e.id)
 	return "band:%d" % bid if bid >= 0 else "clan:" + String(e.clan)
 
@@ -533,6 +544,7 @@ func coalition(e) -> String:
 func hostile(a: String, b: String) -> bool:
 	if a == b: return false
 	if a == "ours" or b == "ours": return true
+	if a.begins_with("beasts:") or b.begins_with("beasts:"): return true # (a pack goes for anyone)
 	for w in wars:
 		if (w[0] == a and w[1] == b) or (w[0] == b and w[1] == a): return true
 	return false
@@ -547,9 +559,10 @@ func fighting(e) -> bool:
 		struck = sim.time - e.last_hit_t < float(C["hit_secs"])
 		if guard.has(e.id) and sim.time < float(guard[e.id]) and not struck: return false
 		return e.job.get("type", "") == "attack" or struck or int(e.job.get("muster", -1)) >= 0 # (the War Chief's line, standing ready at its post)
-	if e.dead or e.fled or e.fleeing or e.clan == "" or not e.kind in C["fighters"]["predator_kinds"]: return false
+	if e.dead or e.fled or e.fleeing or not e.kind in C["fighters"]["predator_kinds"]: return false
 	struck = sim.time - e.hit_t < float(C["hit_secs"])
 	if guard.has(e.id) and sim.time < float(guard[e.id]) and not struck: return false
+	if e.clan == "": return e.prey_id >= 0 or struck # (a beast of a pack: hunting someone, or struck)
 	return (e.band_id < 0 and (e.raid or e.guard)) or struck
 
 # ------------------------------------------------------------ the tick
@@ -575,6 +588,7 @@ func update(dt: float) -> void:
 				continue
 		_membership(b, geo)
 		_duel_update(b)
+		if wounds_on: _wounded(b)
 		_stamina(b, dt)
 		for g in b["groups"]: _cohesion(b, g, dt, geo)
 		for g in b["groups"]: _morale(b, g, dt)
@@ -594,7 +608,7 @@ func update(dt: float) -> void:
 
 func _any_fighting_predator() -> bool:
 	for p in sim.predators:
-		if p.clan != "" and not p.dead and not p.fleeing and (p.raid or p.guard): return true
+		if fighting(p): return true
 	return false
 
 ## Step 2: new fighters within engage_r of a hostile fighter start a battle or join one.
@@ -691,7 +705,7 @@ func _side_anchor(e, b: Dictionary) -> Vector2:
 		return f.pos if f else D.VILLAGE
 	var bid: int = sim.war.band_of(e.id)
 	if bid >= 0: return sim.war.band(bid)["stage"]
-	var home: Vector2 = e.den if e.den != null else e.pos
+	var home: Vector2 = e.den if e.den != null else (sim.way_out(e.pos) if e.clan == "" else e.pos) # (a pack runs for the wilds)
 	var at0: Vector2 = b["at0"]
 	if home.distance_to(at0) <= float(C["rally"]["anchor_dist"]): return home
 	return at0 + (home - at0).normalized() * float(C["rally"]["anchor_dist"]) # (on the way home, out of the fight)
@@ -800,6 +814,7 @@ func _command(b: Dictionary, sd: Dictionary) -> void:
 		for id in g["members"]:
 			var e = _ent(id)
 			if e and ((e is E.Unit and e.title == "War Chief") or (e is E.Predator and e.leader)): office = id
+			elif e and e is E.Predator and e.clan == "" and (office < 0 or command_score(e) > command_score(_ent(office))): office = id # (a pack: its biggest leads it)
 	if office >= 0:
 		sd["commander"] = office
 		sd["had_office"] = true
@@ -831,6 +846,7 @@ func command_score(e) -> float:
 	var c: Dictionary = C["command"]
 	if e is E.Unit:
 		return float(c["combat"]) * e.lv("combat") + (float(c["office"]) if e.title == "War Chief" else 0.0) + float(c["battles"]) * e.battles
+	if e.clan == "": return float(c["size"]) * e.max_hp # (a pack follows its biggest)
 	return (float(c["leader"]) if e.leader else 0.0) + float(c["atk"]) * e.atk
 
 # ------------------------------------------------------------ command and tactics (docs/battle.md §3.6)
@@ -843,6 +859,7 @@ func _quality(e) -> float: return clampf(command_score(e) / float(C["command"]["
 ## the commander, twice it beyond command_r). A side without a commander gives no orders: its
 ## groups keep doing what they were doing.
 func _tactics(b: Dictionary, sd: Dictionary) -> void:
+	if String(sd["key"]).begins_with("beasts:"): return # (a pack follows its leader, but has no tactics)
 	var cmd = _ent(int(sd["commander"]))
 	if cmd == null or sim.time < float(sd.get("think_t", 0.0)): return
 	var cc: Dictionary = C["command"]
@@ -1425,6 +1442,7 @@ func _nerve(b: Dictionary, g: Dictionary) -> void:
 		var f: Dictionary = fighters[id]
 		var e = _ent(id)
 		if e == null: continue
+		if f["st"] == "down": continue # (lying wounded: their nerve is no matter now)
 		if f["st"] != "routed" or f.get("last", false): _last_stand(b, g, id, e, f)
 		if g["state"] == "broken" or f["st"] == "routed" or f.get("last", false): continue # (one making a last stand neither steps back nor runs)
 		var hp: float = e.hp / maxf(1.0, e.max_hp)
@@ -1510,7 +1528,7 @@ func _break(b: Dictionary, g: Dictionary) -> void:
 	g["safe_t"] = 0.0
 	for id in g["members"]:
 		var rf: Dictionary = fighters[id]
-		if rf.get("last", false): continue # (one making a last stand stays)
+		if rf.get("last", false) or rf["st"] == "down": continue # (one making a last stand stays; the downed lie where they are)
 		rf["st"] = "routed"
 		rf["tgt"] = -1
 		rf["place"] = -1
@@ -1636,6 +1654,7 @@ func preset(id: String) -> bool:
 	if p.is_empty(): return false
 	dials = {"lethality": 1.0, "grit": 1.0, "pace": 1.0}
 	set_dials(p)
+	wounds_on = bool(p.get("wounds", C["wounds"]["on"])) # (a preset may bring the wounded in)
 	return true
 
 ## The break threshold, the rally thresholds and the wavering point under the grit dial (x 1/grit).
@@ -1678,6 +1697,106 @@ func _chapter(b: Dictionary) -> void:
 
 var _cache_blows: Array = [] # [where, sim time] of the blows struck lately, for the dust drawn at the clash (world_view)
 
+# ------------------------------------------------------------ the wounded (docs/battle.md §3.8, wounds)
+var wounds_on := false # (battle.json wounds.on at start; a preset or a game master may switch it: set_wounds)
+
+## Switches the wounded on or off (a preset, a game master).
+func set_wounds(on_: bool) -> void: wounds_on = on_
+
+## Called where harm is dealt (sim.hurt_unit, damage_pred, blow_clan_on_clan), after the
+## health is taken: with wounds on, one of a battle brought below wounds.down_below of their
+## health goes down instead of dying (true: the caller stops there). One already down who is
+## struck again may be finished (wounds.finish_chance a blow); else stays down.
+func went_down(e) -> bool:
+	if not wounds_on or not fighters.has(e.id) or e.dead: return false
+	var f: Dictionary = fighters[e.id]
+	if f.get("dying", false): return false
+	var wc: Dictionary = C["wounds"]
+	if f["st"] == "down":
+		if e.hp <= 0.0 and randf() < float(wc["finish_chance"]): return false # (finished where they lie)
+		e.hp = maxf(e.hp, 1.0)
+		return true
+	if e.hp > e.max_hp * float(wc["down_below"]): return false
+	e.hp = maxf(e.hp, 1.0)
+	f["st"] = "down"
+	f["tgt"] = -1
+	f["place"] = -1
+	f["slot"] = -1
+	f["bleed_until"] = sim.time + float(wc["bleed_secs"])
+	var g := _group(int(f["b"]), int(f["g"]))
+	if not g.is_empty(): g["reslot"] = true
+	sim.popup(e.pos + Vector2(0, -30), tr(C["texts"]["popup_down"]), Color("#ffb080"))
+	return true
+
+## The wounded, every tick of a battle: one who has lain bleeding wounds.bleed_secs dies; each
+## of the downed not yet carried is taken up by the nearest of their side within wounds.rescue_r
+## who is not in the press (kin and friends first, for our people), who carries them to the
+## side's anchor at wounds.drag_speed: there they are out of the battle, alive.
+func _wounded(b: Dictionary) -> void:
+	var wc: Dictionary = C["wounds"]
+	for g in b["groups"]:
+		for id in g["members"].duplicate():
+			var f: Dictionary = fighters.get(id, {})
+			if f.is_empty() or f["st"] != "down": continue
+			var e = _ent(id)
+			if e == null or e.dead: continue
+			if sim.time >= float(f["bleed_until"]) and int(f.get("carrier", -1)) < 0:
+				f["dying"] = true # (bled out)
+				if e is E.Unit:
+					sim.cause_hint = tr(C["texts"]["bled_out"])
+					sim.kill_unit(e, null)
+					sim.cause_hint = ""
+				else:
+					e.hp = 0.0
+					sim.damage_pred(e, 1.0, null, false)
+				continue
+			if int(f.get("carrier", -1)) < 0: _find_carrier(b, g, e, f)
+
+func _find_carrier(b: Dictionary, g: Dictionary, e, f: Dictionary) -> void:
+	var wc: Dictionary = C["wounds"]
+	var best = null
+	var bs := INF
+	for og in b["groups"]:
+		if og["side"] != g["side"]: continue
+		for id in og["members"]:
+			var cf: Dictionary = fighters[id]
+			if cf["st"] == "down" or cf["st"] == "routed" or int(cf.get("carry", -1)) >= 0: continue
+			var c = _ent(id)
+			if c == null or c.dead or _foe_within(c, int(b["id"]), reach_of(c) + 20.0) != null: continue # (not out of the press)
+			var d: float = c.pos.distance_to(e.pos)
+			if d > float(wc["rescue_r"]): continue
+			if c is E.Unit and e is E.Unit and (c.parent_id == e.id or e.parent_id == c.id or float(c.bonds.get(e.id, 0.0)) > 0.0): d -= float(wc["kin_bonus"]) # (kin and friends go first)
+			if d < bs:
+				bs = d
+				best = c
+	if best == null: return
+	fighters[best.id]["carry"] = e.id
+	f["carrier"] = best.id
+
+## A carrier's moves: to the downed, then with them to the anchor; there the downed is out of the
+## battle, alive (a moment: the rescue). True while it carries (it fights no one meanwhile).
+func _carry(c, f: Dictionary, g: Dictionary, dt: float, spd: float) -> bool:
+	var e = _ent(int(f.get("carry", -1)))
+	if e == null or e.dead or not fighters.has(e.id) or fighters[e.id]["st"] != "down":
+		f["carry"] = -1
+		return false
+	var wc: Dictionary = C["wounds"]
+	if c.pos.distance_to(e.pos) > 14.0 and not fighters[e.id].get("lifted", false):
+		_go(c, e.pos, dt, spd)
+		return true
+	fighters[e.id]["lifted"] = true
+	var to := _anchor(g, c)
+	var there := _go(c, to, dt, spd * float(wc["drag_speed"]))
+	e.pos = c.pos + Vector2(8, 4)
+	e.path = []
+	if c is E.Unit: c.act = C["texts"]["act_carry"]
+	if there or c.pos.distance_to(to) < float(C["rally"]["rally_r"]):
+		f["carry"] = -1
+		var b := _battle(int(f["b"]))
+		_moment(b, "rescue", {"name": _name(c), "who2": _name(e), "side": g["side"]}, c)
+		_out(e.id, true)
+	return true
+
 # ------------------------------------------------------------ for the screen (read only: world_view, hud)
 ## The blows struck lately: [[where, sim time]...] (the dust at the clash).
 func recent_blows() -> Array: return _cache_blows
@@ -1710,6 +1829,7 @@ func _challenge(b: Dictionary) -> void:
 	if not sim.story.holds(dc["when"]) or b["sides"].size() != 2: return
 	var sa: Dictionary = b["sides"][0]
 	var sb: Dictionary = b["sides"][1]
+	if String(sa["key"]).begins_with("beasts:") or String(sb["key"]).begins_with("beasts:"): return # (no champions with beasts)
 	if not hostile(sa["key"], sb["key"]): return
 	var ca = _champion(b, sa["key"])
 	var cb = _champion(b, sb["key"])
@@ -1779,6 +1899,7 @@ func _last_stand(b: Dictionary, g: Dictionary, id: int, e, f: Dictionary) -> voi
 	var lc: Dictionary = C["last_stand"]
 	var duel: Dictionary = b.get("duel", {})
 	if not duel.is_empty() and (id == int(duel["a"]) or id == int(duel["b"])): return # (a duellist is alone by choice, not cut off)
+	if String(g["side"]).begins_with("beasts:"): return # (a last stand is a person's)
 	var r := float(lc["alone_r"])
 	var friends := 0
 	var foes := 0
@@ -1848,7 +1969,7 @@ func _merge_into(a: Dictionary, b: Dictionary) -> void:
 ## A battle is over when no two fighters of hostile sides in it are within leave_r.
 func _over(b: Dictionary) -> bool:
 	var r := float(C["leave_r"])
-	var es: Array = _all(b).filter(func(e): return fighters[e.id]["st"] != "routed") # (those running do not keep a fight going: a band that rallies comes back to a new one)
+	var es: Array = _all(b).filter(func(e): return not fighters[e.id]["st"] in ["routed", "down"]) # (those running do not keep a fight going: a band that rallies comes back to a new one)
 	for i in es.size():
 		for j in range(i + 1, es.size()):
 			if hostile(coalition(es[i]), coalition(es[j])) and es[i].pos.distance_to(es[j].pos) < r: return false
@@ -1862,6 +1983,19 @@ func _end(b: Dictionary) -> void:
 	var how: String = C["texts"]["even"]
 	if win == "ours": how = C["texts"]["won"]
 	elif win != "": how = C["texts"]["lost"]
+	if wounds_on and win != "": # (the downed left on the field of the side that lost it are at the victors' mercy; the others are collected)
+		for g in b["groups"]:
+			if g["side"] == win: continue
+			for id in g["members"].duplicate():
+				var f: Dictionary = fighters.get(id, {})
+				if f.is_empty() or f["st"] != "down" or randf() >= float(C["wounds"]["finish_chance"]): continue
+				var e = _ent(id)
+				if e == null or e.dead: continue
+				f["dying"] = true
+				if e is E.Unit: sim.kill_unit(e, null)
+				else:
+					e.hp = 0.0
+					sim.damage_pred(e, 1.0, null, false)
 	for g in b["groups"]:
 		for id in g["members"].duplicate(): _out(id, false)
 	for id in b["fought"]:
@@ -1955,6 +2089,7 @@ func _moment(b: Dictionary, kind: String, vars: Dictionary, who = null, at = nul
 
 func _side_name(sd: Dictionary) -> String:
 	if sd["key"] == "ours": return tr(C["texts"]["our_men"])
+	if String(sd["key"]).begins_with("beasts:"): return tr(String(C["texts"].get("pack_" + String(sd["key"]).substr(7), C["texts"]["pack"])))
 	var c: Dictionary = sim.rivals.clans.get(sd["clan"], {})
 	return sim.story.text(C["texts"]["their_men"], {"clan_name": tr(String(c.get("name", "?")))})
 

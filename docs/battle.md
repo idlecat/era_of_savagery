@@ -1,6 +1,6 @@
 # Battle: dynamic, watchable, tunable
 
-Status: phases 1-5 built (`scripts/battle.gd`, `config/battle.json`, `tools/battle_lab.gd`); §12-§16 record
+Status: phases 1-6 built (`scripts/battle.gd`, `config/battle.json`, `tools/battle_lab.gd`); §12-§17 record
 what the build changed from this design and what the lab measured. §11 records what each review
 changed. Builds on `warfare.gd` (the operation before contact:
 muster, scout, feint, strike), `hunt.gd` (band tactics against beasts), `threat.gd` (who is
@@ -1375,3 +1375,54 @@ middle of the duel; a clan's name ("The …") came after "against the".
   reach of the slot. That is a sim change (phase 6, with the wounded).
 - *The labels of a crowd overlap* (the names over every warrior): the world view's own labels,
   older than the battle; worth thinning in a fight.
+
+## 17. Build notes: phase 6
+
+What was built:
+- **The wounded and the rescue** (`wounds`, behind its switch: off by default, on with the
+  `skirmish` and `heroic` presets or `battle.set_wounds()`): one brought below `down_below` goes
+  down instead of dying (`went_down`, hooked into `sim.hurt_unit`, `damage_pred`,
+  `blow_clan_on_clan`); nobody goes for the downed; the nearest of their side out of the press
+  (kin and friends first) carries them to the anchor, where they are out of the battle alive (the
+  moment "rescue"); left alone they bleed out after `bleed_secs`; when the battle ends, the downed
+  of the side that lost the field are finished with `finish_chance` and the rest are collected.
+- **Wolf packs fought as battles**: a pack is the side `beasts:wolf`, hostile to everyone, led by
+  its biggest wolf (`command.size`), fighting as a crowd with a bite (`beasts.wolf`), with no
+  tactics, no duels and no last stands; it fights while it hunts someone or is struck, and breaks
+  and runs for the wilds by morale. Outside a battle, wolves still pick off stragglers by
+  `_wolf_target` and give up after `raid_t`.
+- `test_battle_wounds_and_packs`.
+
+**The lab:**
+
+| Matchup | Won / lost | Dead ours / theirs | Reads |
+|---|---|---|---|
+| mirror 6 v 6, wounded on | 45 / 45 % | 0.75 / 0.85 | against 1.2 / 1.35 off; a rescue in one fight of two |
+| ours 5 v 8, wounded on | 0 / 100 % | 2.0 / 0 | against 3.1 / 0.8 off: the outnumbered lose fewer |
+| ours 4 v 4 wolves, as a battle | 100 / 0 % | 0 / 3.5 | the pack holds until it breaks, so more wolves die |
+| the same, the old rules (battle off) | | 0 / 0.55 | the old wolves fled one by one at 20% health |
+
+**What was tried and taken back: lines that keep their shape.** A fighter in a line held to its
+slot (striking from it, a step out at most) so that the fronts stay two lines in the clash, as
+phase 5's screenshots wanted. In the lab such a line lost badly: against a crowd it won 12 % (it
+had won ~57 %), and four holding a ford won 17 % (35 % before): a line that cannot step out to the
+foe at its side is cut down by a crowd that picks its angle. A 30-unit step brought it back to
+about even, but at that distance the lines meet in a knot anyway. Under these rules a line must
+be free to step to its foe to be worth anything, so the fronts still merge on screen. What would
+let a line hold its shape and still win is a real reason for it (the neighbour's shield, a
+penalty for one who leaves their file): not built.
+
+**What remains of the special cases** (§6 hoped to delete them):
+- `defense.flee_below` (people) and a clan warrior's retreat at 20% health still apply **outside**
+  a battle; inside one, stepping back and breaking replace them. They stay because not every fight
+  is a battle (a lone person and a tiger).
+- warfare.json `break_at` applies only to a band none of whose warriors is in a battle.
+- the wolves' give-up timer (`raid_t`) runs only outside a battle.
+- **the tiger is still fought by hunt.gd** (its muster, ring and fall-back), not folded into the
+  battle as a `lone` side: hunt.gd is tested and works, and the battle's crowd and line rules do
+  not yet have the ring round a single beast.
+
+**Balance:** the canary (`metrics.gd --runs=2 --days=8 --policies=steward,feaster --baseline=...`)
+flags 6 metrics moved, as it did on main before the battle work (the baseline was already out of
+date); among them the feaster's deaths 1.5 → 0 and killed 1 → 0. The baseline is not rewritten
+here.
