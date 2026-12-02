@@ -1,0 +1,882 @@
+# The simulation: how the world behaves
+
+Written 2026-12-01. **What the simulation does, rule by rule, with no implementation in it**:
+no scripts, functions, files or data formats, only behaviour that a player, a tester or a
+game master could observe. It is the one place that says how the world works. The other
+docs are its sources and keep their detail: [VISION.md](VISION.md) (why), [society.md](society.md)
+(the economic model and its derivations), [families.md](families.md), [weigh.md](weigh.md),
+[battle.md](battle.md), [turn_model.md](turn_model.md) (how it is computed).
+
+Each rule is marked:
+- **(built)**: the game does this now;
+- **(designed)**: settled in a design doc and not yet built;
+- **(proposed)**: put forward here or in a draft and still to be decided.
+
+Numbers are the current defaults. Every one is tunable data, not part of the rule.
+
+---
+
+## 0. Principles every rule obeys
+
+1. **Simple rules from the real world.** Each rule is one sentence about how people live
+   ("a family works where its work is worth most to it"). A rule that exists only to make a
+   result happen (a timer, a rubber band, a threshold picked for a moment) is a defect.
+2. **One rule for every actor.** Our people, our distant settlements and the rival clans
+   live by the same rules. They may be computed at different resolution, but never by
+   different rules.
+3. **Fix the price, not the symptom.** When the society does something wrong, the value
+   behind the choice is wrong. A special case for one job or one building is not a fix.
+4. **Progress is a change of method.** A level is the set of methods in use and the
+   constraint that binds first. Growth stops at a ceiling, never at a timer.
+5. **The player's levers are parameters.** Policies, decisions and dilemmas change the
+   rules' numbers, never an outcome directly.
+6. **Deterministic.** The same world, the same seed and the same decisions at the same game
+   times give the same history, whatever the machine, the frame rate or the number of
+   processor cores.
+7. **Everything is open to a game master.** Every way the world can change is a named
+   operation with plain arguments, every state can be read as a summary, and input from
+   outside is checked and clamped as untrusted.
+
+---
+
+## 1. Time
+
+- **The clock (built).** The world advances in fixed steps of 0.05 game seconds, 20 a game
+  second. Every rule is defined per game second or per event, never per real second or per
+  frame.
+- **A day (built)** is 90 game seconds. Its parts, as shares of the day: dawn, morning,
+  day, dusk, night (the rest hours, about 0.74 to 0.96 of the day) and dark (around the
+  night). A rule asks "is it night?", never compares the hour with a number.
+- **Seasons (built):** spring, summer, autumn and winter, 2 days each; a year is 8 days.
+  How long a game year stands for in history is open (§20, D1).
+- **Speed (built).** The player runs time at 1×, 2× or 4×. While everyone is asleep and
+  nothing stirs, the night passes at 12×. An alarm returns to normal speed at once. A
+  machine too slow for the speed asked plays the same game, only slower than asked: game
+  time is never skipped or stretched.
+- **Pausing (built).** A decision the player must make (a dilemma, an emergency) pauses the
+  world until it is made.
+- **Order within a moment (built).** Within one step, people act one after another in a
+  fixed order, and each sees what those before them did. A decision is made with the
+  latest state, so two people never take the same last thing.
+
+---
+
+## 2. The world
+
+- **Land (built).** A map is flat ground crossed by one to three meandering rivers. Rivers
+  can be crossed only at fords. The land between rivers is split into **regions**, and
+  every region can be reached from every other. People and beasts route over fords.
+  Wild beasts keep to their own region.
+- **Kinds of land (built).** Steppe, parkland, woodland or old forest. The kind sets how
+  wooded the land is, how many bushes and herds there are, the weather's chances, how
+  readily wildfire spreads and the colour of the grass.
+- **What grows and lives (built):** trees (wood), berry bushes (food), deer herds (food,
+  hides), stone and ore outcrops, and **finds** (twelve kinds: mushrooms, tubers, wild
+  grain, honey, fish, willow bark, yarrow, flint, copper, tin, ochre, salt, and obsidian
+  after an eruption). Bushes and trees regrow; deer wander their region, breed and migrate
+  in winter.
+- **Finds are unknown until noticed (built).** A find can't be gathered until someone able
+  to recognise it (a forager for foods, someone with lore for healing plants, a crafter
+  for stones) notices it nearby. The chance is higher for the skilled and for what they
+  are doing. The tribe then knows that kind of find everywhere.
+- **Landmarks (built):** caves, standing stones, bone pits, peaks, springs, dens, perhaps
+  a fire mountain. The first to see one gains its reward and a memory.
+- **What the tribe knows of the land (built).** Land is unknown until someone sees it,
+  remembered once seen, and in view while someone or something of ours is near. Rules that
+  weigh danger or plan a journey use only what the tribe has seen.
+- **Trails and roads (built).** Where people walk again and again a trail forms (+10%
+  speed) and fades if unused for days. Roads are built (packed earth +25%, stone +40%).
+
+---
+
+## 3. Who acts
+
+| Actor | What it is |
+|---|---|
+| **A person** | one human life: walks, works, fights, talks, feels. The only agent that acts in the world (§4) |
+| **A family** | one or more people with one purse, home, standing and history (§5) |
+| **The tribe** | everyone of ours: its stores, its prices, its methods, its culture, its Council (§8, §11, §17) |
+| **A settlement** | the village and each outpost: its homes, fire, beds and people (§13) |
+| **A rival clan** | a society beyond the river, living by the same model at a coarser grain (§16) |
+| **Beasts** | deer (prey), wolves and sabre-tooths (predators), oxen (kept) (§14, §7) |
+
+---
+
+## 4. A person
+
+### 4.1 What a person is
+
+- **Body (built):** health (a maximum and a current value), hunger (0 to 100, falling with
+  time), fatigue (0 to 100), sickness (a fever that runs its course), wounds, immunity
+  after a fever.
+- **Mind (built):** traits (temperament: cautious, belligerent, devout, gluttonous, lazy...),
+  morale (0 to 100), grief, cheer from their own deeds, memories (the weightiest events of
+  their life).
+- **Abilities (built):** five skills (foraging and hunting, crafting, combat and leadership,
+  lore, trade), each with a level of 0 to 10; ranks won by trials (§11.5); a mastery level
+  in each weapon and a knack for each weapon fixed from birth; a **calling** (points toward
+  each trade from the work they have done) and perhaps a **career** (a trade they live by).
+- **Ties (built):** a bond with each person they know (−100 to 100: friends above, rivals
+  below); kin; the family they belong to (§5).
+- **No ageing (built, kept).** A person is a child for 3 days, then grown, and stays grown.
+  Nobody dies of age.
+
+### 4.2 Childhood (built)
+
+- A child is born into the tribe at a parent's settlement (§10). For 3 days they play
+  (chase, play at hunters, watch a grown-up work, which slowly teaches that skill), eat 0.6
+  of a grown-up's hunger, sleep indoors, run from danger, and take no work or orders.
+- Then they **come of age** before the tribe: full strength, a memory, and the skills
+  their culture's traditions give.
+
+### 4.3 How a person's life ends (built)
+
+A person dies only from harm: wounds (beasts, raiders, war, falls), starvation, cold,
+sickness, fire, flood, lava, lightning, a collapsing building. Or they **leave**: they are
+gone from the tribe but not counted as a death. The dead are carried to the burial ground
+and buried, unless they lie too far away (over 1,500 units) or beasts are near the body.
+After a day they are counted lost and remembered by a name-stone.
+
+---
+
+## 5. Families (designed: families.md)
+
+- **A family begins with one person** and grows when children are born into it. It ends
+  when its last member dies or leaves.
+- **A family owns** its purse, goods, homes and workshops, shared by all its members, and
+  keeps a ledger of what each member brought in. **A person keeps** their own body, mind,
+  skills, ranks, weapons, calling and career, and personal bonds.
+- **Kin** are the members of one family, and the families that split from one another.
+  Kin grieve for each other, come to each other's defence first, and inherit offices and
+  property.
+- **The head** speaks for the family: buying or enlarging a home, founding a workshop,
+  answering a split. When the head dies, the member with the most skill, rank and office
+  becomes head (ties: who joined first). Everyone still chooses their own work.
+- **Births go into a family.** The parent is chosen first from families whose own home has
+  room, so families with homes grow.
+- **Splits.** When a family's home is full and no room is coming, a grown member may found
+  a branch, sooner if they are on bad terms with the head. The branch takes what the
+  ledger says they brought (up to a cap) and no home.
+- **The end of a family.** Its homes and workshops go to a branch of the same blood, else
+  to an allied family, else to the commons. Its purse goes the same way, else to the
+  public purse. The chronicle marks the house's end and why.
+- **Leaving.** A family leaves together when its head is in despair, or when most of its
+  members are. One member in despair founds a branch if there is room, or leaves alone.
+- **Newcomers.** A wanderer founds a family of one. Clan migrants found a family each,
+  unless they arrive as kin. An absorbed clan's people keep their own families. Nobody
+  joins a family except by birth or an explicit act (adoption, a game master).
+- **Marriage (proposed, awaiting the user's decision).** A lasting bond between two people
+  of different families. Neither moves, and nothing merges. It counts as kin for the two,
+  and it makes or strengthens an **alliance** between the two families. Allied families
+  bond faster, come to each other's defence (less than kin) and inherit from each other
+  last. It reverses the earlier "no couples" decision.
+- **A trade in the blood.** A child who comes of age starts with a share of their parent's
+  calling, so a potter's child leans to pottery but chooses by price like anyone else.
+
+Until families are built, each person is their own family of one (built).
+
+---
+
+## 6. A person's day
+
+### 6.1 The rhythm (built)
+
+- **Dawn:** people wake and take a moment before work (talk, a stretch, a look at the sky).
+- **Work** comes in **stints** of most of a morning. At a stint's end the person brings
+  their load home and chooses (or is given) work again, so the work follows the needs of
+  the moment. An order from the player lasts until changed.
+- **Meals:** at the meal times of the day, anyone hungrier than a threshold puts down
+  their work and eats. They choose the nearest fire if the company there is worth the walk
+  (a full ring of people is less worth joining), else they eat where they are. A meal is
+  taken from the stores (§7.1). Meals interrupt work, and the work resumes after.
+- **Idle hours:** a grown-up with nothing needed does an idle act chosen by weight from
+  their state and the moment: rest when tired, warm up when cold, tend a wound, visit a
+  grave when grieving, play with their child, carve or paint, talk with a friend, spar at
+  a weapon rack.
+- **Dusk:** people drift to the fire.
+- **Night rest:** between nightfall and dawn, everyone without a reason to stay up goes to
+  bed. A bed in a home or another shelter comes first, the family's own home before others.
+  Those without a bed sleep by a fire. Those more than 700 units from any bed sleep where
+  they stand.
+- **Who stays up:** anyone fighting, fleeing or freezing, the gravediggers, a war party on
+  the march, and anyone given an order after nightfall. Day-only work (renovating) waits
+  for morning whenever it was ordered.
+- **Alarms at night:** beasts or raiders near the village, someone being hit, or a flood
+  rouse the camp. Those indoors stay in. Sleepers in the open get up and keep watch.
+  Fighters answer. Once the danger passes they sleep on.
+
+### 6.2 Moving (built)
+
+- People walk at their own speed, slowed by weariness, hunger and a load, and hurried by
+  an alarm or by flight. Roads and trails speed them up.
+- **Walls block everyone.** People go round them and through gates, and a gate opens only
+  for its owner's people (and the clans' traders). Raiders with no way in hack at the wall.
+- **While a river is in flood nobody crosses it.**
+
+---
+
+## 7. The body's needs
+
+### 7.1 Hunger (built)
+
+- Hunger falls about 0.33 a second (about 30 a day). It falls faster with every step
+  walked, half again while carrying a load, and faster for the gluttonous.
+- A meal costs 3 food from the stores and fills 30 (38 once the tribe has fire). A
+  grown-up eats about 2.3 food a day at rest, about 3 a working day, and 25% more in
+  winter.
+- **Starving:** with empty stores and hunger at zero, health falls 0.5 a second. The
+  starving walk slowly. Tribe-wide shortage raises a famine (§15).
+
+### 7.2 Stores and spoilage (built)
+
+- Food goes into common stores. The village holds 80 and each granary or warehouse adds
+  more. Food above the limit rots fast (3% of the excess a second). Below it, food above a
+  small reserve still spoils slowly. Pottery, salt, a smokehouse and smoking racks slow
+  spoilage.
+- **Wood, stone, ores, hides, herbs and goods** are stored too and do not spoil.
+- Everything that enters or leaves the stores is booked by source and use (the food
+  ledger), and the books always balance.
+
+### 7.3 Cold and warmth (built)
+
+- In winter and at night the cold takes health from anyone not near warmth: a fire, a
+  hearth, a home. Blizzards are far colder. Cloth (the bone needle, hide tailoring) makes
+  the cold bite less.
+- **Fuel:** in winter the fires burn wood for each person, twice as fast in the dark. With
+  the woodpile empty the fires give no warmth until there is wood again.
+- **Freezing:** someone losing health to the cold heads for the nearest warmth on their
+  own, and returns to work when warm. People weigh a trip's cold before they go (§9.6).
+
+### 7.4 Sickness (built)
+
+- A coughing fever breaks out in hard times (winter, hunger, crowding past 4 in 5 beds
+  taken, ashfall) and spreads between people close together. A fever runs its course,
+  faster near a fire, a shrine, a healer, with willow-bark tea, or at the hot spring.
+  Survivors are immune for a while. Fever can kill the weak.
+
+### 7.5 Wounds and healing (built)
+
+- Health returns slowly at rest, faster near the village with yarrow, dressings, a
+  healer's care or bone setting. The badly hurt are slowed until healed (unless bone
+  setting is known).
+
+### 7.6 Fatigue and morale (built)
+
+- **Fatigue** rises with work (faster for the lazy) and falls with rest, meals and idle
+  acts. Sleep clears it. Above a level it slows work, up to a set loss at 100.
+- **Morale** follows the tribe's mood, adjusted by what weighs on or lifts this person:
+  hunger, sickness, wounds, weariness, grief, praise for their deeds, friends or rivals
+  working nearby. Work speed rises or falls with morale against the tribe's mood.
+- **The tribe's mood** (0 to 100) drifts toward a target: about 55, raised by painted
+  homes, treasures and recent festivals, lowered by hunger, sickness, recent deaths and
+  panic. It sets work speed (0.9× at 0, 1.1× at 100). Births, comings of age, art, trade
+  and festivals lift it directly.
+
+---
+
+## 8. Work and production
+
+### 8.1 One formula for every kind of work (built)
+
+A second of work yields
+
+**rate = the method's base × known × the goods it uses × skill × techniques × culture × the land**
+
+- **The method:** what the tribe knows sets how the work is done and its base rate
+  (gathering, fields, the plough).
+- **Known:** a worker who knows the method works at full rate; one who doesn't works at
+  half while they learn.
+- **Goods in use:** tools for fields and building, weapons for guarding, medicine for
+  healing, as the share of the workers who have them.
+- **Skill:** ×1.0 at level 0 to ×1.4 at level 10, on one curve for all work. A career
+  holder works their trade faster still.
+- **Techniques:** small permanent gains from inventions (smoking meat, bone setting).
+- **Culture:** a tradition's lean, up to ×1.2 on one kind of work.
+- **The land:** each extra hand on the same patch adds less than the last. Over-harvest
+  thins game and tires soil until the patch is rested.
+- **Also multiplied in:** morale, fatigue, the tribe's mood, weather, darkness.
+
+### 8.2 The kinds of work (built)
+
+- **Gathering:** chop wood, pick berries, hunt deer (then butcher the carcass, which keeps
+  a day and then rots), fish, dig tubers, quarry stone and ores, gather finds. A
+  gatherer carries a load (10, more with a carrying frame or a pack ox) to the nearest
+  drop-off of ours (food also to a granary), then chooses again from where they are.
+- **Fields and docks:** a worked field or dock yields far more than one left alone. Three
+  hands a field and two a dock. Nothing grows in winter. Silt after a flood and ash after
+  an eruption make fields richer for a while.
+- **Building:** raising, renovating, upgrading, repairing, laying roads and walls, paid
+  from the stores (or a purse: §12) and built by hands at the site.
+- **Making:** tools, cloth, pots (made indoors at home, wearing out with use), art (carved
+  figurines, beads, painted homes), and rarely a named **treasure** that lifts the mood
+  for good.
+- **Services:** healing, keeping order, teaching, the rites, guarding.
+- **Tending oxen:** pens hold a small herd. An ox goes with a gatherer (+50% load) and
+  gives milk while cared for. Neglected oxen won't carry and eventually break out. A herd
+  left without fodder loses an ox to the pot.
+- **Exploring and searching:** scouts walk to unknown land. A search party combs a kind of
+  place for a kind of find.
+
+### 8.3 Goods wear (built)
+
+Tools, cloth and pots are owned (by a family, or the commons until families) and wear
+with use. Their coverage of the workers who need them multiplies the work they serve, so
+making them is upkeep charged to that work's need.
+
+---
+
+## 9. Choosing work: the society model
+
+### 9.1 Nine needs (built)
+
+Food, shelter, warmth, health, safety, order, knowledge, comfort and spirit. Each has a
+**demand** (what the tribe needs, in its own unit), a **supply** (what hands, goods and
+buildings provide) and a **coverage** = supply ÷ demand.
+
+- **Food** has two coverages: **now** (the stores and today's yield against today's
+  eating), and **the horizon** (the lowest running coverage from now through the next lean
+  season, counting spoilage and the yield to come).
+- **Benefit** of a coverage C is 1 − (1 − C)² below 1, and 1 at or above it: the first hand
+  on a need matters most, and a covered need is worth nothing more.
+- **A shortfall acts in two ways only:** a smooth penalty through the channels the need
+  feeds (below), and, past a floor (coverage about 0.6), a rising chance of a hardship
+  (famine, an epidemic, strife, a raid that breaks in).
+- **Six channels:** mortality, growth (births, departures, migrants), labour (sick days,
+  work speed), consumption, losses (raids, fire, rot, forgotten methods) and contentment
+  (mood).
+- **Scale.** Some needs grow faster than people:
+  - Order's disputes start past about 50 people. An informal keeper's reach shrinks past
+    about 150; an institution's doesn't.
+  - Sickness rises with density and crowding.
+  - Safety rises with the tribe's wealth.
+  - The walk to work lengthens as the worked land spreads.
+
+### 9.2 The price of a hand (built)
+
+A need's **price** is what one more hand there gains the tribe:
+
+**price = the need's value × the people it affects × the rise in benefit one more hand gives**
+
+It falls to zero as the need is covered. The value of a need is the sum of the values of
+the channels it feeds, weighted by how much it moves each one. Food's price sums its two
+windows (now and horizon), each with its own channels, so food is not counted twice. The
+Council's policies set the channel values.
+
+### 9.3 Each person's choice (built)
+
+A person choosing work weighs every job by
+
+**worth = price × their own productivity at it × (keep + (1 − keep) × civic) + taste − cost**
+
+- **Productivity:** their skill, method, tools and career at that work.
+- **Keep:** the share of the work's worth their family keeps (§12). **Civic:** how much
+  they care for the commons' gain. Civic is high in a band and falls as the tribe outgrows
+  face-to-face size; order and devout traits raise it.
+- **Taste:** their calling, traits, friends and kin at the same work, and the family's
+  trade.
+- **Cost:** the walk, the risk to life (§9.6), and fatigue for heavy work.
+- **Unpriced choices:** leisure (rest, crafts and rites taken up idly) and a family's own
+  projects. A low keep or civic lets these win.
+- **A soft choice:** people mostly take their best work, not always. The chance of a job
+  falls off with how far its worth is below the person's best. The draw comes from the
+  world's seeded chance, so it is the same every time.
+
+### 9.4 The Steward (built)
+
+Once appointed, the Steward places a share of the idle equal to civic (everyone in a band,
+few in a town), one after another, each placement counted before the next. Each goes to
+the work where price × their productivity is greatest. The rest choose for themselves. The
+Steward hands out no work in the night hours, decides routine matters if allowed, and lays
+out improvements (§13.3).
+
+### 9.5 Careers (built)
+
+A calling grows from the work a person does. When the tribe has the know-how for a trade
+(the spear, pottery, a pen) and people to spare, the one most drawn to it takes it up:
+woodcutter, hunter, shaman, artisan, warrior, farmer and more. A career holder works their
+trade faster and goes to it by themselves while it pays them best.
+
+### 9.6 Weighing an errand (built)
+
+Every errand that takes someone away is weighed before they go and while it lasts:
+- **Cost:** the walk there, the work, and the walk back to the nearest warmth.
+- **Risk:** the cold over that time (the night and an announced blizzard counted), and
+  beasts and dens known near the place.
+- **Outcome:** what it is for. Need raises the risk people accept: with the food stores
+  nearly empty they go further for food.
+
+Rules that follow from it:
+- Places a person can't come back from are left out.
+- A person turns back at the point of no return.
+- Nobody goes near a hunting sabre-tooth, nor runs to tend someone in danger.
+- Nobody crosses a flooded river.
+
+---
+
+## 10. Population
+
+### 10.1 Births (built; into families: designed)
+
+- A child is born every 45 seconds for a small band, faster as there are more grown people
+  (one more for every 8). Births happen only:
+  - while there are free beds (tapering past 4 in 5 taken);
+  - while the stores hold a reserve that grows with the people;
+  - while the food horizon is secure.
+- Births run at half rate in winter and slower when the mood is low. Each birth costs food
+  and lifts the mood.
+- The parent is a grown person where there is a bed. **Designed:** families whose own home
+  has room come first, and the child joins the parent's family (§5).
+
+### 10.2 Newcomers (built)
+
+- Wanderers ask to stay at a camp that eats well, is in good heart and has beds free (a
+  decision for the player or the Steward).
+- Families from an allied or vassal clan move to us while we have beds to spare.
+- A beaten clan may be taken into the tribe (§16).
+- Newcomers bring modest skills and their own traits and ways.
+
+### 10.3 Departures (built)
+
+A family (today a person) whose spirits stay very low for days may want to leave; the
+chieftain is asked. A faithful group may leave in a schism (§17.2).
+
+### 10.4 Moving between our settlements (built)
+
+When a settlement is crowded (4 in 5 beds taken) and another of ours has room and a fire,
+someone moves across, one at a time, by day. No new outpost is founded while one of ours
+still has room.
+
+---
+
+## 11. Knowledge, skills and culture
+
+### 11.1 Methods (techs) (built)
+
+- A method is found by **practice**: insight grows while people do the related work
+  (felling and hunting toward stone tools, nights by the fire toward friction fire, rites
+  toward totems).
+- It is found sooner under **necessity**: methods that relax the constraint now binding
+  the tribe come faster.
+- Landmarks and finds can seed an idea. Lore can finish one early. A neighbour clan can
+  teach one. The person who practised most is its **inventor**.
+- **Knowledge lives in people.** It spreads to those nearby, and children learn it at the
+  fire. Someone who doesn't know a method works it at half rate.
+- **Oral loss:** a method dies with its last keeper, unless it has been codified
+  (megalithic totems, the Tribal Code).
+- **Eras:** the methods known set the tribe's age (three, and the ladder past bronze).
+  Each new age brings a culture-defining dilemma and a new building style.
+
+### 11.2 Inventions (built)
+
+Everyday inventions (medicine, tools, daily goods, foods from a culture) come from
+tribe-wide practice of particular work once their prerequisites are met. They act as
+**techniques** (a permanent factor) or **products** (the know-how to make a good that
+wears).
+
+### 11.3 Skills (built)
+
+- Work gives experience in its skill, and a trade done all day climbs fastest. A level
+  takes more experience than the last.
+- Past a rank's band a skill waits, full, for the next rank's trial (§11.5).
+
+### 11.4 Skills fade when unused (designed)
+
+- After a grace period without use, a skill slowly loses experience, more slowly at high
+  levels. When the experience is gone, it drops a level.
+- **The floor:** it never falls below the rank band the person holds, nor below 80% of the
+  highest level it ever reached.
+- **What never fades:** ranks and the tribe's methods.
+- A specialist keeps rising in their trade while their other skills settle at their floors.
+
+### 11.5 Ranks (built; storyteller layer)
+
+Past level 4, skills rise in ranks won by deeds: Proven (levels 5–7) and Master (8–10).
+The trials are deeds such as slaying a wolf, sealing a treaty or teaching a pupil.
+
+Ranks open things:
+- **Proven crafters:** upgrades, renovations and bronze.
+- **A Proven forager:** calves.
+- **A Blooded warrior:** a war party and the War Chief.
+- **A lore Master:** keeps secrets from dying out.
+- **A Master trader:** treaties that last longer.
+
+A rank once won is kept.
+
+### 11.6 Weapons (built)
+
+- Everyone starts with a club. The tribe invents the spear, the hafted axe, the sling and
+  the bow.
+- Each person has a knack for each weapon from birth: the bold lean to clubs, spears and
+  axes, the cautious to slings and bows.
+- Mastery of a weapon rises with blows, kills, hunts and sparring, faster with a knack.
+  Higher mastery hits harder, quicker and more often critically.
+- People carry the weapon they are best with, unless told otherwise.
+
+### 11.7 Culture (built)
+
+- Four values drift with what the tribe does: martial/peaceful, spiritual/practical,
+  settled/roaming and ranked/communal. The Council's standing policies drift them daily.
+- At ±35 a value adopts a permanent **tradition** with a bonus.
+- Culture shapes newborns' temperaments.
+- A **culture pack** (a historical or legendary people) adds its own inventions, foods,
+  finds, people, events and tales through the same rules.
+
+---
+
+## 12. Wealth: purses, homes and goods
+
+### 12.1 Pay (built)
+
+Each work round, a hand's work is valued at what it brings in at the trade prices. The
+worker's household keeps a share, **keep**, and the rest goes as tribute to the **public
+purse**. Keep is set by level (a band 0, a camp 0.1, a village 0.3, a town and city 0.6)
+and moved by the Council's tribute policy. **Designed:** the household is the family, and
+its purse is shared (§5).
+
+### 12.2 What a purse buys (built)
+
+1. **A home of its own.** When a home is raised, the household that will live in it pays
+   its share and owns it. A household whose home is full and whose purse holds 1.5× the
+   cost enlarges it by itself.
+2. **Workshops and taverns** that pay back over their life. Makers who use another
+   family's workshop pay its owner a fee.
+3. **Goods:** tools, cloth and pots, owned and worn by use.
+
+### 12.3 Public goods (built)
+
+Walls, roads, granaries, the council ring and temples are paid from the public purse by
+their payback against their cost. Safety's price rises as rival bands grow, and the walk's
+price as the town spreads, so walls and roads come when they pay.
+
+### 12.4 Prices (built)
+
+- **Public needs** are priced by the model (§9.2).
+- **Private goods** are priced by trade: the price rises when more is wanted than offered,
+  and falls the other way, within bounds.
+
+### 12.5 Inequality (built)
+
+- Purses spread apart with keep. The Gini of purses is measured (designed: over families
+  and per member).
+- A rich family may fund a shrine with its name on it (a dilemma).
+- Disputes over land arise once the plough is known and purses have grown apart.
+
+---
+
+## 13. Settlements and buildings
+
+### 13.1 Levels (built)
+
+One ladder for each settlement and the tribe, climbed in order by people, beds and the
+methods in use:
+
+| Level | Reached with |
+|---|---|
+| Band | (the start) |
+| Camp | 35 people |
+| Village | 16 beds, a field and a fire |
+| Town | 150 people, a longhouse, a granary and a shrine |
+| City | 500 people, a temple, a stone wall and a trading post |
+
+Each level has a **binding constraint**, the ceiling the tribe grows to until the next
+level's methods relax it:
+
+| Level | Binding constraint |
+|---|---|
+| Band | wild food within reach |
+| Camp | the winter and its stores |
+| Village | the walk, as fields spread; sickness where beds lag |
+| Town | order past about 150, and safety |
+| City | the land in reach again, and the winter at scale |
+
+A settlement takes a name of its own when it first rises past a band.
+
+### 13.2 What buildings do (built)
+
+A building is one of two things, never both:
+- a **capacity**: beds in homes, the stores' room, a fire's warm places;
+- a **multiplier**: a wall multiplies each guard, a temple each shaman, a workshop each
+  maker.
+
+What a building does for the people around it is its role (warmth, gathering drop-off,
+haven, sleep), and rules ask for the role, never for a building type.
+
+### 13.3 What gets built (built)
+
+- **Improvements** (homes, granaries, fields, shrines, pens, warehouses, a smokehouse) are
+  laid out by price: what the need least covered calls for, while it pays. One site at a
+  time, paid from the stores, keeping some wood back.
+- **Placement:** zones (homes, fields, the plaza) on rings round the fire or a grid of
+  streets, with fields toward open land.
+- **Outdated kinds** are no longer raised and are put out once others serve what they
+  served.
+- **The player** may also place buildings, walls and roads; renovate (the new age's
+  style), upgrade (a hut into a large hut, a shrine into a temple) or demolish (half the
+  wood back).
+- **Walls** are chains of pieces with gates. Stone walls give those inside +6 defence and
+  can't burn. A broken piece is a gap until repaired.
+
+### 13.4 Shelter (built)
+
+A home holds as many sleepers as it houses. Those who don't fit sleep by the fire on a
+bedroll. Those under a longhouse's roof grow closer night by night.
+
+---
+
+## 14. Danger and fighting
+
+### 14.1 Beasts (built)
+
+- **Wolf packs** come out at night, mostly in autumn and winter. They pick off stragglers
+  away from fires and groups, and leave after a kill or at dawn.
+- **Sabre-tooths** live in dens and raid the village every few days, leaving with one
+  victim.
+- Predators ignore people asleep indoors and won't follow anyone into a fire's light.
+
+### 14.2 How many answer a threat (built)
+
+A threat is worth a number of hands: its health times the blows it deals, against the
+same for those sent. A wolf pack is worth a couple, a war band a handful.
+
+**Who goes:** the best by arms, health, temperament, trade and kinship to whoever is
+attacked, and by the walk. Children, the hurt and the sick keep away. A threat met once
+is not met again by every person it strikes.
+
+### 14.3 Reactions (built)
+
+When something happens near people, they drop their work, answer it, and go back to the
+work after. The responses are cover, aid, flee, fight fires and defend.
+
+**What each event calls for:**
+- **An attack:** the squad it is worth answers, at most three in the first rush.
+- **An earthquake:** everyone runs into the open.
+- **A wildfire:** grown-ups beat out the flames; children flee.
+- **A wound from nature:** neighbours dress it.
+- **The fire mountain trembles:** everyone on its slopes flees.
+
+### 14.4 A blow (built)
+
+- Attack against defence, with the weapon's reach, speed and critical chance, and
+  mastery.
+- **Self-defence:** someone hit fights back within a couple of seconds. They flee below
+  22% health, except the belligerent. Children and scouts always flee.
+
+### 14.5 Hunting dangerous beasts (built)
+
+Against a sabre-tooth:
+- **The approach:** a band musters out of reach and charges together when all are there.
+- **The fight:** it rings the beast, so blows from the flanks hit harder. The badly hurt
+  fall back while the others keep the beast busy.
+- **Archers** shoot from range.
+- **Nobody fights one alone unless a match for it:** someone alone runs to the others and
+  calls for help.
+
+### 14.6 War (built)
+
+**A rival band's doctrine follows its age:**
+- **First age:** a rush on the camp.
+- **Second age:** a planned raid. The band musters out of sight while a scout watches us,
+  turns back if we are ready, and otherwise strikes at dawn.
+- **Third age:** a feint at an outlying field or pen, then the stores.
+
+**Our side:**
+- **Spotting the band:** a band is seen by anyone near it, by its tracks, or from a
+  lookout tower.
+- **When it is seen:** the children hide. The War Chief draws up the hands it is worth
+  between it and the village, with a reserve at the stores from the second age.
+- **Countering:** chasing down its scout makes the band come blind. Killing a raider who
+  carries food takes the food back.
+- **The end of the fight:** a band leaves together, beaten or with its spoils.
+
+### 14.7 Battle (designed: battle.md)
+
+After contact a fight is a battle, not a blob of duels:
+- sides made of groups, with formations, cohesion, morale and a commander;
+- flanks and fronts, rotation of the tired, rallies and breaks;
+- withdrawal at a cost;
+- a chronicle of the battle in chapters.
+
+Position, formation and cohesion decide effectiveness and casualties, which move morale,
+which moves the commanders' decisions and the outcome.
+
+---
+
+## 15. Nature and hardships
+
+### 15.1 Seasons (built)
+
+- **Spring:** fast berries.
+- **Summer:** food spoils faster.
+- **Autumn:** the harvest, and signs of the coming winter.
+- **Winter:** no berries or crops, half the herds migrate, people eat 25% more, the cold
+  can kill, and fires burn wood.
+- **Each winter is one of four kinds** (hard white, wolf, lean, mild). The kind is set
+  when autumn's signs are read, and the signs are right about three times in four.
+
+### 15.2 Weather (built)
+
+- **Spring:** rain and late frosts.
+- **Summer:** drought and blight.
+- **Autumn:** thunderstorms.
+- **Winter:** announced blizzards, which slow work and travel, shrink sight and freeze
+  anyone far from a fire.
+
+### 15.3 Forces of nature (built; with hardships on)
+
+- **Lightning:** splits or fires trees, sometimes a building, rarely a person. A strike
+  near people can teach the tribe fire.
+- **Wildfire:** spreads tree to tree, faster in drought, and leaves charred land where
+  berries sprout. House fires spread between buildings packed close together.
+- **Spring floods:** after a warning, riverside buildings and people are hurt and plants
+  washed out. Silt then enriches the fields near the river.
+- **The fire mountain:** tremors, then lava within its reach, then a day of ashfall (slower
+  growth, shorter sight, more fever), then fertile fields. It leaves obsidian on its
+  slopes.
+- **Eclipses:** a dilemma for the chieftain.
+- **Earthquakes:** a building or two collapse, people beside them are hurt, and a new stone
+  outcrop is bared.
+
+### 15.4 Famine (built)
+
+The tribe is warned when the stores fall below about a day's food, and again when people
+starve. Famine becomes possible once food's coverage now is below its floor.
+
+### 15.5 Pacing (built; storyteller layer)
+
+- With the director on, each hardship raises a tension that eases day by day. A new
+  hardship waits while the tribe is still reeling.
+- A tribe in distress gets a breath, and sometimes a gift.
+- With the director off, every hardship comes at its own chance.
+
+---
+
+## 16. Rival clans
+
+- **Each clan is a society (built).** Once a day it places its hands by the same model as
+  the tribe, on its own land and at its own level. It stores food, grows while fed, goes
+  hungry past what its land feeds, learns methods by necessity (and faster those its
+  neighbours know), and develops its village (homes, era buildings, walls with gates).
+- **Relations (built)** run from −100 to 100: blood feud, hostile, wary, friendly, allied.
+  - **Drift:** they drift back toward the clan's temperament.
+  - **What lowers them:** trespass, building near them, attacks.
+  - **The ledger:** each clan keeps a dated ledger of what passed between us, and the
+    older entries fade.
+  - **Chiefs:** a chief reigns a few weeks of game time. The successor has another temper
+    and inherits the ledger.
+- **First contact (built):** offer gifts, show strength or keep your distance.
+- **Raids (built)** come when they pay. A band weighs the food it would carry home, valued
+  by the clan's hunger, against the raiders it would lose to the defenders we would send.
+  - **What it strikes:** our village or a running outpost.
+  - **Demands:** a demand for food often comes first.
+  - **Coalitions:** another hostile clan may join a band that would lose alone.
+  - **The nemesis:** one clan makes us its enemy and grows bolder with each age.
+- **Envoys and treaties (built).** An envoy walks to the clan, and a parley follows: goods
+  exchange, peace, hunting rights, alliance, tribute and terms.
+  - **What the envoy brings:** lore persuades everyone; martial clans respect combat; the
+    devout are welcomed by the spiritual.
+  - **Breaking a treaty:** costs heavily and is remembered.
+- **Trade (built).** Caravans come from friendly clans, and trade trips go to them, at
+  prices set by what each side wants and by relations. The trader's skill improves the
+  terms. Watching traders sometimes teaches a little.
+- **Knowledge (built):** a clan can teach a method at a parley, at a cost.
+- **Alliances and vassals (built):**
+  - **Allies** never raid us, share wisdom, fight beside our war parties and may call us
+    to war.
+  - **A clan beaten at home may submit** as a vassal and pay food.
+  - **A beaten clan may be absorbed** into the tribe (designed: keeping its families). The
+    clan's history remains, but the clan no longer acts.
+
+---
+
+## 17. The player and the game master
+
+### 17.1 The Council's policies (built)
+
+Standing policies:
+- **From the start:** way of life, the forest, the hunt, the spirits honoured, what to
+  seek, and the stance toward clans.
+- **Past a band:** tribute.
+- **As institutions are found:** land, courts, labour and markets.
+
+**How they act:**
+- Each choice moves parameters only: channel values, keep, culture drift and work leans.
+- A change costs a little mood and takes a day to take hold.
+- Elders whose temperament likes or dislikes a choice argue for and against it.
+
+### 17.2 Dilemmas raised by the state (built)
+
+They arise from conditions, not from a timer or a size:
+- **A strike:** households keep little and care little for the commons.
+- **A dispute over fields:** the plough is known and purses have grown apart.
+- **A rich family's offer:** to raise a shrine with its name on it.
+- **A succession:** an office lost to a death or a departure. The blood inherits, the
+  elders choose the ablest, or the seat stays empty.
+- **A schism:** a large tribe is short of spirit and a prophet arises.
+- **Unrest:** a town of 100 or more stays in low spirits for a day.
+- **Overpopulation:** the stores run short.
+- **The autumn council:** how to meet the coming winter.
+- **The festivals:** a great feast, a small gathering or none.
+- **An eclipse.**
+- **An era's dawn:** naming what the tribe lacks most.
+- **Discontent:** a family that wants to leave.
+- **Newcomers:** asking to stay.
+
+**Designed:** a family split and a disputed heir (§5).
+
+### 17.3 Direct orders (built)
+
+- **Work orders:** select people, send them to gather, build, attack or move, and set them
+  to explore or search.
+- **Assignments:** appoint the Steward and the War Chief; name a person's weapon.
+- **Missions:** send envoys and traders.
+- **Building:** place buildings, walls, gates and roads.
+
+An order lasts until changed and overrides the person's own choice.
+
+### 17.4 A game master (built, extended as systems are added)
+
+Everything the player can do is a named operation with plain arguments: story actions,
+reactions, dilemmas, policies, orders and spawns. Everything a game master needs to read
+is a plain summary: the society, the families, the clans, the hazards and the culture.
+Input from outside is checked: unknown ids are refused, numbers are clamped, and nothing
+bypasses the rules.
+
+---
+
+## 18. The storyteller layer (built; switchable off)
+
+Systems kept for drama, all off together with one switch:
+- **Task Contracts:** settle, research and war, planned by a leader's persona and carried
+  out with zero LLM calls until an abort condition wakes the leader.
+- **Emergency command:** time slows in an attack, and the player gives orders.
+- **The director's pacing and gifts.**
+- **The council's challenges.**
+- **The rank trials.**
+- **Victory paths:** conquest, unity, wisdom, the City.
+- **The scenario's scripted events.**
+
+The society's core rules never depend on them. With them off, every hardship comes at its
+own chance.
+
+---
+
+## 19. Things that always hold
+
+- **The world:** no stock is ever negative; no one is in two places; a dead person never
+  acts; an office and its title agree; every job is of a known kind.
+- **The books:** the food ledger balances.
+- **Families (designed):** every person belongs to exactly one family.
+- **Determinism:** the same seed and decisions give the same history at any speed, frame
+  rate or core count.
+
+---
+
+## 20. Open decisions
+
+| # | Question | Where |
+|---|---|---|
+| D1 | How long a game year stands for in history once the tribe outgrows a band | vision_plan.md |
+| F1 | Marriage between people of different families: keep, or alliances only by gifts and deeds | families.md §4.8 |
+| F2 | Feuds between families as their own state, or the sum of their members' bonds | families.md §8 |
+| S1 | **Scale:** how coarsely people may be simulated when nothing is happening to them (update rate by relevance, then group simulation of routine work), keeping every person an individual | to be designed |
+| B1 | The battle design's later phases | battle.md |

@@ -43,7 +43,7 @@ Install Godot 4.7.2 and its export templates (Editor → Manage Export Templates
 
 ## Design docs
 
-[docs/VISION.md](docs/VISION.md) is the north star (the goal and its pillars) and [docs/vision_plan.md](docs/vision_plan.md) the plan toward it and the open work; [docs/society.md](docs/society.md) models the tribe as a society (needs, capital, levels, households) with the log of what building it found; [docs/make_it_fun.md](docs/make_it_fun.md) says what the fun is and how it is measured; [docs/weigh.md](docs/weigh.md) is how people weigh an errand; [docs/CONFIG.md](docs/CONFIG.md) and [docs/CULTURES.md](docs/CULTURES.md) describe the data formats.
+[docs/simulation.md](docs/simulation.md) says how the world behaves, rule by rule; [docs/VISION.md](docs/VISION.md) is the north star (the goal and its pillars) and [docs/vision_plan.md](docs/vision_plan.md) the plan toward it and the open work; [docs/society.md](docs/society.md) models the tribe as a society (needs, capital, levels, households) with the log of what building it found; [docs/make_it_fun.md](docs/make_it_fun.md) says what the fun is and how it is measured; [docs/weigh.md](docs/weigh.md) is how people weigh an errand; [docs/CONFIG.md](docs/CONFIG.md) and [docs/CULTURES.md](docs/CULTURES.md) describe the data formats.
 
 ## LLM setup (DeepSeek / GLM)
 
