@@ -430,6 +430,7 @@ func _resolve_strikes() -> void:
 		var t = p[1]
 		var dmg: float = p[2]
 		on_blow(a, t, dmg)
+		_cache_blows.append([t.pos, sim.time])
 		if p[4] and fighters.has(t.id):
 			var tg := _group(int(fighters[t.id]["b"]), int(fighters[t.id]["g"]))
 			if not tg.is_empty(): _loss(tg, "flanked", float(C["morale"]["flanked"]))
@@ -443,10 +444,12 @@ func _resolve_strikes() -> void:
 			a.cd = float(a.blow_secs)
 		var fa: Dictionary = fighters.get(a.id, {})
 		if float(fa.get("stamina", 1.0)) < float(st["slow_below"]): a.cd *= float(st["slow_cd"])
+		a.cd /= dial("pace") # (pace: blows come quicker)
 		if p[5]: a.cd = cd0 # (out of turn: its own next blow keeps its time)
 		if not fa.is_empty(): fa["stamina"] = maxf(0.0, float(fa["stamina"]) - float(st["per_blow"]))
 		var sg := float(_weapon(a).get("stagger", 0.0))
 		if p[6]: sg = maxf(sg, float(C["charge"]["stagger_secs"])) # (a charge's first blow rocks the foe)
+		sg /= dial("pace")
 		if sg > 0.0: staggers.append([t, sg])
 	for s in staggers: # (after every blow time is set: a stagger holds back the next blow, whoever struck first)
 		var t = s[0]
@@ -471,7 +474,7 @@ func harm(a, t, roll: float, flank := false, press := false) -> float:
 		var tg := _group(int(fighters[t.id]["b"]), int(fighters[t.id]["g"]))
 		if not tg.is_empty(): place += float(tg["cohesion"]) * float(_formation(tg).get("def", 0.0))
 	var d := (maxf(0.0, float(parts[0]) - float(w.get("pierce", 0.0))) + place) * float(parts[2])
-	var h: float = atk * roll * sim.armor_mult(d)
+	var h: float = atk * roll * sim.armor_mult(d) * dial("lethality")
 	if press: h *= float(w.get("press", 1.0))
 	if flank:
 		var tg := _group(int(fighters[t.id]["b"]), int(fighters[t.id]["g"]))
@@ -555,6 +558,7 @@ func update(dt: float) -> void:
 		queue = []
 		return
 	_resolve_strikes() # (step 1: the blows of the moves just made, all at once)
+	while not _cache_blows.is_empty() and sim.time - float(_cache_blows[0][1]) > float(C["show"]["dust_secs"]): _cache_blows.pop_front()
 	if battles.is_empty() and queue.is_empty() and not _any_fighting_predator(): return
 	_joins()
 	_apply_events()
@@ -580,6 +584,7 @@ func update(dt: float) -> void:
 		if geo: # (step 7: commanders whose time has come decide; orders whose delay has run out arrive)
 			for sd in b["sides"]: _tactics(b, sd)
 			_orders(b)
+			_chapter(b)
 	if geo:
 		_call_reserves()
 		_merge_battles()
@@ -842,7 +847,7 @@ func _tactics(b: Dictionary, sd: Dictionary) -> void:
 	if cmd == null or sim.time < float(sd.get("think_t", 0.0)): return
 	var cc: Dictionary = C["command"]
 	var q := _quality(cmd)
-	sd["think_t"] = sim.time + lerpf(float(cc["think_secs"][1]), float(cc["think_secs"][0]), q)
+	sd["think_t"] = sim.time + lerpf(float(cc["think_secs"][1]), float(cc["think_secs"][0]), q) / dial("pace")
 	var score := command_score(cmd)
 	for g in b["groups"]:
 		if g["side"] != sd["key"] or g["state"] != "formed" or g["members"].is_empty() or g["tactic"] == "rear": continue
@@ -851,7 +856,7 @@ func _tactics(b: Dictionary, sd: Dictionary) -> void:
 		var d: float = cmd.pos.distance_to(g["centre"])
 		var delay := 0.0
 		if d > float(cc["voice_r"]):
-			delay = lerpf(float(cc["order_delay"][1]), float(cc["order_delay"][0]), q) * (2.0 if d > float(cc["command_r"]) else 1.0)
+			delay = lerpf(float(cc["order_delay"][1]), float(cc["order_delay"][0]), q) * (2.0 if d > float(cc["command_r"]) else 1.0) / dial("pace")
 		g["order"] = {"tactic": tac, "at": sim.time + delay}
 
 ## What a tactic order amounts to on a group (what _set_tactic would make of it), to tell new orders from old.
@@ -991,9 +996,28 @@ func order(battle_id: int, side: String, tac: String, group_id := -1) -> bool:
 	var any := false
 	for g in b["groups"]:
 		if g["side"] != side or g["state"] != "formed" or (group_id >= 0 and int(g["id"]) != group_id): continue
+		if tac == "commit" and g["tactic"] != "reserve": continue # (only a reserve is thrown in)
 		_set_tactic(b, g, tac)
 		any = true
 	return any
+
+## The battle of ours nearest `at` (any of ours when `at` is null), {} if none.
+func ours_near(at = null) -> Dictionary:
+	var best := {}
+	var bd := INF
+	for b in battles:
+		if _side_of(b, "ours").is_empty(): continue
+		var d: float = (b["at"] as Vector2).distance_to(at) if at is Vector2 else 0.0
+		if d < bd:
+			bd = d
+			best = b
+	return best
+
+## The player's battle order (the crisis bar) or a game master's story action `battle_order`:
+## `tac` to our side in the battle of ours nearest `at`. False when there is none or it is refused.
+func order_ours(tac: String, at = null) -> bool:
+	var b := ours_near(at)
+	return not b.is_empty() and order(int(b["id"]), "ours", tac)
 
 ## Puts `e` into the battle its side is fighting nearby as one of the commander's reserve: held
 ## at its post until committed (our War Chief's reserve at the stores, warfare.gd; the lab).
@@ -1273,6 +1297,7 @@ func _line(b: Dictionary, g: Dictionary, foe: Dictionary, walk: float, gs: float
 	var total: int = g["slot_ids"].size()
 	var front := _rank_spots(at, tan, k) # (the usable frontage: no slot in deep water, so at a ford the line is as wide as the ford)
 	k = front.size()
+	g["front_k"] = k
 	var slots: Array = front + _rank_spots(at - n * float(lc["rank_gap"]), tan, total - k)
 	g["slots"] = slots
 	var empty := 0
@@ -1310,7 +1335,7 @@ func _stamina(b: Dictionary, dt: float) -> void:
 			if o != e and hostile(String(f["side"]), String(fighters[o.id]["side"])) and o.pos.distance_to(e.pos) < r:
 				near = true
 				break
-		f["stamina"] = minf(1.0, float(f["stamina"]) + float(st["regen"] if near else st["rest_regen"]) * dt)
+		f["stamina"] = minf(1.0, float(f["stamina"]) + float(st["regen"] if near else st["rest_regen"]) * dial("pace") * dt)
 
 ## The ground's hold on a group's cohesion at `c` (docs/battle.md §3.7): among trees (at least
 ## ground.wood_n within wood_r) no shape holds, its ceiling x wood_cohesion.
@@ -1377,8 +1402,9 @@ func _loss(g: Dictionary, cause: String, amount: float) -> void:
 	if g["state"] == "broken" or amount <= 0.0: return
 	var k := float(g["mult"]) * (1.0 + float(C["cohesion"]["loose_morale"]) * (1.0 - float(g["cohesion"])))
 	if cause in C["morale"]["shocks"]:
-		_pay(g, cause, amount * k)
+		_pay(g, cause, amount * k) # (the shocks: no dial bends them)
 		return
+	k /= dial("grit") # (grit: a stubborn people shrug off the grinding losses)
 	var pend: Array = g["pending"]
 	if not pend.is_empty() and pend[pend.size() - 1][0] == cause: pend[pend.size() - 1][1] = float(pend[pend.size() - 1][1]) + amount * k
 	else: pend.append([cause, amount * k])
@@ -1392,7 +1418,7 @@ func _pay(g: Dictionary, cause: String, amount: float) -> void:
 ## when both are a margin above.
 func _nerve(b: Dictionary, g: Dictionary) -> void:
 	var fc: Dictionary = C["fighter"]
-	var wb := float(C["morale"]["waver_below"])
+	var wb := float(C["morale"]["waver_below"]) / dial("grit")
 	var fb := float(fc["fall_back_below"])
 	var gap := float(fc["back_gap"])
 	for id in g["members"]:
@@ -1425,7 +1451,7 @@ func _group_state(b: Dictionary, g: Dictionary, dt: float) -> void:
 	match String(g["state"]):
 		"formed", "withdrawing":
 			var pressed: bool = not g["hits"].is_empty()
-			if float(g["morale"]) < float(m["break_at"]) or (g["state"] == "withdrawing" and float(g["cohesion"]) < float(C["cohesion"]["hold_min"]) and pressed):
+			if float(g["morale"]) < _break_at() or (g["state"] == "withdrawing" and float(g["cohesion"]) < float(C["cohesion"]["hold_min"]) and pressed):
 				_break(b, g)
 			elif g["tactic"] == "rear" and sim.time >= float(g.get("rear_until", 0.0)) and g["state"] == "formed": # (the rear guard has held its time: it follows the rest)
 				g["state"] = "withdrawing"
@@ -1451,8 +1477,8 @@ func _group_state(b: Dictionary, g: Dictionary, dt: float) -> void:
 				var sd := _side_of(b, g["side"])
 				var cm = _ent(int(sd["commander"]))
 				var k := 2.0 if g["side"] == "ours" or (cm and cm.pos.distance_to(anchor) < float(m["aura_r"])) else 1.0
-				g["morale"] = minf(1.0, float(g["morale"]) + float(rc["regen"]) * k * dt)
-				var at := float(rc["rally_at"]) + float(rc["rally_step"]) * int(g["rallies"])
+				g["morale"] = minf(1.0, float(g["morale"]) + float(rc["regen"]) * k * dial("grit") * dt)
+				var at := _rally_at(int(g["rallies"]))
 				if float(g["morale"]) >= at:
 					g["state"] = "formed"
 					g["rallies"] = int(g["rallies"]) + 1
@@ -1588,6 +1614,86 @@ func _leave(b: Dictionary, sd: Dictionary) -> void:
 
 var rear_guard := true # (false: no rear guard when a side leaves: the lab's control)
 
+# ------------------------------------------------------------ the dials (docs/battle.md §5.2)
+var dials := {"lethality": 1.0, "grit": 1.0, "pace": 1.0} # each a factor in [dials.min, dials.max]; raising one always means more of its name
+
+## A dial's factor (1 = the config as written).
+func dial(name: String) -> float: return float(dials.get(name, 1.0))
+
+## Sets the dials (a game master, a scenario, the New Game setting): only lethality, grit and
+## pace, each clamped to battle.json dials.min..max; others ignored. Returns the dials as set.
+func set_dials(d: Dictionary) -> Dictionary:
+	var lo := float(C["dials"]["min"])
+	var hi := float(C["dials"]["max"])
+	for k in ["lethality", "grit", "pace"]:
+		var v = d.get(k)
+		if (v is float or v is int) and is_finite(float(v)): dials[k] = clampf(float(v), lo, hi)
+	return dials.duplicate()
+
+## Sets the dials to a preset of battle.json dials.presets (skirmish, heroic, brutal, normal).
+func preset(id: String) -> bool:
+	var p: Dictionary = C["dials"]["presets"].get(id, {})
+	if p.is_empty(): return false
+	dials = {"lethality": 1.0, "grit": 1.0, "pace": 1.0}
+	set_dials(p)
+	return true
+
+## The break threshold, the rally thresholds and the wavering point under the grit dial (x 1/grit).
+func _break_at() -> float: return float(C["morale"]["break_at"]) / dial("grit")
+func _rally_at(rallies: int) -> float: return (float(C["rally"]["rally_at"]) + float(C["rally"]["rally_step"]) * rallies) / dial("grit")
+
+# ------------------------------------------------------------ chapters (docs/battle.md §4)
+## What stretch of the fight a battle is in, recorded as it changes (b.chapters [[t, name]]):
+## approach (nobody in reach of a foe), skirmish (only missiles), clash (in the press), breaking
+## (a group broke in the last chapter_secs), pursuit (one side runs and is chased), regrouping (a
+## rally in the last chapter_secs, or a group held back).
+func _chapter(b: Dictionary) -> void:
+	var cs := float(C["chapter_secs"])
+	var recent := {}
+	for m in b["log"]:
+		if sim.time - float(m["t"]) <= cs: recent[m["kind"]] = true
+	var melee := false
+	var shooting := false
+	var chasing := false
+	for g in b["groups"]:
+		for id in g["members"]:
+			var f: Dictionary = fighters[id]
+			var e = _ent(id)
+			var t = _ent(int(f.get("tgt", -1)))
+			if e == null or t == null or f["st"] != "in": continue
+			if fighters.has(t.id) and fighters[t.id]["st"] == "routed": chasing = true
+			elif e is E.Unit and not sim.arms.ranged(e).is_empty(): shooting = true
+			elif e.pos.distance_to(t.pos) <= reach_of(e) + float(C["line"]["slack"]): melee = true
+	var name := "approach"
+	if recent.has("breaks"): name = "breaking"
+	elif chasing: name = "pursuit"
+	elif recent.has("rallies") or recent.has("stands_off"): name = "regrouping"
+	elif melee: name = "clash"
+	elif shooting: name = "skirmish"
+	var ch: Array = b.get("chapters", [])
+	if name == "approach" and not ch.is_empty(): return # (the approach only opens a fight: a lull later is the chapter it falls in)
+	if ch.is_empty() or ch[ch.size() - 1][1] != name:
+		ch.append([sim.time, name])
+		b["chapters"] = ch
+
+var _cache_blows: Array = [] # [where, sim time] of the blows struck lately, for the dust drawn at the clash (world_view)
+
+# ------------------------------------------------------------ for the screen (read only: world_view, hud)
+## The blows struck lately: [[where, sim time]...] (the dust at the clash).
+func recent_blows() -> Array: return _cache_blows
+
+## Side `key` of battle b ({} if none).
+func side_of(b: Dictionary, key: String) -> Dictionary: return _side_of(b, key)
+
+## The person or clan warrior of id `id` in a battle (null if none).
+func ent(id: int): return _ent(id)
+
+## How many of group g are in the fight.
+func count_in(g: Dictionary) -> int: return _count_in(g)
+
+## A side's name as told (our people, the clan's).
+func side_name(sd: Dictionary) -> String: return _side_name(sd)
+
 # ------------------------------------------------------------ duels and last stands (docs/battle.md §3.8)
 ## Whether a and t are the two fighting a duel in battle b.
 func _duellists(b: Dictionary, a, t) -> bool:
@@ -1671,6 +1777,8 @@ func _duel_update(b: Dictionary) -> void:
 ## runs, until no foe is near; then, if their group has broken, they run after it.
 func _last_stand(b: Dictionary, g: Dictionary, id: int, e, f: Dictionary) -> void:
 	var lc: Dictionary = C["last_stand"]
+	var duel: Dictionary = b.get("duel", {})
+	if not duel.is_empty() and (id == int(duel["a"]) or id == int(duel["b"])): return # (a duellist is alone by choice, not cut off)
 	var r := float(lc["alone_r"])
 	var friends := 0
 	var foes := 0
@@ -1764,6 +1872,9 @@ func _end(b: Dictionary) -> void:
 	var rep := report(b)
 	rep["standing"] = standing.keys()
 	rep["winner"] = win
+	if not _side_of(b, "ours").is_empty(): # (the aftermath, told in the chronicle: the HUD shows it too)
+		rep["told"] = aftermath(rep)
+		sim.add_log(rep["told"], "combat")
 	sim.battle_ended.emit(rep)
 
 ## Who won a battle as it ends: the side whose resolve (its breaks and its fallen) is higher
@@ -1786,11 +1897,39 @@ func winner(b: Dictionary, _standing: Dictionary) -> String:
 func report(b: Dictionary) -> Dictionary:
 	var sides: Array = []
 	for sd in b["sides"]:
-		sides.append({"side": sd["key"], "fallen": sd["F"], "fought": sd["n0"], "breaks": sd["B"], "resolve": snappedf(resolve(sd), 0.01)})
+		sides.append({"side": sd["key"], "clan": sd["clan"], "fallen": sd["F"], "fought": sd["n0"], "breaks": sd["B"], "resolve": snappedf(resolve(sd), 0.01)})
 	var whys: Array = []
+	var turned := {}
 	for m in b["log"]:
 		if m["kind"] == "breaks": whys.append(m.get("why", ""))
-	return {"id": b["id"], "secs": snappedf(sim.time - float(b["t0"]), 0.1), "sides": sides, "moments": b["log"].map(func(m): return m["kind"]), "broke_why": whys}
+		if turned.is_empty() and m["kind"] in C["show"]["turning"]: turned = m # (the first moment of the kinds that turn a fight)
+	var fallen: Array = []
+	for id in b["fought"]:
+		var u: E.Unit = sim.unit_by_id(int(id))
+		if u != null and u.dead and float(u.fell_t) >= float(b["t0"]): fallen.append(tr(u.name))
+	var at: Vector2 = b["at0"]
+	return {"id": b["id"], "secs": snappedf(sim.time - float(b["t0"]), 0.1), "at": [roundi(at.x), roundi(at.y)], "sides": sides,
+		"moments": b["log"].map(func(m): return m["kind"]), "broke_why": whys, "chapters": b.get("chapters", []).map(func(c): return c[1]),
+		"turned": turned, "our_fallen": fallen}
+
+## The aftermath, told (the HUD's report and the chronicle): how long, the chapters, each side's
+## fallen, what turned it, and who of ours fell.
+func aftermath(rep: Dictionary) -> String:
+	var tx: Dictionary = C["texts"]
+	var parts: Array = []
+	for sd in rep["sides"]:
+		var nm: String = tr(tx["our_men"]) if sd["side"] == "ours" else sim.story.text(tx["their_men"], {"clan_name": tr(String(sim.rivals.clans.get(String(sd.get("clan", "")), {}).get("name", "?")))})
+		parts.append(sim.story.text(tx["fallen_of"], {"who": nm, "n": int(sd["fallen"]), "of": int(sd["fought"])}))
+	var chapters: Array = []
+	for c in rep.get("chapters", []):
+		var w: String = tr(String(tx.get("ch_" + String(c), c)))
+		if chapters.is_empty() or chapters[chapters.size() - 1] != w: chapters.append(w)
+	var line: String = sim.story.text(tx["aftermath"], {"secs": roundi(float(rep["secs"])), "chapters": " → ".join(chapters), "fallen": "; ".join(parts)})
+	var t: Dictionary = rep.get("turned", {})
+	if not t.is_empty() and tx.has(t["kind"]): line += " " + sim.story.text(tx["turned"], {"what": sim.story.text(tx[t["kind"]], t)})
+	if not rep.get("our_fallen", []).is_empty(): line += " " + sim.story.text(tx["we_lost"], {"names": ", ".join(rep["our_fallen"])})
+	return line
+
 
 # ------------------------------------------------------------ moments
 func _begins(b: Dictionary) -> void:

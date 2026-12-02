@@ -120,6 +120,7 @@ func _ready() -> void:
 	hud.setup(sim, world, llm)
 	audio.setup(sim, world)
 	audio.blocked = hud.modal_open
+	sim.battle_moment.connect(_on_battle_moment)
 	if not data.is_empty():
 		var ex: Dictionary = data.get("extra", {})
 		if ex.get("cam") is Vector2: world.cam.position = ex["cam"]
@@ -184,6 +185,29 @@ var _perf_frames := PackedInt32Array() # (each frame's length in µs since the l
 var _perf_tick := 0
 var _perf_t0 := 0
 
+## The hit-stop (docs/battle.md §4): a moment that turns a battle (battle.json show.hit_stop),
+## on screen, slows the game to moment_slow for moment_secs of real time; at most one every
+## moment_gap seconds, never above moment_max_speed nor in the fast night. Off screen the moment
+## is an alert instead (click it to look). Frame time only: the sim's fixed step is unchanged.
+var _hitstop_until := 0
+var _hitstop_slow := 1.0
+var _hitstop_last := -1000000
+
+func _on_battle_moment(m: Dictionary) -> void:
+	var sh: Dictionary = sim.battle.C["show"]
+	if not m["kind"] in sh["hit_stop"] or not sim.battle.ours_near(null).has("id"): return
+	var at := Vector2(float(m["at"][0]), float(m["at"][1]))
+	var view := Rect2(world.cam.get_screen_center_position() - get_viewport().get_visible_rect().size * 0.5 / world.cam.zoom, get_viewport().get_visible_rect().size / world.cam.zoom)
+	if not view.has_point(world.iso(at)):
+		var tx: Dictionary = sim.battle.C["texts"]
+		if tx.has(m["kind"]): sim.alert(sim.story.text(tx[m["kind"]], m), at, "warn")
+		return
+	var now := Time.get_ticks_msec()
+	if sim.speed > float(sh["moment_max_speed"]) or sim.night_ff() or now - _hitstop_last < int(float(sh["moment_gap"]) * 1000.0): return
+	_hitstop_last = now
+	_hitstop_until = now + int(float(sh["moment_secs"]) * 1000.0)
+	_hitstop_slow = float(sh["moment_slow"])
+
 func _process(delta: float) -> void:
 	if perf:
 		var now := Time.get_ticks_usec()
@@ -201,6 +225,7 @@ func _process(delta: float) -> void:
 	# A quiet night with the whole tribe asleep passes quickly; any alarm drops back to normal speed.
 	var ff: bool = sim.night_ff()
 	var mult: float = (maxf(sim.speed, NIGHT_FF) if ff else sim.speed) * sim.crisis.slow() # (emergency mode: slow motion)
+	if Time.get_ticks_msec() < _hitstop_until: mult *= _hitstop_slow # (a moment that turns a battle, held a breath: frame time only, the sim's step is unchanged)
 	# Fixed steps of STEP (docs/turn_model.md §8.5): the game time the frame took is banked and
 	# spent a whole tick at a time, the rest carried to the next frame, so the sim ticks 20
 	# times a game second at any frame rate (the same game at any frame rate) and the drawing
@@ -815,6 +840,41 @@ func _debug_shot(args: Dictionary) -> void:
 			var z: float = float(args.get("zoom", str(snappedf(minf(1600.0 / ((sim.D.W + sim.D.H) * 0.75), 900.0 / ((sim.D.W + sim.D.H) * 0.375)), 0.01))))
 			world.cam.zoom = Vector2(z, z)
 			world.focus_on(Vector2(sim.D.W, sim.D.H) / 2.0)
+		"battle": # a battle under way near the village (--people=N a side, --secs=S into it, --era for lines, --zoom): fronts, banners, dust, the tide bar
+			hud._close_modal()
+			sim.fog_enabled = false
+			sim.crisis.on = false
+			sim.evo.era = int(args.get("era", "2"))
+			var n := int(args.get("people", "6"))
+			var R = sim.rivals
+			var cl: Dictionary = R.clans[R.clans.keys()[0]]
+			cl["met"] = true
+			cl["era"] = sim.evo.era
+			var spot: Vector2 = sim.D.VILLAGE + Vector2(320, 120)
+			var ours: Array = sim.living().filter(func(o): return o.role == "").slice(0, n)
+			if not ours.is_empty(): sim.appoint(ours[0], "warchief")
+			for i in ours.size():
+				ours[i].pos = spot + Vector2(-140.0 + float(i / 4) * -20.0, (float(i % 4) - 1.5) * 24.0)
+				ours[i].sleeping = false
+			var ws: Array = []
+			for i in n:
+				var w = R._spawn(cl, "warrior", spot)
+				w.pos = spot + Vector2(140.0 + float(i / 4) * 20.0, (float(i % 4) - 1.5) * 24.0)
+				w.raid = true
+				w.raid_t = 9999.0
+				ws.append(w)
+			if not ws.is_empty(): ws[0].leader = true
+			for id in R.clans: R.clans[id]["met"] = true # (no first-contact dialogs over the scene)
+			R.pending.clear()
+			for u in ours: sim.assign_attack(u, ws[0])
+			for i in int(float(args.get("secs", "6")) / STEP):
+				sim.tick(STEP)
+				sim.paused = false
+				sim.pending_event = ""
+			hud._close_modal()
+			world.cam.zoom = Vector2.ONE * float(args.get("zoom", "1.2"))
+			var b: Dictionary = sim.battle.ours_near(spot)
+			world.focus_on(b["at"] if not b.is_empty() else spot)
 		"clan": # a rival clan's village grown (--era=1..3, --people=N), no fog
 			hud._close_modal()
 			sim.fog_enabled = false

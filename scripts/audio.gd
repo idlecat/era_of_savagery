@@ -86,6 +86,7 @@ func setup(s, w) -> void:
 	sim.alert_raised.connect(func(a): _cue(C.get("on_alert", {}).get(a.get("level", ""), ""), a.get("pos", Vector2.INF)))
 	sim.happened.connect(func(id): _cue(C.get("on_happening", {}).get(id, "")))
 	sim.sound_cue.connect(func(id, at): _cue(id, at))
+	sim.battle_moment.connect(func(m): _cue(str(C.get("on_battle", {}).get(m["kind"], "")), Vector2(float(m["at"][0]), float(m["at"][1])))) # (a battle's turning moments: horns and drums at their place)
 	for sig in C.get("on_signal", {}):
 		if sim.has_signal(sig):
 			var argc := 0

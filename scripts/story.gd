@@ -155,7 +155,7 @@ const ACTIONS := ["event", "log", "arg", "kind", "alert", "at", "level", "spawn"
 	"mood", "devotion", "insight", "culture", "invent", "boon", "remember", "who", "impact", "xp", "panic", "weather",
 	"react", "feat", "tale", "join", "great_flood", "open", "hurt", "chosen", "festival", "births", "newcomers", "from", "guests",
 	"relation", "reason", "clan", "raid", "raid_delay_days", "vassal", "relation_min", "relation_max", "clear_treaties",
-	"grudge", "peace_days", "clan_pop", "clan_era", "absorb", "sound", "morale", "bond", "with", "say", "depart", "prepare", "slaughter", "ledger", "wield", "arms_xp", "merge", "career", "lay_out", "move_out", "share_out", "policy", "choice", "appoint"]
+	"grudge", "peace_days", "clan_pop", "clan_era", "absorb", "sound", "morale", "bond", "with", "say", "depart", "prepare", "slaughter", "ledger", "wield", "arms_xp", "merge", "career", "lay_out", "move_out", "share_out", "policy", "choice", "appoint", "battle_order", "battle_dials", "battle_preset"]
 
 ## What each action key and condition key takes. Input from outside (a scenario, a config,
 ## a game master) is checked against these before it runs: an action with a value of the wrong
@@ -168,7 +168,7 @@ const ACTION_TYPES := {"event": "str", "log": "text", "arg": "str", "kind": "str
 	"hurt": "num", "chosen": "num", "festival": "dict", "births": "num", "guests": "num", "relation": "num", "reason": "text",
 	"clan": "str", "raid": "any", "raid_delay_days": "num", "vassal": "num", "relation_min": "num", "relation_max": "num",
 	"clear_treaties": "any", "grudge": "text", "peace_days": "num", "clan_pop": "num", "clan_era": "num", "absorb": "any", "sound": "str", "morale": "num", "bond": "num",
-	"with": "str", "say": "text", "depart": "any", "prepare": "nums", "slaughter": "num", "ledger": "str", "wield": "str", "arms_xp": "nums", "merge": "any", "career": "str", "newcomers": "any", "from": "str", "lay_out": "str", "move_out": "num", "share_out": "num", "policy": "str", "choice": "str", "appoint": "str"}
+	"with": "str", "say": "text", "depart": "any", "prepare": "nums", "slaughter": "num", "ledger": "str", "wield": "str", "arms_xp": "nums", "merge": "any", "career": "str", "newcomers": "any", "from": "str", "lay_out": "str", "move_out": "num", "share_out": "num", "policy": "str", "choice": "str", "appoint": "str", "battle_order": "str", "battle_dials": "nums", "battle_preset": "str"}
 const COND_TYPES := {"contract": "any", "time": "num", "day": "num", "pop": "num", "flag": "str", "found": "str", "met_any": "bool",
 	"met": "str", "tech": "str", "invention": "str", "find": "str", "era": "num", "season": "str", "built": "str", "devotion": "num",
 	"mood": "num", "food_frac": "num", "homeless": "num", "village_full": "num", "beds_free_below": "any", "wood": "num", "fewer": "counts", "deaths": "num", "culture": "nums",
@@ -360,6 +360,9 @@ func run(actions: Array, c, vars: Dictionary = {}) -> void:
 		_clan_actions(a, vars)
 		if a.has("feat"): sim.inv.feat("story", tr(a["feat"]))
 		if a.has("sound"): sim.sound_cue.emit(str(a["sound"]), _at(a["at"], c, vars) if a.has("at") else Vector2.INF)
+		if a.has("battle_order"): sim.battle.order_ours(str(a["battle_order"]), _at(a["at"], c, vars) if a.has("at") else null) # (to our side in the battle nearest: battle.gd whitelists the tactic)
+		if a.has("battle_dials"): sim.battle.set_dials(a["battle_dials"]) # (lethality, grit, pace: clamped)
+		if a.has("battle_preset"): sim.battle.preset(str(a["battle_preset"]))
 		if a.has("tale") and sim.cult: sim.cult.tell(a["tale"])
 		if a.has("join") and sim.cult: sim.cult.join(a["join"])
 

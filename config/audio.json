@@ -101,6 +101,7 @@
  "on_log": {"build": "done", "tech": "discovery", "combat": "hit", "danger": "drum_warn"},
  "on_alert": {"danger": "horn", "warn": "drum_warn"},
  "on_signal": {"event_fired": "boom", "feat_added": "fanfare", "contract_interrupted": "horn", "contract_finished": "discovery", "envoy_arrived": "horn_far", "crisis_started": "horn", "crisis_ended": "drum_warn"},
+ "on_battle": {"_doc": "A battle's moments (battle.gd, sim.battle_moment) by kind: the sound at its place.", "begins": "horn_far", "challenge": "horn_far", "breaks": "horn", "rallies": "drum_warn", "commits": "drum_warn", "spears_hold": "drum_low", "duel_won": "fanfare", "last_stand": "drum_low", "leader_falls": "drum_low"},
  "on_happening": {"lightning": "thunder", "storm": "thunder", "earthquake": "quake", "eruption": "quake"},
  "ui_click": "click",
  "jobs": {

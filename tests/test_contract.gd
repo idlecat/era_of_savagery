@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -7691,4 +7691,85 @@ func test_battle_dynamics() -> void:
 	check(B.state_of(lone) == "in", "one making a last stand does not run when the group breaks")
 	check(B.harm(lone, foes[0], 1.0) > B.harm(foes[0], lone, 1.0) * 1.2, "and strikes harder")
 	B.wars = []
+
+func test_battle_show() -> void:
+	print("\n== What is shown of a battle and who may steer it: dials, chapters, the aftermath, orders ==")
+	var sim = _new_sim()
+	sim.scripted_ambush = false
+	var B = sim.battle
+	# the dials: clamped, only the three, presets
+	var d: Dictionary = B.set_dials({"lethality": 9.0, "grit": 0.1, "pace": "fast", "speed": 3.0})
+	check(d["lethality"] == 2.0 and d["grit"] == 0.5 and d["pace"] == 1.0 and not d.has("speed"), "dials are clamped and whitelisted (%s)" % [d])
+	check(B.preset("brutal") and B.dial("lethality") > 1.0 and not B.preset("nonsense"), "presets set the dials; an unknown one is refused")
+	B.preset("normal")
+	sim.story.run([{"battle_dials": {"grit": 1.5}}], null)
+	check(absf(B.dial("grit") - 1.5) < 1e-6, "a game master sets the dials through a story action")
+	sim.story.run([{"battle_preset": "normal"}], null)
+	var u = sim.living().filter(func(x): return x.role == "")[0]
+	var c: Dictionary = sim.rivals.clans.values()[0]
+	sim.predators.clear()
+	var w = sim.rivals._spawn(c, "warrior")
+	w.weapon = "club"
+	w.pos = u.pos + Vector2(200, 0)
+	var h1: float = B.harm(u, w, 1.0)
+	B.set_dials({"lethality": 2.0})
+	check(absf(B.harm(u, w, 1.0) - h1 * 2.0) < 1e-4, "lethality scales every blow")
+	B.preset("normal")
+	# the emergency bar's battle orders: refused with no battle of ours near
+	sim.crisis.on = true
+	check(B.ours_near(u.pos).is_empty() and not B.order_ours("hold", u.pos), "no battle of ours: no battle order")
+	# a battle, its chapters and its aftermath
+	w.pos = u.pos + Vector2(60, 0)
+	w.raid = true
+	w.raid_t = 999.0
+	w.goal = u.pos
+	sim.assign_attack(u, w)
+	var told := {}
+	sim.battle_ended.connect(func(r): told.merge(r))
+	for i in 600:
+		sim.tick(0.05)
+		if not told.is_empty(): break
+	check(not told.is_empty() and str(told.get("told", "")) != "", "the battle's aftermath is told (%s)" % str(told.get("told", "")).left(80))
+	check(not told.get("chapters", []).is_empty(), "its chapters are recorded (%s)" % [told.get("chapters", [])])
+	# a commit reaches only a reserve
+	sim.predators.clear()
+	var w2 = sim.rivals._spawn(c, "warrior")
+	w2.pos = u.pos + Vector2(60, 0)
+	w2.raid = true
+	w2.raid_t = 999.0
+	u.hp = u.max_hp
+	sim.assign_attack(u, w2)
+	sim.tick(0.05)
+	check(not B.ours_near(u.pos).is_empty(), "a new battle of ours")
+	check(not B.order_ours("commit", u.pos), "send the reserve: refused when there is none")
+	var v = sim.living().filter(func(x): return x.role == "" and x != u)[0]
+	v.pos = u.pos + Vector2(-200, 0)
+	check(B.add_reserve(v), "a reserve joins the battle")
+	check(B.order_ours("commit", u.pos), "send the reserve: it goes in")
+
+func test_battle_dials() -> void:
+	print("\n== The dials move the fight the way their names say (mirror fights) ==")
+	var Bench = load("res://tools/battle_bench.gd")
+	var base := {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false}
+	var dead := {}
+	for lv in [0.5, 2.0]:
+		var n := 0.0
+		for sd in [11, 12, 13]:
+			var o: Dictionary = base.duplicate()
+			o["seed"] = sd
+			o["dials"] = {"lethality": lv}
+			var r: Dictionary = Bench.fight(o)
+			n += float(r["ours_dead"] + r["theirs_dead"])
+		dead[lv] = n
+	check(float(dead[2.0]) > float(dead[0.5]), "more lethality, more dead (%.0f > %.0f)" % [dead[2.0], dead[0.5]])
+	var secs := {}
+	for pv in [0.5, 2.0]:
+		var s := 0.0
+		for sd in [11, 12, 13]:
+			var o: Dictionary = base.duplicate()
+			o["seed"] = sd
+			o["dials"] = {"pace": pv}
+			s += float(Bench.fight(o)["secs"])
+		secs[pv] = s
+	check(float(secs[2.0]) < float(secs[0.5]), "more pace, shorter fights (%.0f < %.0f s)" % [secs[2.0], secs[0.5]])
 

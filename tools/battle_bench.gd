@@ -37,6 +37,7 @@ static func fight(opts: Dictionary = {}) -> Dictionary:
 	sim.time = D.DAY_LEN * 0.22 # (a morning: a long day ahead)
 	if opts.has("era"): sim.evo.era = int(opts["era"])
 	sim.battle.rear_guard = not bool(opts.get("no_rear", false))
+	if opts.has("dials"): sim.battle.set_dials(opts["dials"])
 	var res := _play(sim, opts)
 	sim.dispose()
 	return res

@@ -8,6 +8,7 @@
 ## Orders are data: each names a verb coded here and its numbers:
 ##   fight   - everyone able attacks the nearest threat
 ##   rally   - gather on the strongest fighter; close together they defend better a while
+##   battle  - an order (`tactic`) to our side in the battle there (battle.gd order_ours: hold, fight, stand_off, commit, leave)
 ##   scare   - beasts within scare_radius flee (torches; "of": "beasts" spares raiders)
 ##   to_fire - run to the nearest bonfire; beasts near it flee once people are there
 ##   shelter - into the huts (reactions.gd shelter) until the crisis ends
@@ -19,7 +20,7 @@ const D = preload("res://scripts/data.gd")
 const E = preload("res://scripts/entities.gd")
 
 var C: Dictionary = preload("res://scripts/config.gd").load_cfg("emergency")
-const VERBS := ["fight", "rally", "scare", "to_fire", "shelter", "aid"]
+const VERBS := ["fight", "rally", "scare", "to_fire", "shelter", "aid", "battle"]
 
 var sim
 var on := true # (tests and a calm game can switch it off)
@@ -141,6 +142,7 @@ func order_block(id: String) -> String:
 	if o["verb"] == "scare" and _scared(o).is_empty(): return "Nothing near fears fire"
 	if o["verb"] == "to_fire" and _fire_for(o) == null: return "No fire near"
 	if o["verb"] == "aid" and _wounded(o).is_empty(): return "No one is badly hurt"
+	if o["verb"] == "battle" and sim.battle.ours_near(cur["at"]).is_empty(): return "No battle of ours here"
 	return ""
 
 ## What a "scare" order turns away (beasts only with "of": "beasts").
@@ -190,6 +192,8 @@ func order(id: String) -> String:
 			cur["fire"] = {"at": fire.pos, "r": float(o.get("scare_radius", 180))}
 		"shelter":
 			for u in ps: sim.react.start_shelter(o, u, {"until": sim.time + float(C.get("max_secs", 150))})
+		"battle": # (an order to our side in the battle here: battle.gd, through the commander's voice)
+			if not sim.battle.order_ours(str(o.get("tactic", "")), cur["at"]): return "No battle of ours here"
 		"aid":
 			for v in _wounded(o):
 				var helpers: Array = ps.filter(func(h): return h != v and h.hp >= h.max_hp * 0.6)

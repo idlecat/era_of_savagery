@@ -1,6 +1,6 @@
 # Battle: dynamic, watchable, tunable
 
-Status: phases 1-4 built (`scripts/battle.gd`, `config/battle.json`, `tools/battle_lab.gd`); §12-§15 record
+Status: phases 1-5 built (`scripts/battle.gd`, `config/battle.json`, `tools/battle_lab.gd`); §12-§16 record
 what the build changed from this design and what the lab measured. §11 records what each review
 changed. Builds on `warfare.gd` (the operation before contact:
 muster, scout, feint, strike), `hunt.gd` (band tactics against beasts), `threat.gd` (who is
@@ -1335,3 +1335,43 @@ the `hedge` formation (a line of spears braces as it stands).
   common); `last_stand.foes` is 3 so that it stays a named, rare moment.
 - *A duel decides the battle it opens* (the morale it swings is a shock). Whether that is too
   strong is a tuning question for phase 5's dials (`duel.win`).
+
+## 16. Build notes: phase 5
+
+What was built:
+- **The dials** (`battle.dials`, `set_dials`, `preset`; battle.json `dials`): lethality on every
+  blow; grit on every morale loss but the shocks, the break and rally thresholds, the wavering
+  point and the rally's recovery; pace on blow times, staggers, commanders' thinking and order
+  delays and stamina's recovery. Presets normal, skirmish, heroic, brutal. Story actions
+  `battle_dials`, `battle_preset`, `battle_order` for a game master or a scenario.
+- **The player's orders** in the emergency bar (emergency.json, verb `battle`): Hold the line,
+  Charge!, Draw back, Send the reserve (only a reserve goes in), Leave the field; shown only while
+  a battle of ours is near (`battle.order_ours`).
+- **What the screen shows, read only:** the tide bar over the battle of ours nearest the view
+  (the battle's time and chapter, each side's standing morale and numbers, a mark per group);
+  each line's front as a stroke, dashed as it frays; banners over commanders and group leaders;
+  dust where blows land; the moments' horns and drums (audio.json `on_battle`); the hit-stop
+  (main.gd: a moment that turns the fight, on screen, slows the frame time for a breath, at most
+  one every 8 s, never above 2x or in the fast night; off screen it is an alert to click).
+- **The chapters** of a battle (approach, skirmish, clash, breaking, pursuit, regrouping),
+  recorded, and **the aftermath** told in the chronicle and a toast: how long, the chapters, each
+  side's fallen, what turned it, who of ours fell.
+- `--demo=battle` for screenshots. `test_battle_show`, `test_battle_dials` (in mirror fights:
+  lethality 2 against 0.5, 14 dead against 3; pace 2 against 0.5, 48 s against 67 s).
+
+Not built from the phase: the battle music layer that follows the fight's intensity (the
+moments have their horns and drums, the music does not change), the scar of a field on the
+ground, and the dials on the New Game screen (they are a story action and an API).
+
+**Seen on screen** (`--demo=battle`): the tide bar, banners, popups, and the chronicle telling
+the fight (the challenge, the duel won, the leader falling, the break) read well. Two fixes from
+it: a duellist counted as cut off while the watchers stood back, and made a last stand in the
+middle of the duel; a clan's name ("The …") came after "against the".
+
+**Open findings**, for phase 6 and after:
+- *Lines become a knot at contact*: a fighter in a line steps up to its place on a foe within
+  reach, and once both lines are engaged the fronts merge into one crowd, so the front's stroke
+  is hidden under the bodies. A line should strike from its slot and step out only for a foe in
+  reach of the slot. That is a sim change (phase 6, with the wounded).
+- *The labels of a crowd overlap* (the names over every warrior): the world view's own labels,
+  older than the battle; worth thinning in a fight.

@@ -1025,6 +1025,54 @@ func draw_glow() -> void:
 func _halo(c: Vector2, r: float, a: float) -> void:
 	ci.draw_texture_rect(light_tex, Rect2(c - Vector2(r, r * 0.75), Vector2(r * 2, r * 1.5)), false, Color(1.0, 0.62, 0.3, a))
 
+## The shape of the battles under way (battle.gd; docs/battle.md §4), read only: each line's
+## front as a faint stroke through its front rank (solid while it holds together, broken into
+## dashes as its cohesion falls), a banner over each side's commander and the leaders of its
+## groups, and dust where blows have just landed.
+func _draw_battles() -> void:
+	var B = sim.battle
+	if B.battles.is_empty(): return
+	for b in B.battles:
+		if not sim.is_visible(b["at"]): continue
+		for g in b["groups"]:
+			if g["state"] == "broken" or g["members"].is_empty(): continue
+			var col: Color = _side_colour(b, g["side"])
+			var k: int = int(g.get("front_k", 0))
+			var slots: Array = g.get("slots", [])
+			if k >= 2 and slots.size() >= k:
+				var tan: Vector2 = (g["n"] as Vector2).orthogonal()
+				var front: Array = slots.slice(0, k)
+				front.sort_custom(func(x, y): return (x as Vector2).dot(tan) < (y as Vector2).dot(tan))
+				var coh: float = float(g["cohesion"])
+				var a := 0.18 + 0.45 * coh
+				for i in front.size() - 1:
+					if coh < 0.5 and i % 2 == 1: continue # (a ragged line: broken into dashes)
+					ci.draw_line(iso(front[i]) + Vector2(0, 2), iso(front[i + 1]) + Vector2(0, 2), Color(col, a), 2.0)
+			var sd: Dictionary = B.side_of(b, g["side"])
+			for id in [int(g["leader"]), int(sd.get("commander", -1))]:
+				var e = B.ent(id)
+				if e == null or e.dead: continue
+				var p: Vector2 = (upos(e) if e is E.Unit else ppos(e))
+				_draw_banner(iso(p) + Vector2(0, -40), col, id == int(sd.get("commander", -1)))
+	for bl in B.recent_blows(): # (dust where blows land)
+		var age: float = sim.time - float(bl[1])
+		var life: float = float(B.C["show"]["dust_secs"])
+		if age > life or not sim.is_visible(bl[0]): continue
+		var f: float = age / life
+		ci.draw_circle(iso(bl[0]) + Vector2(0, -4 - 6.0 * f), 3.0 + 7.0 * f, Color(0.78, 0.7, 0.55, 0.35 * (1.0 - f)))
+
+## A small banner on a pole (a commander's is larger).
+func _draw_banner(at: Vector2, col: Color, big: bool) -> void:
+	var s := 1.4 if big else 1.0
+	ci.draw_line(at, at + Vector2(0, 16 * s), Color(0.35, 0.25, 0.15, 0.9), 1.5)
+	ci.draw_colored_polygon(PackedVector2Array([at, at + Vector2(10 * s, 3 * s), at + Vector2(0, 7 * s)]), Color(col, 0.9))
+
+## A side's colour in battle: ours light blue, a clan's its own.
+func _side_colour(b: Dictionary, key: String) -> Color:
+	if key == "ours": return Color("#9fd0ff")
+	var c: Dictionary = sim.rivals.clans.get(String(sim.battle.side_of(b, key).get("clan", "")), {})
+	return c.get("color", Color("#ff9b7a"))
+
 ## Drawn by the Overlay child (above all objects): fog of war, then labels and bars.
 ## The building being placed, as it will look when finished (AoE-style), at the cursor:
 ## tinted green where it can go, red where it can't. Walls keep their ring outline.
@@ -1047,6 +1095,7 @@ func draw_overlay() -> void:
 	_draw_weather()
 	_draw_ambient()
 	_draw_nature()
+	_draw_battles()
 	if clean: return
 	# ---- overlay pass: labels, bars, flags (never hidden behind objects)
 	for f in D.FORDS:

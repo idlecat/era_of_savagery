@@ -102,6 +102,7 @@ func setup(s, w, l) -> void:
 	_build_right(root)
 	_build_alerts(root)
 	_build_crisis_bar(root)
+	_build_tide_bar(root)
 	sim.log_added.connect(func(): log_dirty = true)
 	sim.contract_interrupted.connect(_on_interrupt)
 	sim.event_fired.connect(_on_event)
@@ -283,6 +284,74 @@ func after_load() -> void:
 				break
 	toast(tr("Game loaded: Day %d") % sim.day())
 
+# ------------------------------------------------------------ the battle's tide (battle.gd, docs/battle.md §4)
+var tide_bar: PanelContainer
+var tide_text: RichTextLabel
+var tide_t := 0.0
+
+func _build_tide_bar(root: Control) -> void:
+	tide_bar = PanelContainer.new()
+	tide_bar.anchor_left = 0.5
+	tide_bar.anchor_right = 0.5
+	tide_bar.offset_left = -300
+	tide_bar.offset_right = 300
+	tide_bar.offset_top = 60
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.12, 0.08, 0.05, 0.88)
+	sb.border_color = Color("#c8a060")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(8)
+	tide_bar.add_theme_stylebox_override("panel", sb)
+	tide_bar.visible = false
+	tide_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tide_bar)
+	tide_text = _rich(0, true)
+	tide_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tide_bar.add_child(tide_text)
+	sim.battle_ended.connect(func(rep): if rep.has("told"): toast(str(rep["told"])))
+
+## The tide bar over the battle of ours nearest the view: each side's standing morale and
+## numbers, and a mark per group (green steady, yellow wavering, red breaking, grey broken).
+## It only reads the battle (sim.battle.summary()).
+func _tide_update(delta: float) -> void:
+	if tide_bar == null: return
+	tide_t -= delta
+	if tide_t > 0.0: return
+	tide_t = 0.25
+	var B = sim.battle
+	var view: Vector2 = world.uniso(world.cam.get_screen_center_position()) if world and world.cam else D.VILLAGE
+	var b: Dictionary = B.ours_near(view)
+	var show: bool = not b.is_empty() and (b["at"] as Vector2).distance_to(view) < float(B.C["show"]["tide_r"])
+	tide_bar.visible = show
+	if not show: return
+	if crisis_bar and crisis_bar.visible: tide_bar.offset_top = crisis_bar.position.y + crisis_bar.size.y + 6.0
+	else: tide_bar.offset_top = 60
+	var lines: Array = []
+	var ch: Array = b.get("chapters", [])
+	var chapter: String = tr(String(B.C["texts"].get("ch_" + String(ch[ch.size() - 1][1]), ""))) if not ch.is_empty() else ""
+	lines.append("[center][b]⚔ %s[/b] · %ds%s[/center]" % [tr(B.C["texts"]["tide_title"]), roundi(sim.time - float(b["t0"])), (" · " + chapter) if chapter != "" else ""])
+	var row := ""
+	for sd in b["sides"]:
+		var n_in := 0
+		var mor := 0.0
+		var marks := ""
+		for g in b["groups"]:
+			if g["side"] != sd["key"]: continue
+			var gi: int = B.count_in(g)
+			n_in += gi
+			if g["state"] != "broken": mor += float(g["morale"]) * gi
+			var col := "#777777" if g["state"] == "broken" else ("#7fd36b" if float(g["morale"]) > 0.5 else ("#f0c050" if float(g["morale"]) > 0.3 else "#f06050"))
+			marks += "[color=%s]▮[/color]" % col
+		var m: float = mor / maxf(1.0, float(n_in))
+		var filled := clampi(roundi(m * 10.0), 0, 10)
+		var bar := "█".repeat(filled) + "░".repeat(10 - filled)
+		var name: String = B.side_name(sd)
+		var col2 := "#9fd0ff" if sd["key"] == "ours" else "#ff9b7a"
+		row += ("   " if row != "" else "") + "[color=%s]%s %d[/color] [color=%s]%s[/color] %s" % [col2, name, n_in, col2, bar, marks]
+	lines.append("[center]" + row + "[/center]")
+	tide_text.text = "\n".join(lines)
+
 # ------------------------------------------------------------ emergency mode (crisis.gd)
 var crisis_bar: PanelContainer
 var crisis_text: RichTextLabel
@@ -337,6 +406,7 @@ func _crisis_bar_update() -> void:
 	for c in crisis_btns.get_children(): c.queue_free()
 	for o in orders:
 		var why: String = K.order_block(o["id"])
+		if o.get("verb", "") == "battle" and why != "": continue # (battle orders only while a battle of ours is near)
 		var b := _button(tr(o["label"]), func():
 			var err: String = sim.crisis.order(o["id"])
 			if err != "": toast(tr(err))
@@ -696,6 +766,7 @@ func _process_body(delta: float) -> void:
 		mini_t = 0.1
 		if minimap: minimap.queue_redraw()
 	_feat_tick()
+	_tide_update(delta)
 	if not trader_wait.is_empty() and (sim.pending_event != trader_wait["id"] or sim.time > float(trader_wait["until"])) and modal == null:
 		if sim.pending_event == trader_wait["id"]: # nobody came to trade: the trader goes home
 			var opts: Array = sim.event_def(trader_wait["id"]).get("options", [])
