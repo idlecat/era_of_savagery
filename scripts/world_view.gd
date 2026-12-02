@@ -3375,7 +3375,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if mb.pressed and build_type == "road": # a road: its start, then its end
 				if road_start == null: road_start = m
 				else:
-					var err: String = sim.roads.lay(road_start, m, sim.roads.best_buildable(), selected_units().filter(func(u): return u.role != "contract"))
+					var err: String = sim.roads.lay(road_start, m, sim.roads.best_buildable(), selected_units().filter(func(u): return u.role not in ["contract", "leaving"]))
 					if err != "": sim.popup(m, tr(err), Color("#ff8080"))
 					road_start = null
 					if err == "" and not Input.is_key_pressed(KEY_SHIFT): build_type = ""
@@ -3486,7 +3486,7 @@ func _box_select(r: Rect2, add: bool) -> void:
 func scout_selected() -> void:
 	var n := 0
 	for u in selected_units():
-		if u.role == "contract": continue
+		if u.role in ["contract", "leaving"]: continue
 		sim.assign_explore(u)
 		n += 1
 	if n > 0:
@@ -3505,7 +3505,7 @@ func _place_wall(m: Vector2) -> void:
 		sim.popup(m, tr(sim.walls.line_block(build_type, wall_start, m)), Color("#ff8080"))
 		return
 	for u in selected_units():
-		if u.role != "contract": sim.assign_build(u, made[0])
+		if u.role not in ["contract", "leaving"]: sim.assign_build(u, made[0])
 	wall_start = m
 
 func _place(m: Vector2) -> void:
@@ -3514,15 +3514,15 @@ func _place(m: Vector2) -> void:
 		sim.popup(m, tr(sim.can_place(build_type, m)), Color("#ff8080"))
 		return
 	for u in selected_units():
-		if u.role != "contract": sim.assign_build(u, s)
+		if u.role not in ["contract", "leaving"]: sim.assign_build(u, s)
 	if not Input.is_key_pressed(KEY_SHIFT): build_type = ""
 
 func _command(sm: Vector2) -> void:
 	var m := uniso(sm)
 	var units := selected_units()
 	if units.is_empty(): return
-	var free: Array = units.filter(func(u): return u.role != "contract")
-	if free.size() < units.size():
+	var free: Array = units.filter(func(u): return u.role not in ["contract", "leaving"])
+	if units.any(func(u): return u.role == "contract"):
 		sim.popup(m, tr("Contract crews follow their blueprint"), Color("#9fd0ff"))
 	if free.is_empty(): return
 	cmd_marker = {"p": m, "t": t, "c": Color("#ffe066")}

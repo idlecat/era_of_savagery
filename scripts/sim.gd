@@ -1233,6 +1233,7 @@ func jobs_changed(u: E.Unit) -> void:
 	E.Unit.touched(u)
 
 func set_job(u: E.Unit, job: Dictionary, key := "") -> void:
+	if u.role == "leaving" and job.get("type") != "depart": return
 	u.job = job
 	u.job_key = key
 	u.job_t = time
