@@ -98,12 +98,12 @@ func _bond_crossed(a: E.Unit, b: E.Unit, was: float, now: float) -> void:
 	var bc: Dictionary = C["bonds"]
 	if was < float(bc["friend_at"]) and now >= float(bc["friend_at"]):
 		sim.add_log(tr("%s and %s have become friends.") % [tr(a.name), tr(b.name)], "story", [a, b])
-		sim.remember(a, tr("became friends with %s on Day %d") % [tr(b.name), sim.day()], 4, "friend")
-		sim.remember(b, tr("became friends with %s on Day %d") % [tr(a.name), sim.day()], 4, "friend")
+		sim.remember(a, tr("became friends with %s on Day %d") % [tr(b.name), sim.day()], 4, "friend", [b])
+		sim.remember(b, tr("became friends with %s on Day %d") % [tr(a.name), sim.day()], 4, "friend", [a])
 	elif was > float(bc["rival_at"]) and now <= float(bc["rival_at"]):
 		sim.add_log(tr("%s and %s have quarrelled.") % [tr(a.name), tr(b.name)], "story", [a, b])
-		sim.remember(a, tr("quarrelled with %s on Day %d") % [tr(b.name), sim.day()], 4, "quarrel")
-		sim.remember(b, tr("quarrelled with %s on Day %d") % [tr(a.name), sim.day()], 4, "quarrel")
+		sim.remember(a, tr("quarrelled with %s on Day %d") % [tr(b.name), sim.day()], 4, "quarrel", [b])
+		sim.remember(b, tr("quarrelled with %s on Day %d") % [tr(a.name), sim.day()], 4, "quarrel", [a])
 
 ## A newborn family line is kin to the one it came from.
 func on_birth(u: E.Unit) -> void:

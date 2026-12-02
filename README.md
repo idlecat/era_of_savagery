@@ -38,7 +38,7 @@ Install Godot 4.7.2 and its export templates (Editor → Manage Export Templates
   - In both views, Shift-click adds a person to the selection or removes them.
 - **Hover the map:** point at a building, plant, ore, animal, landmark or the ford to see what it is and what it does (and, for huts and the burial ground, who is inside).
 - **Burial Ground:** click it to see everyone laid to rest there, how and when they fell, and the deed they are remembered for.
-- **Chronicle:** names of our people are links. Click one to select that person and centre the view on them (for the dead, the view goes to where they lie).
+- **Chronicle:** names of our people are links. Click one to select that person and centre the view on them (for the dead, the view goes to where they lie). The character sheet (kin, friends, foes, mourning, the home's owner, the memory archive) and a building's panel (whose family it is, who sleeps or works there) link names the same way, so you can walk from one person to the next.
 - **Keys:** Space pauses, 1/2/3 set the speed, T opens the Wisdom Tree, C assigns a Task Contract, Esc cancels. F11 (or Cmd+Ctrl+F, or Alt+Enter) toggles fullscreen.
 
 ## Design docs

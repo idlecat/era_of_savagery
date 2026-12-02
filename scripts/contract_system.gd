@@ -1668,7 +1668,7 @@ func _complete_research(c: E.Contract) -> void:
 	if fresh: sim.evo.breakthrough(id, ld, "invented")
 	for u in crew(c, true):
 		if u != ld:
-			sim.remember(u, tr("helped %s %s %s on Day %d") % [tr(ld.name), tr("discover") if fresh else tr("refine"), tr(t["name"]), sim.day()], 6)
+			sim.remember(u, tr("helped %s %s %s on Day %d") % [tr(ld.name), tr("discover") if fresh else tr("refine"), tr(t["name"]), sim.day()], 6, "", [ld])
 		sim.evo.learn(u, id)
 		sim.gain_xp(u, "lore", 8)
 	_disband(c)

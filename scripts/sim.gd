@@ -1107,11 +1107,15 @@ func gain_xp(u: E.Unit, skill: String, amt: float) -> void:
 ## Memory stream: the rules.json memory `keep` most impactful events, at most `per_kind` (or
 ## `kinds`) of one kind, so that a run of the same happening (a raid's deaths) doesn't wash out
 ## the rest. `kind` groups memories of the same sort ("loss", "kill", "winter"...); "" makes
-## the memory a kind of its own.
-func remember(u: E.Unit, text: String, impact: int, kind := "") -> void:
+## the memory a kind of its own. `who`: the people the memory names, as add_log's: the
+## sheet turns their names into links that select them.
+func remember(u: E.Unit, text: String, impact: int, kind := "", who: Array = []) -> void:
 	if u == null or u.memory.any(func(m): return m["text"] == text): return # (the same thing once)
 	var M: Dictionary = RULES["memory"]
-	u.memory.append({"day": day(), "text": text, "impact": impact, "t": time, "kind": kind if kind != "" else text})
+	var names: Array = []
+	for o in who:
+		if o != null: names.append({"id": o.id, "name": tr(o.name)})
+	u.memory.append({"day": day(), "text": text, "impact": impact, "t": time, "kind": kind if kind != "" else text, "who": names})
 	u.memory.sort_custom(func(a, b):
 		if a["impact"] != b["impact"]: return a["impact"] > b["impact"]
 		return a.get("t", -1e9) > b.get("t", -1e9))
@@ -2573,7 +2577,7 @@ func _do_bury(u: E.Unit, j: Dictionary, dt: float) -> void:
 				b.carrier_id = -1
 				b.pos = j["slot"]
 				bg.graves.append({"id": b.id, "name": b.name, "day": day(), "lost": false, "pos": j["slot"]})
-				remember(u, tr("buried %s on Day %d") % [tr(b.name), day()], 6, "burial")
+				remember(u, tr("buried %s on Day %d") % [tr(b.name), day()], 6, "burial", [b])
 				add_log(tr("%s is laid to rest in the burial ground.") % tr(b.name), "story", [b])
 				popup(bg.pos + Vector2(0, -40), tr("%s is laid to rest") % tr(b.name), Color("#d8d0e8"), true)
 				add_devotion(1.0)
@@ -2937,7 +2941,7 @@ func kill_unit(u: E.Unit, killer) -> void:
 	if not (killer is E.Predator and killer.clan != ""): # (a clan's killing is remembered by rivals.on_villager_killed)
 		for o in units:
 			if not o.dead and o != u and o.pos.distance_to(u.pos) < 300:
-				remember(o, tr("witnessed %s %s on Day %d") % [tr(u.name), cause, day()], 8, "loss")
+				remember(o, tr("witnessed %s %s on Day %d") % [tr(u.name), cause, day()], 8, "loss", [u])
 	evo.on_death(u)
 	rivals.on_villager_killed(u, killer)
 	if killer: evo.drift("martial", 1.5)

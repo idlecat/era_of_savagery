@@ -508,6 +508,7 @@ func _build_left(root: Control) -> void:
 	inner.add_child(sheet_box)
 	sheet_text = _rich(0, true)
 	sheet_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet_text.meta_clicked.connect(_on_log_link) # (the people the sheet names are links, like the chronicle's)
 	sheet_box.add_child(sheet_text)
 	sheet_contract_btn = _button("Assign Task Contract…", func(): _start_contract_for_selected(), "Tier 2: negotiate a semi-autonomous goal with this leader")
 	sheet_box.add_child(sheet_contract_btn)
@@ -548,6 +549,7 @@ func _build_left(root: Control) -> void:
 	inner.add_child(bld_box)
 	bld_text = _rich(0, true)
 	bld_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bld_text.meta_clicked.connect(_on_log_link) # (the people the panel names are links, like the sheet's)
 	bld_box.add_child(bld_text)
 	bld_btns = VBoxContainer.new()
 	bld_box.add_child(bld_btns)
@@ -1114,7 +1116,7 @@ func _refresh_left_content() -> void:
 	left_title.text = "CHARACTER SHEET"
 	var trs: Array = []
 	for t in u.traits: trs.append(tr(D.TRAITS[t]["name"]))
-	var s := tr("[font_size=20][color=#ffd36b]%s[/color][/font_size]  [color=#b8a888]%s[/color]\n") % [tr(u.name), tr(u.epithet)]
+	var s := tr("[font_size=20][color=#ffd36b]%s[/color][/font_size]  [color=#b8a888]%s[/color]\n") % [_name_link(u.id, tr(u.name)), tr(u.epithet)]
 	if tr(u.title) != "": s += tr("[color=#9fd0ff]★ Vice-Chieftain: %s[/color]\n") % tr(u.title)
 	if u.hero: s += tr("[color=#ffd36b]Mythic bloodline[/color]\n")
 	s += tr("[color=#e6b8ff]%s[/color] · Level %d\n") % [", ".join(trs), sim.unit_level(u)]
@@ -1122,7 +1124,7 @@ func _refresh_left_content() -> void:
 	s += tr("[color=#b8a888]Now:[/color] %s\n") % I.act(u.act)
 	if sim.life.on and not u.dead:
 		s += tr("Spirits: %s (%d)   Weariness %d%%\n") % [sim.life.mood_word(u), roundi(u.morale), roundi(u.fatigue)]
-		var names := func(list: Array) -> String: return ", ".join(list.map(func(o): return tr(o.name)))
+		var names := func(list: Array) -> String: return ", ".join(list.map(func(o): return _name_link(o.id, tr(o.name))))
 		var kin: Array = sim.life.kin_of(u)
 		var friends: Array = sim.life.friends_of(u).filter(func(o): return not o in kin)
 		var foes: Array = sim.life.rivals_of(u)
@@ -1130,7 +1132,7 @@ func _refresh_left_content() -> void:
 		if not friends.is_empty(): s += tr("[color=#b8a888]Friends:[/color] %s\n") % names.call(friends)
 		if not foes.is_empty(): s += tr("[color=#b8a888]At odds with:[/color] %s\n") % names.call(foes)
 		var mourned = sim.unit_by_id(u.mourn_id)
-		if u.grief > 1.0 and mourned: s += tr("[color=#b8a888]Mourning:[/color] %s\n") % tr(mourned.name)
+		if u.grief > 1.0 and mourned: s += tr("[color=#b8a888]Mourning:[/color] %s\n") % _name_link(mourned.id, tr(mourned.name))
 	if u.role != "child": s += _career_line(u)
 	var owns: Array = []
 	for g in u.goods:
@@ -1157,16 +1159,16 @@ func _refresh_left_content() -> void:
 			var ul: Array = sim.ranks.unlocks(k, nr)
 			if not ul.is_empty(): s += tr("[color=#8a7a60]  then: %s[/color]\n") % "; ".join(ul.map(func(x): return tr(x).to_lower()))
 	if u.role != "child": s += _weapons_block(u)
+	var on_contract: bool = u.role == "contract"
+	var child: bool = u.role == "child"
 	s += tr("\n[color=#ffd36b]MEMORY ARCHIVE[/color] [color=#8a7a60](the %d most impactful)[/color]\n") % int(sim.RULES["memory"]["keep"])
 	var mem: Array = u.memory.duplicate()
 	mem.sort_custom(func(a, b): return a["day"] > b["day"])
 	for m in mem:
 		var when: String = (tr("Day %d") % m["day"]) if m["day"] > 0 else tr("Long ago")
-		s += tr("[color=#8a7a60]%s ·%s[/color] %s\n") % [when, "◆".repeat(clampi(int(m["impact"] / 3), 1, 3)), _cap(tr(m["text"]))]
-	sheet_text.text = s
-	var on_contract: bool = u.role == "contract"
-	var child: bool = u.role == "child"
-	if child: sheet_text.text = (tr("[color=#ffd6f0]A child of the tribe: plays, watches and learns. Comes of age in %d days.[/color]\n") % sim.folk.days_to_grow(u)) + sheet_text.text
+		s += tr("[color=#8a7a60]%s ·%s[/color] %s\n") % [when, "◆".repeat(clampi(int(m["impact"] / 3), 1, 3)), _link_names({"text": _cap(tr(m["text"])), "who": m.get("who", [])})]
+	if child: s = (tr("[color=#ffd6f0]A child of the tribe: plays, watches and learns. Comes of age in %d days.[/color]\n") % sim.folk.days_to_grow(u)) + s
+	if sheet_text.text != s: sheet_text.text = s # (only when it changed: a click on a name isn't lost to a refresh)
 	var lead_why := _lead_block(u)
 	var settle_why: String = lead_why if lead_why != "" else sim.contracts.settle_block()
 	_why_button(sheet_contract_btn, tr("On contract — executing blueprint") if on_contract else tr("Assign Task Contract…"), "" if on_contract else settle_why, on_contract)
@@ -1292,9 +1294,9 @@ func _refresh_right() -> void:
 		for id in c.crew_ids + c.reinforcement_ids:
 			var cu = sim.unit_by_id(id)
 			if cu and not who.any(func(w): return w["id"] == id): who.append({"id": id, "name": tr(cu.name)})
-		var ld_link: String = ("[url=u%d][color=#ffe6a8]%s[/color][/url]" % [ld.id, tr(ld.name)]) if ld else "?"
+		var ld_link: String = _name_link(ld.id, tr(ld.name)) if ld else "?"
 		s += tr("[color=%s]■[/color] [b]%s[/b] — %s\n  %s · [color=%s]%s %d%%[/color] · step %d/%d\n") % [col, sim.contracts.title(c.plan), ld_link, c.substate if c.status == "executing" else "", col, tr(c.status), roundi(c.progress * 100), mini(c.step_idx + 1, c.steps.size()), c.steps.size()]
-		var crew_links: Array = who.filter(func(w): return w["id"] != c.leader_id).map(func(w): return "[url=u%d][color=#ffe6a8]%s[/color][/url]" % [w["id"], w["name"]] + (" †" if sim.unit_by_id(w["id"]).dead else ""))
+		var crew_links: Array = who.filter(func(w): return w["id"] != c.leader_id).map(func(w): return _name_link(w["id"], w["name"]) + (" †" if sim.unit_by_id(w["id"]).dead else ""))
 		if not crew_links.is_empty(): s += "  " + tr("Crew: %s") % ", ".join(crew_links) + "\n"
 		s += tr("  [color=#8a9aa8]LLM calls: 1 negotiation + %d awakenings[/color]\n") % c.interruptions
 		for line in c.events.slice(0, 3): s += tr("  [color=#a89878]%s[/color]\n") % _link_names({"text": line, "who": who})
@@ -1340,10 +1342,15 @@ func _link_names(e: Dictionary) -> String:
 		done[nm] = true
 		var at := text.find(nm)
 		if at < 0: continue
-		text = text.substr(0, at) + "[url=u%d][color=#ffe6a8]%s[/color][/url]" % [w["id"], nm] + text.substr(at + nm.length())
+		text = text.substr(0, at) + _name_link(w["id"], nm) + text.substr(at + nm.length())
 	return text
 
-## Clicking a name in the chronicle: select that person and look at them.
+## A person's name as a link (`u<id>`): clicking it selects them and looks at them.
+func _name_link(id: int, name: String) -> String:
+	return "[url=u%d][color=#ffe6a8]%s[/color][/url]" % [id, name]
+
+## Clicking a name in the chronicle, the contracts, a character sheet or a building panel: select
+## that person and look at them (the dead are only looked at: where they fell, their grave).
 func _on_log_link(meta) -> void:
 	var m := str(meta)
 	if not m.begins_with("u"): return
@@ -1401,7 +1408,7 @@ func _home_line(u) -> String:
 	var what: String = tr(D.STRUCTURES[h.type]["name"])
 	if own != null: return tr("[color=#b8a888]Home:[/color] [color=#%s]■[/color] their family's own %s\n") % [Color(u.color).to_html(false), what]
 	var o = sim.soc.owner_of(h)
-	if o != null: return tr("[color=#b8a888]Home:[/color] lodges in %s's %s\n") % [tr(o.name), what]
+	if o != null: return tr("[color=#b8a888]Home:[/color] lodges in %s's %s\n") % [_name_link(o.id, tr(o.name)), what]
 	return tr("[color=#b8a888]Home:[/color] a %s of the tribe's\n") % what
 
 const STYLE_WORDS := ["", "hide", "mud & thatch", "timber & stone"]
@@ -1415,7 +1422,7 @@ func _refresh_building(s) -> void:
 	var t := "[font_size=20][color=#ffd36b]%s[/color][/font_size]\n" % tr(sd["name"])
 	if ours: t += "[color=#b8a888]%s[/color]\n" % (tr("In %s") % sim.settlement_name(sim.settlement_of(s.pos)))
 	var fam = sim.soc.owner_of(s) if ours else null
-	if fam != null: t += "[color=#%s]■[/color] [color=#ffe9a0]%s[/color]\n" % [Color(fam.color).to_html(false), tr("Belongs to %s's family") % tr(fam.name)]
+	if fam != null: t += "[color=#%s]■[/color] [color=#ffe9a0]%s[/color]\n" % [Color(fam.color).to_html(false), tr("Belongs to %s's family") % _name_link(fam.id, tr(fam.name))]
 	elif ours and sim.soc.is_private(s.type) and s.built: t += "[color=#8a7a60]%s[/color]\n" % tr("Nobody's own: the tribe's")
 	else:
 		var cl: Dictionary = sim.rivals.clans.get(s.owner.trim_prefix("rival:"), {})
@@ -1430,14 +1437,14 @@ func _refresh_building(s) -> void:
 		if s.built: t += tr("Strength: %d/%d") % [roundi(s.hp), roundi(s.max_hp)] + "\n"
 		elif s.breached: t += "[color=#ff9b8a]%s[/color]\n" % (tr("Broken through: rebuilt once the stores can pay for it") if not s.paid else tr("Broken through: the builders are putting it back"))
 	if sd.has("cap") and ours:
-		var who: Array = sim.living().filter(func(u): return u.bed_id == s.id).map(func(u): return tr(u.name))
+		var who: Array = sim.living().filter(func(u): return u.bed_id == s.id).map(func(u): return _name_link(u.id, tr(u.name)))
 		t += tr("Beds: %d") % sd["cap"] + ("  ·  " + tr("Sleeping here: %s") % ", ".join(who) if not who.is_empty() else "") + "\n"
-		var home_of: Array = sim.living().filter(func(u): return u.home_id == s.id).map(func(u): return tr(u.name))
+		var home_of: Array = sim.living().filter(func(u): return u.home_id == s.id).map(func(u): return _name_link(u.id, tr(u.name)))
 		if not home_of.is_empty() and sim.soc.is_home(s.type): t += tr("Home of: %s") % ", ".join(home_of) + "\n"
 	if s.decor > 0: t += tr("Painted decorations: %d") % s.decor + "\n"
-	var workers: Array = sim.living().filter(func(u): return u.job.get("struct_id", -1) == s.id).map(func(u): return tr(u.name))
+	var workers: Array = sim.living().filter(func(u): return u.job.get("struct_id", -1) == s.id).map(func(u): return _name_link(u.id, tr(u.name)))
 	if not workers.is_empty(): t += tr("At work: %s") % ", ".join(workers) + "\n"
-	bld_text.text = t
+	if bld_text.text != t: bld_text.text = t # (only when it changed: a click on a name isn't lost to a refresh)
 	# actions: rebuilt only when what is possible changes
 	var acts: Array = []
 	if ours and s.built and not s.reno:

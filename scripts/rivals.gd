@@ -381,7 +381,7 @@ func on_villager_killed(u, killer) -> void:
 	note(killer.clan, "killed_ours", [u.name])
 	for o in sim.living():
 		if o.pos.distance_to(u.pos) < 400 or o.home == u.home:
-			sim.remember(o, tr("saw %s killed by the %s on Day %d") % [tr(u.name), tr(c["name"]), sim.day()], 8, "loss")
+			sim.remember(o, tr("saw %s killed by the %s on Day %d") % [tr(u.name), tr(c["name"]), sim.day()], 8, "loss", [u])
 
 ## Food stolen by a raider standing in an undefended village.
 func steal(p: E.Predator) -> void:
