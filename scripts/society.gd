@@ -1064,8 +1064,20 @@ func _spread() -> Array:
 	for f in sim.fam.households():
 		tot += maxf(0.0, f.purse)
 		n += 1
-	_cache_spread = [gini(), tot / maxf(1.0, float(n))]
+	_cache_spread = [gini(), tot / maxf(1.0, float(n)), tot / maxf(1.0, float(_grown_ups()))]
 	return _cache_spread
+
+## What u's family holds per grown member (the share of the purse that is, in effect, theirs).
+func purse_per_head(u: E.Unit) -> float:
+	var f = sim.fam.of(u)
+	return f.purse / float(_grown_in(f))
+
+func _grown_in(f: E.Family) -> int:
+	if f.members.size() <= 1: return 1
+	var n := 0
+	for m in sim.fam.living_members(f):
+		if m.role != "child": n += 1
+	return maxi(1, n)
 
 # ------------------------------------------------------------------ methods found by necessity (phase 2)
 ## How short each need is now, 0 (covered) to 1 (not at all): 1 - B(coverage). Kept a second.
@@ -1097,12 +1109,13 @@ func necessity(t: Dictionary) -> float:
 
 # ------------------------------------------------------------------ households, stage 5: the consequences (§15.6)
 ## How far envy lowers u's spirits (consequences.envy.morale at the bottom): in proportion to
-## how far their purse is below the mean. Nothing while households keep nothing (a band).
+## how far their family's purse per grown member is below the tribe's per grown-up. Nothing
+## while households keep nothing (a band).
 func envy(u: E.Unit) -> float:
 	if u.role == "child" or keep_now() <= 0.0: return 0.0
-	var mean := float(_spread()[1])
+	var mean := float(_spread()[2])
 	if mean <= 0.0: return 0.0
-	return float(S["consequences"]["envy"]["morale"]) * clampf(1.0 - purse_of(u) / mean, 0.0, 1.0)
+	return float(S["consequences"]["envy"]["morale"]) * clampf(1.0 - purse_per_head(u) / mean, 0.0, 1.0)
 
 ## The Gini's weight on what the tribe feels and needs: 0 while households keep nothing.
 func spread_gini() -> float:
@@ -1170,7 +1183,7 @@ func _patronage(dt: float) -> void:
 	rich.sort_custom(func(a, b): return purse_of(a) > purse_of(b) or (purse_of(a) == purse_of(b) and a.id < b.id))
 	var m = rich[0]
 	var sk := _best_skill(m)
-	var poor: Array = grown.filter(func(u): return u != m and not masters.has(u.id) and not patrons.has(u.id) and u.lv(sk) + int(pc["gap"]) <= m.lv(sk))
+	var poor: Array = grown.filter(func(u): return u != m and u.family_id != m.family_id and not masters.has(u.id) and not patrons.has(u.id) and u.lv(sk) + int(pc["gap"]) <= m.lv(sk))
 	if poor.is_empty(): return
 	poor.sort_custom(func(a, b): return purse_of(a) < purse_of(b) or (purse_of(a) == purse_of(b) and a.id < b.id))
 	var p = poor[0]
@@ -1184,10 +1197,23 @@ func _best_skill(u: E.Unit) -> String:
 		if u.lv(k) > u.lv(best): best = k
 	return best
 
-## The spread of the purses, 0 (all alike) to 1 (one holds all): the Gini of the grown-ups'.
+## The spread of the purses, 0 (all alike) to 1 (one holds all): the Gini of the families'
+## (the households with a grown member).
 func gini() -> float:
 	var xs: Array = []
 	for f in sim.fam.households(): xs.append(maxf(0.0, f.purse))
+	return gini_of(xs)
+
+## The spread per head: each grown-up counted with their family's purse per grown member.
+func gini_per_head() -> float:
+	var xs: Array = []
+	for f in sim.fam.households():
+		var k := _grown_in(f)
+		for i in k: xs.append(maxf(0.0, f.purse) / float(k))
+	return gini_of(xs)
+
+## The Gini of the numbers xs (0 for fewer than two).
+func gini_of(xs: Array) -> float:
 	var n := xs.size()
 	if n < 2: return 0.0
 	xs.sort()
@@ -2040,7 +2066,7 @@ func summary() -> Dictionary:
 	return {"level": level(), "weights": last.duplicate(), "rates": rate.duplicate(), "income": income.duplicate(), "horizon_days": horizon().size(),
 		"standard": standard(), "wealth": wealth(), "output_per_head": output_per_head(),
 		"prices": market.duplicate(), "shortfalls": shortfalls().duplicate(),
-		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini(), "wage": wage(),
+		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini(), "gini_per_head": gini_per_head(), "families": sim.fam.households().size(), "wage": wage(),
 			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size(), "goods": _goods_summary(), "apprentices": patrons.size(), "standing": _standing_counts()},
 		"coverage": {"comfort": comfort_coverage(), "spirit": spirit_coverage(), "order": order_coverage(), "safety": safety_coverage(), "tools": coverage_of("tools"), "cloth": coverage_of("cloth")},
 		"food_security": food_security()}

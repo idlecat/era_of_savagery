@@ -6748,10 +6748,34 @@ func test_families() -> void:
 	var people: Array = sim.living()
 	check(people.all(func(u): return u.family_id == u.id and sim.fam.of(u).members == [u.id] and sim.fam.of(u).head_id == u.id), "every founder heads a family of one, with their own id")
 	check(sim.fam.list.size() == sim.units.size(), "one family a person (%d, %d)" % [sim.fam.list.size(), sim.units.size()])
+	var orphan = sim.folk.make_child("Tam", null)
+	sim.units.append(orphan)
+	sim.tick(0.05)
+	check(orphan.family_id == orphan.id and sim.fam.of(orphan).founded_t > 0.0, "a child with no parent founds a family at the next tick")
+	# step 2: born into the parent's family
 	var kid = sim.folk.make_child("Kesh", people[0])
 	sim.units.append(kid)
 	sim.tick(0.05)
-	check(kid.family_id == kid.id and sim.fam.of(kid).founded_t > 0.0, "a newborn founds a family at the next tick")
+	var f0 = sim.fam.of(people[0])
+	check(kid.family_id == f0.id and f0.members == [people[0].id, kid.id] and sim.fam.list.size() == sim.units.size() - 1, "a newborn is born into the parent's family")
+	check(sim.life.kin(kid, people[0]) and sim.fam.households().count(f0) == 1, "kin, and still one household")
+	people[0].calling = {"potter": 40.0}
+	kid.born_t = -1e6
+	sim.folk.come_of_age(kid)
+	check(absf(float(kid.calling.get("potter", 0.0)) - 40.0 * float(sim.fam.C["calling_share"])) < 1e-6, "coming of age, a share of the parent's calling (%s)" % str(kid.calling))
+	# the parent is drawn first from families with room at home
+	var housed = people[5]
+	var hut = sim.structures.filter(func(x): return x.type == "hut" and sim.ours(x) and x.built)[0]
+	for o in sim.living():
+		if o.home_id == hut.id: o.home_id = -1
+	hut.household = sim.fam.of(housed).id
+	housed.home_id = hut.id
+	var cands: Array = [people[6], housed, people[7]]
+	var hits := 0
+	for i in 600:
+		if sim.fam.pick_parent(cands) == housed: hits += 1
+	var want := float(sim.fam.C["births"]["room"]) / (float(sim.fam.C["births"]["room"]) + 2.0)
+	check(absf(hits / 600.0 - want) < 0.07, "a parent whose family has room at home is drawn more often (%.2f, ~%.2f)" % [hits / 600.0, want])
 	var newcomers: Array = sim.folk.add_family(1, "")
 	check(sim.fam.of(newcomers[0]).origin == "newcomer", "a newcomer's family says so")
 	# the money is the family's
@@ -6779,9 +6803,39 @@ func test_families() -> void:
 	check(fc.ended_t >= 0.0 and fc.end_cause == "died out" and not sim.fam.alive(fc), "a family ends when its last member dies (%s)" % fc.end_cause)
 	sim.kill_unit(a, null)
 	sim.fam.settle_ended()
-	check(sim.fam.alive(fa) and sim.fam.head(fa) == b, "a family with a member left goes on, and they speak for it")
+	check(sim.fam.alive(fa) and sim.fam.head(fa) == b and fa.head_id == b.id, "a family with a member left goes on, and the next speaks for it")
+	# the next head: the ablest grown member, not a child
+	var g1 = sim.folk.make_child("Ash", b)
+	var g2 = sim.folk.make_child("Bry", b)
+	sim.units.append(g1)
+	sim.units.append(g2)
+	g1.role = ""
+	g2.role = ""
+	g2.title = "Steward"
+	var kid2 = sim.folk.make_child("Cub", b)
+	sim.units.append(kid2)
+	for k in g1.skills: g1.skills[k]["lv"] = 0
+	for k in g2.skills: g2.skills[k]["lv"] = 0
+	sim.kill_unit(b, null)
+	sim.fam.settle_ended()
+	check(fa.head_id == g2.id, "a new head: the one with an office (%d, %d)" % [fa.head_id, g2.id])
+	# an ended family's purse passes to its members' kin, and the chronicle tells it
+	var lone = sim.folk.make_child("Dov", g1)
+	sim.units.append(lone)
+	var fl = sim.fam.found(lone) # (a branch of its own, by hand: step 3's splits)
+	check(not lone in sim.fam.living_members(fa), "one who founds a family of their own is no longer of the old one")
+	var lone2 = sim.folk.make_child("Eli", lone) # (born into it: a house of two)
+	sim.units.append(lone2)
+	fl.purse = 30.0
+	var fa_p: float = fa.purse
+	sim.kill_unit(lone2, null)
+	sim.kill_unit(lone, null)
+	sim.fam.settle_ended()
+	check(not sim.fam.alive(fl) and absf(fa.purse - fa_p - 30.0) < 1e-6 and fl.purse == 0.0, "an ended family's purse passes to its kin's family (%.1f)" % (fa.purse - fa_p))
+	check(sim.log_lines.any(func(l): return "has died out" in str(l["text"])), "the chronicle tells the end of a house")
+	check(sim.soc.summary()["households"].has("gini_per_head"), "the spread is read per family and per head")
 	var sm: Dictionary = sim.fam.summary()
-	check(int(sm["ended"]) == 2 and int(sm["living"]) == sim.fam.list.size() - 2 and not (sm["largest"] as Array).is_empty() and (sm["largest"] as Array).size() <= 5, "a game master reads the families (%d living, %d ended)" % [sm["living"], sm["ended"]])
+	check(int(sm["ended"]) >= 2 and int(sm["living"]) == sim.fam.list.size() - int(sm["ended"]) and not (sm["largest"] as Array).is_empty() and (sm["largest"] as Array).size() <= 5, "a game master reads the families (%d living, %d ended)" % [sm["living"], sm["ended"]])
 	# saved, and an old save converted
 	var data: Dictionary = SaveGame.encode(sim)
 	var sim2 = _new_sim()

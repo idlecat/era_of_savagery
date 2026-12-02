@@ -2,17 +2,23 @@
 ## purse, the goods and the homes (E.Structure.household holds a family's id); the person
 ## keeps everything that is theirs as a person and still chooses their own work.
 ##
-## Step 1 (families.md §6): families of one. Every person founds a family of their own when
-## they join the tribe (founders, newcomers, the newborn), so every rule reads the same
-## numbers as when the person was the household. A family's id is its founder's id, which no
-## other family can have: the tie-breaks by id and the standing kept by id stay as they were.
-## Births into a family, splits and leaving together are the next steps.
+## Step 1 (families.md §6): every founder and newcomer founds a family of their own; a
+## family's id is its founder's id, which no other family can have.
+## Step 2: a child is born into its parent's family (the parent drawn first from families
+## whose own home has room, config/families.json births), takes a share of the parent's
+## calling when it comes of age, a new head is chosen when the head dies or leaves, and a
+## family whose last member is gone ends, its purse passing to its members' kin. Splits and
+## leaving together are the next steps.
 ##
 ## Families are founded in the order of sim.units by ensure() (at the start of every tick,
 ## and before any question about a person), so the founding order is the people's.
 extends RefCounted
 
 const E = preload("res://scripts/entities.gd")
+const Config = preload("res://scripts/config.gd")
+const D = preload("res://scripts/data.gd")
+
+var C: Dictionary = Config.load_cfg("families")
 
 var sim
 var list: Array = [] # every family, ended ones too, in the order they were founded
@@ -33,8 +39,9 @@ func ensure() -> void:
 		if u.family_id < 0 or by_id(u.family_id) == null: found(u)
 
 ## Found a family of one for u (its founder and head) and return it. u leaves the family it
-## had, if any.
+## had, if any (it chooses a new head if u was its head).
 func found(u: E.Unit, origin := "") -> E.Family:
+	var old: E.Family = by_id(u.family_id) if u.family_id >= 0 else null
 	var f := E.Family.new()
 	f.id = u.id if by_id(u.id) == null else sim.uid() # (the founder's id; a fresh one if theirs is taken)
 	f.name = u.name
@@ -47,6 +54,7 @@ func found(u: E.Unit, origin := "") -> E.Family:
 	u.family_id = f.id
 	list.append(f)
 	_cache_by_id[f.id] = f
+	if old != null and old.head_id == u.id and alive(old): succession(old)
 	return f
 
 ## After a saved game is read in: the lookup tables are of the world it replaced.
@@ -75,7 +83,7 @@ func living_members(f: E.Family) -> Array:
 	var out: Array = []
 	for id in f.members:
 		var u = sim.unit_by_id(int(id))
-		if u != null and not u.dead: out.append(u)
+		if u != null and not u.dead and u.family_id == f.id: out.append(u) # (one who has gone to another family stays in the list, not in the family)
 	return out
 
 ## Whether f still has a living member.
@@ -83,7 +91,7 @@ func alive(f: E.Family) -> bool:
 	if f == null or f.ended_t >= 0.0: return false
 	for id in f.members:
 		var u = sim.unit_by_id(int(id))
-		if u != null and not u.dead: return true
+		if u != null and not u.dead and u.family_id == f.id: return true
 	return false
 
 ## Who speaks for f: its head while they live, else its first living member, else (an ended
@@ -109,18 +117,119 @@ func update(dt: float) -> void:
 	_t = 0.0
 	settle_ended()
 
-## Mark the families whose last member has died or left as ended (once). Returns how many.
+## Mark the families whose last member has died or left as ended (once), and give a family
+## whose head is gone a new one. Returns how many ended.
 func settle_ended() -> int:
 	var n := 0
 	for f in list:
-		if f.ended_t >= 0.0 or alive(f): continue
-		_end(f, head(f))
-		n += 1
+		if f.ended_t >= 0.0: continue
+		var ms := living_members(f)
+		if ms.is_empty():
+			_end(f, head(f))
+			n += 1
+			continue
+		var h = sim.unit_by_id(f.head_id)
+		if h == null or h.dead: succession(f, ms)
 	return n
+
+## The member who speaks for f after its head (config/families.json head): the grown member
+## with the highest score, ties to who joined first; only children left, the first of them.
+func next_head(f: E.Family, ms: Array = []) -> E.Unit:
+	if ms.is_empty(): ms = living_members(f)
+	var hc: Dictionary = C["head"]
+	var best: E.Unit = null
+	var best_s := -INF
+	for u in ms:
+		if u.role == "child": continue
+		var sc := 0.0
+		for k in u.skills: sc += float(u.lv(k)) * float(hc["per_level"])
+		if u.title != "": sc += float(hc["office"])
+		if u.career != "": sc += float(hc["career"])
+		if sc > best_s: # (strictly: a tie stays with who joined first)
+			best = u
+			best_s = sc
+	if best == null and not ms.is_empty(): best = ms[0]
+	return best
+
+## A new head for f (its head died or left).
+func succession(f: E.Family, ms: Array = []) -> E.Unit:
+	var h := next_head(f, ms)
+	if h == null: return null
+	f.head_id = h.id
+	f.history.append({"t": sim.time, "what": "head", "who": h.id})
+	return h
 
 func _end(f: E.Family, last: E.Unit) -> void:
 	f.ended_t = sim.time
 	f.end_cause = "left" if last != null and last.gone else "died out"
+	f.history.append({"t": sim.time, "what": "ended"})
+	var heir := heir_of(f)
+	if f.purse > 0.0:
+		if heir != null:
+			heir.purse += f.purse
+			heir.history.append({"t": sim.time, "what": "inherited", "from": f.id})
+		else: sim.soc.public_purse += f.purse
+		f.purse = 0.0
+	if f.members.size() < int(C["end"]["chronicle_min"]) or last == null: return
+	var nm: String = sim.tr(f.name)
+	var line: String = (sim.tr("The house of %s has left the tribe.") if f.end_cause == "left" else sim.tr("The house of %s has died out.")) % nm
+	var hh = head(heir) if heir != null else null
+	if hh != null: line += " " + sim.tr("What it had passes to the house of %s.") % sim.tr(heir.name)
+	sim.add_log(line, "story", [hh] if hh != null else [])
+
+## Who inherits from f when it ends: the living family of the first living kin of its members,
+## in the order they joined (kin by id within each), else null (the commons).
+func heir_of(f: E.Family) -> E.Family:
+	for id in f.members:
+		var m = sim.unit_by_id(int(id))
+		if m == null: continue
+		var kin: Array = sim.life.kin_of(m)
+		kin.sort_custom(func(a, b): return a.id < b.id)
+		for k in kin:
+			var kf := of(k)
+			if kf != f and alive(kf): return kf
+	return null
+
+## u joins family f (born into it, or an explicit act: adoption, a game master). They leave
+## the family they had; a family left empty ends at its next settling.
+func join(u: E.Unit, f: E.Family) -> void:
+	if f == null: return
+	var old: E.Family = by_id(u.family_id) if u.family_id >= 0 else null
+	if old == f: return
+	if old != null and old.head_id == u.id:
+		var rest: Array = living_members(old).filter(func(m): return m != u)
+		if not rest.is_empty():
+			u.family_id = f.id # (first, so they aren't their old family's next head)
+			succession(old, rest)
+	u.family_id = f.id
+	if not u.id in f.members: f.members.append(u.id)
+
+## Who a child is born to, from the grown-ups who may be its parent (config/families.json
+## births): a parent whose family's own home has a free bed is `room` times as likely.
+func pick_parent(parents: Array) -> E.Unit:
+	if parents.is_empty(): return null
+	var room := float(C["births"]["room"])
+	var lives: Dictionary = sim.soc.residents()
+	var ws: Array = []
+	var tot := 0.0
+	for u in parents:
+		var h: E.Structure = sim.soc.home_owned(u)
+		var w := room if h != null and int(lives.get(h.id, 0)) < int(D.STRUCTURES[h.type].get("cap", 0)) else 1.0
+		ws.append(w)
+		tot += w
+	var r := randf() * tot
+	for i in parents.size():
+		r -= float(ws[i])
+		if r < 0.0: return parents[i]
+	return parents[-1]
+
+## A child who comes of age takes a share of their parent's calling (config/families.json
+## calling_share).
+func on_come_of_age(u: E.Unit) -> void:
+	var p = sim.unit_by_id(u.parent_id) if u.parent_id >= 0 else null
+	if p == null: return
+	var k := float(C["calling_share"])
+	for c in p.calling: u.calling[c] = float(u.calling.get(c, 0.0)) + float(p.calling[c]) * k
 
 ## Book `amount` into f's ledger for member u (what they brought in; negative: spent on them).
 func note_brought(f: E.Family, u: E.Unit, amount: float) -> void:

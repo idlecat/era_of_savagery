@@ -298,6 +298,7 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 	soc["tools"] = {"stock": float(sim.stock.get("tools", 0.0)), "cov": sim.soc.coverage_of("tools") if sim.soc.can_make("tools") else -1.0,
 		"mult": sim.soc.tool_mult("food"), "makers": sim.living().filter(func(u): return u.career == "toolmaker").size()}
 	r["society"] = soc
+	r["families"] = _families(sim)
 	_day_sample(sim, soc, daily)
 	r["daily"] = daily
 	r["structure"] = _structure(sim, daily, r)
@@ -639,6 +640,15 @@ func _society(sim, soc: Dictionary) -> void:
 				src = "field:" + (s.type if s else "?")
 			soc["src"][src] = float(soc["src"].get(src, 0.0)) + 1.0
 
+## The families at a game's end (docs/families.md §6): how many households, their mean size,
+## the largest's share of the people, the Gini over families and per head.
+func _families(sim) -> Dictionary:
+	var hs: Array = sim.fam.households()
+	var n: int = sim.living().size()
+	var big := 0
+	for f in hs: big = maxi(big, sim.fam.living_members(f).size())
+	return {"n": hs.size(), "size": float(n) / maxf(1.0, hs.size()), "largest": float(big) / maxf(1.0, n), "gini": sim.soc.gini(), "gini_head": sim.soc.gini_per_head()}
+
 ## The society report: per policy, a grown-up's day, the share of hands per need and food
 ## per hand-day by source, against what the calculator (tools/society_calc.gd) predicts.
 func _society_report(rows: Array, pols: Array) -> void:
@@ -668,6 +678,13 @@ func _society_report(rows: Array, pols: Array) -> void:
 		var per := func(k: String) -> float: return float(st.get(k, 0.0)) / maxf(1.0, adult_days)
 		var jobs_s := float(st.get("walk", 0.0)) + float(st.get("work", 0.0))
 		print("  %s: %.0f people on average, %.0f grown-ups" % [pid, pop_s / maxf(1.0, secs), adult_s / maxf(1.0, secs)])
+		var fm: Array = rs.map(func(r): return r.get("families", {})).filter(func(x): return not x.is_empty())
+		if not fm.is_empty():
+			var avg := func(k: String) -> float:
+				var t := 0.0
+				for x in fm: t += float(x[k])
+				return t / fm.size()
+			print("    families at the end: %.0f households of %.1f on average, the largest %.0f%% of the people; Gini %.2f over families, %.2f per head" % [avg.call("n"), avg.call("size"), 100.0 * avg.call("largest"), avg.call("gini"), avg.call("gini_head")])
 		print("    a grown-up's day (s of 90): asleep %.0f, meals %.0f, idle %.0f, walking at work %.0f, at work %.0f (h); the walk %.0f%% of work time" %
 			[per.call("asleep"), per.call("meal"), per.call("idle"), per.call("walk"), per.call("work"), 100.0 * float(st.get("walk", 0.0)) / maxf(1.0, jobs_s)])
 		var parts: Array = []

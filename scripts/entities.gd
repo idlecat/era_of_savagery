@@ -136,7 +136,7 @@ class Family:
 	var name: String = "" # the founder's name (an id, shown via tr())
 	var founder_id: int = -1
 	var head_id: int = -1 # who speaks for it now
-	var members: Array = [] # ids of everyone who has belonged to it, in the order they joined (the living: families.living_members())
+	var members: Array = [] # ids of everyone who has belonged to it, in the order they joined (who still does and lives: families.living_members())
 	var purse: float = 0.0 # what it has kept of its members' work (society.gd, households stage 2: a claim on the commons)
 	var goods: Dictionary = {} # good id -> how much of it the family owns (tools, cloth, pots; worn by its members' use: households stage 4)
 	var brought: Dictionary = {} # member id -> what they brought into the purse, less what was spent on them alone (the ledger: docs/families.md §4.5)
@@ -145,7 +145,7 @@ class Family:
 	var founded_t: float = 0.0
 	var ended_t: float = -1.0 # when its last member died or left (-1: it lives)
 	var end_cause: String = "" # "died out", "left" ("" while it lives)
-	var history: Array = [] # [{t, text}] short records: founded, an inheritance...
+	var history: Array = [] # [{t, what, ...}] short records: "head" (who), "inherited" (from), "ended"
 
 class Predator:
 	var id: int

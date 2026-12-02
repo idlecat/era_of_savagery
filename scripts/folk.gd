@@ -109,6 +109,7 @@ func make_child(nm: String, parent: E.Unit) -> E.Unit:
 	u.role = "child"
 	u.born_t = sim.time
 	u.parent_id = parent.id if parent else -1
+	if parent: sim.fam.join(u, sim.fam.of(parent)) # (born into the parent's family)
 	u.hunger = 90.0
 	sim.life.on_birth(u) # (a new family line, kin to its parent's)
 	return u
@@ -167,6 +168,7 @@ func come_of_age(u: E.Unit) -> void:
 	if sim.evo.has_trad("warrior_initiation"):
 		u.skills["combat"]["lv"] += 1
 		sim.ranks.levelled()
+	sim.fam.on_come_of_age(u) # (a share of the parent's calling)
 	sim.remember(u, tr("came of age before the whole tribe on Day %d") % sim.day(), 7)
 	sim.add_log(tr("%s comes of age. The tribe gathers at the fire to welcome a new grown member.") % tr(u.name), "story", [u])
 	sim.popup(u.pos + Vector2(0, -30), tr("%s comes of age!") % tr(u.name), Color("#ffd6f0"), true)

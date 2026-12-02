@@ -3431,7 +3431,7 @@ func _update_births(dt: float) -> void:
 			var nm := new_name()
 			var parents: Array = living().filter(func(o): return o.role == "" and residents_of(settlement_of(o.home)).size() < beds_at(settlement_of(o.home))) # (born where there is a bed)
 			if parents.is_empty(): parents = living().filter(func(o): return o.role == "" and o.home.distance_to(D.VILLAGE) < 60)
-			var u: E.Unit = folk.make_child(nm, parents.pick_random() if not parents.is_empty() else null)
+			var u: E.Unit = folk.make_child(nm, fam.pick_parent(parents)) # (born into the parent's family: families with room at home first)
 			remember(u, tr("was born beside the tribal bonfire on Day %d") % day(), 5)
 			folk.lift(float(cb["mood"]))
 			units.append(u)

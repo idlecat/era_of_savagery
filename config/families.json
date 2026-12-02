@@ -1,0 +1,19 @@
+{
+ "_doc": "Families (scripts/families.gd, docs/families.md): a person is one life, a family is many. The family owns the purse, goods and homes; each member still chooses their own work.",
+ "births": {
+  "_doc": "Who a child is born to (sim._update_births through families.pick_parent()): every grown-up with a bed at their settlement may be the parent, a parent whose family's own home has a free bed `room` times as likely. So families with homes grow, and growth follows wealth (1: no preference).",
+  "room": 3.0
+ },
+ "head": {
+  "_doc": "Who speaks for a family when its head dies or leaves (families.succession()): the grown member with the highest score, per_level for each skill level, `office` for an office held (Steward, War Chief), `career` for a trade lived by; ties go to who joined first. Only children left: the first of them.",
+  "per_level": 1.0,
+  "office": 10.0,
+  "career": 3.0
+ },
+ "calling_share": 0.5,
+ "_calling_share": "A child who comes of age starts with this share of their parent's calling (careers.json): a potter's child leans toward pottery but still chooses work by price.",
+ "end": {
+  "_doc": "When a family's last member dies or leaves, its purse goes to the family of the first living kin of its members (in the order they joined), else to the public purse. The chronicle tells the end of a family that had at least `chronicle_min` members.",
+  "chronicle_min": 2
+ }
+}

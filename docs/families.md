@@ -301,6 +301,35 @@ unchanged) and the metrics (where it should move).
    home); children take a share of the calling; heads and succession; the end of a family
    and its inheritance. The games change. Metrics: growth, the Gini over families and per
    head, famine, the balance canary.
+   *Built 2026-12-02* (`families.gd`: `join`, `pick_parent`, `next_head`/`succession`,
+   `heir_of`, `on_come_of_age`; `config/families.json`; `test_families`). As built:
+   - The parent is drawn from those who could be parents before (grown, with a bed at
+     their settlement), with weight `births.room` (3) when their family's own home has a
+     free bed.
+   - One who founds a family of their own stays in the old family's `members` list but
+     is no longer in it: `living_members()` and `alive()` check `u.family_id`.
+   - The head's score is skill levels, an office and a career, from `families.json`.
+     Succession is written to `history` and doesn't go to the chronicle.
+   - An ended family's purse goes to the family of its members' first living kin, else to
+     the public purse. Its homes pass by the inheritance rule that already existed. The
+     chronicle tells the end of a house of two or more.
+   - Envy now compares the purse per grown member with the tribe's per grown-up.
+     `soc.gini_per_head()` and `summary().households.families` were added, and
+     `tools/metrics.gd` prints a families line in its society report.
+   - No apprentice is taken from the master's own family.
+   - Measured, 6 seeds × 30 days, old build (step 1) against this one. Steward: 45.3
+     people at the end on average against 44.5, deaths 1.2 against 1.0, famine 33% in
+     both. Households policy: 52.0 against 45.0. That gap is mostly one seed: seed 1 ended
+     at 74 people before and 47 now; without it, 47.6 against 45.0. Deaths 2.0 against
+     2.3, famine 0% in both.
+   - At day 30, steward: 19 households of 2.4 people, the largest holding 18% of the
+     people, Gini 0.10 over families and 0.10 per head. Households policy: 16 households
+     of 2.8, the largest 19%, Gini 0.32 over families and 0.25 per head. Families that
+     earn more also grow larger, so their wealth is spread over more heads.
+   - The balance canary had already drifted before this step: 8 metrics moved on the
+     step-1 build, 7 on this one, nearly the same ones. The baseline is refreshed.
+   - Without splits (step 3), every birth goes into an existing family. The largest
+     family's share is what step 3 has to hold down in a 120-day game.
 3. **Splits and leaving.** Branches by crowding and bonds; a family leaves together.
    Metrics: the number of families over a 120-day city game, the largest family's share.
    That share should stay well below half; if it doesn't, tune the split.

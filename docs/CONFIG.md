@@ -281,6 +281,15 @@ Finds are noticed by chance (`sim.find_chance(u, id)`, checked twice a second fo
 
 `seek`: the **search quest** (a Task Contract of kind `"seek"`): the kinds of place each group is looked for in (`forest`, `meadow`, `riverbank`, `hills`, `volcano`; the game picks up to `places` real places of those kinds, nearest first, and the leader chooses), `days` the search may last (`secs_per_day` of searching each), the `radius` the crew roams, and `crew_max`. The crew's finds are tallied on the contract (`flags.found`) and reported when it ends.
 
+## families.json
+
+The families (`scripts/families.gd`, `docs/families.md`). A family owns the purse, the goods and the homes; each member still chooses their own work.
+
+- `births.room`: how much likelier a parent is when their family's own home has a free bed (`families.pick_parent()`, called by `sim._update_births`). Every grown-up with a bed at their settlement may be the parent; 1 means no preference.
+- `head`: who speaks for a family when its head dies or leaves (`families.succession()`): the grown member with the highest score, `per_level` for each skill level, `office` for an office held, `career` for a trade lived by; a tie goes to whoever joined first.
+- `calling_share`: the share of the parent's calling (`careers.json`) a child starts with on coming of age.
+- `end.chronicle_min`: the chronicle tells the end of a family that had at least this many members. The purse of a family that ends goes to the family of its members' first living kin, else to the public purse.
+
 ## society.json
 
 The parameters of the society model ([society.md](society.md) §12): the working day's time
