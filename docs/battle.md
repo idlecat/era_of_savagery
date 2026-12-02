@@ -79,7 +79,8 @@ Side     {coalition (a clan's band or a coalition of them; "ours"), commander_id
           groups: [ids], reserve: [group ids], breaks (B), fallen (F), n0, anchor}
           (resolve is computed from B, F and n0: §3.9; it is not stored)
 Group    {id, side, members: [ids], leader_id, formation, front: {at, n}, cohesion, morale,
-          tactic, state (formed | withdrawing | broken | gone), rallies, broke_why}
+          tactic, state (formed | withdrawing | broken | gone), rallies, losses: [{t, cause, amount}],
+          broke_why, parent (for a rear guard)}
 fighter  kept in the battle (not on the entity): {group, state: in | back | routed | out,
           stamina, slot, stagger_guard}
 ```
@@ -128,7 +129,15 @@ is hostile to theirs. They join their own coalition's side, which is created if 
 fighter strikes only members of sides hostile to theirs. A side with no hostile side in the
 battle (a neutral that wandered in) is not a side: it is never created. With three sides, each
 side's foes are the sides hostile to it, the tide bar shows all of them, and the battle ends when
-no two **hostile** sides both have fighters within `leave_r`.
+there is **no pair of fighters, from any two sides that are hostile to each other, within
+`leave_r` of one another**. Every pair of sides in the battle is checked, not only the pairs
+that came together.
+
+`hostile(a, b)` is a function of the unordered pair: `hostile(a, b) == hostile(b, a)` always
+(`test_battle_hostile` checks it over every kind of side). So no rule ever has to ask both ways,
+and a merge can bring two sides into one battle that never fight each other: ours against
+clan 1 merged with ours against clan 2 gives one battle of three sides. Clans 1 and 2 stand in
+it side by side and never strike each other, while each fights us.
 
 **Merging.** Two battles merge only when they **share a side** (the same coalition in both,
 which is nearly always `ours`) **and their fights touch**: a fighter of one battle is within
@@ -149,7 +158,10 @@ groups (§3.2), nothing is averaged: a group at 0.9 and a group at 0.2 stay what
 of fighters across the clusters within `merge_r`, for `split_secs` (10), splits in two. Each part
 keeps its own groups unchanged. The part with the older battle's commander keeps the id, and the
 other takes the next id. A side in both parts takes its counters (B, F, n0) into both, because
-resolve is the will of the whole side that has fought so far.
+resolve is the will of the whole side that has fought so far. Both parts keep the battle's `t0`
+(they are one fight that began then). Each takes as its `at0` the centre of its own groups at the
+moment of the split, so pursuit is measured from where **that** fight stands. Each keeps the log
+up to the split and writes its own after it.
 
 **Counting.** `n0` is everyone who has **ever** fought for the side, late joiners included,
 so `fallen / n0` stays a share of those who fought.
@@ -418,11 +430,17 @@ Three different ways to leave a fight:
   anyone in reach, with **no** free blow, and it loses cohesion for moving (§3.1) like any group
   that moves. Missiles, a faster pursuer, a ford on the way back or an enemy across the road all
   still cost it. A withdrawal reduces losses; it does not remove them.
-- **The rear guard** is a group of its own: when a group of more than 2 withdraws, its
-  `withdraw.rear_share` hardiest split off as a new group (formation `line`, tactic `hold`,
+- **The rear guard** is a group of its own: when a group of at least 4 withdraws,
+  `max(2, round(withdraw.rear_share × members))` of its hardiest split off as a new group (formation `line`, tactic `hold`,
   facing the enemy), so it has its own cohesion and morale and the rules need nothing special
   for it. It holds for `withdraw.rear_secs` (6), then withdraws itself toward the same anchor,
-  and it folds back into its parent group when within `rally.rally_r` of it. If the parent
+  and it **returns** to its parent group when within `rally.rally_r` of it. A return is not a
+  merge: the parent keeps its own morale and cohesion, and the rear guard's members simply take
+  places in it (filling gaps, §3.1), so a battered rear guard cannot drag a healthy parent down.
+  A rear guard returns only to a `formed` or `withdrawing` parent. If the parent is `broken`, the
+  rear guard goes on to the anchor and stands there as a group of its own until the parent has
+  rallied, then returns; if the parent is `gone`, the rear guard stays a group of its own. While
+  it holds, it is exempt from the `min_group` merge. If the parent
   reaches the anchor first, the rear guard's hold ends at once. If the parent breaks, the rear
   guard is a neighbour that broke (§3.2): it may hold, withdraw or break by its own state. If
   the rear guard breaks, the parent takes the same neighbour loss and its flank toward the
@@ -543,11 +561,19 @@ the gate if walled. Each candidate `p` is scored, the weights in `ground.score`:
 ```
 S(p) = w_front × frontage_advantage(p)   # how many of theirs can face how many of ours there: min(1, ours / their usable frontage) − min(1, ours / theirs in the open)
      + w_def   × defence(p)              # 1 − the product of the hearth and wall morale factors that apply at p
-     − w_walk  × walk(p)                 # our travel time to p over the band's time to it; a place they reach first scores −∞
+     − w_walk  × walk(p)                 # t_ours / t_band, in [0, 1): see below
      − w_bypass × bypass(p)              # how much of what we guard the band can reach without passing p, from 0 to 1
 ```
 
-Every term is in [0, 1] except the impossible case, so no term runs away. Farther is never
+`walk(p)` is defined so that it never divides by zero. First, a place is **ruled out** (not
+scored) when `t_ours ≥ t_band − ground.arrive_margin` (5 s): we would not be drawn up before they
+arrive. That includes a place both sides reach together, or the band is already at. Every place
+left has `t_band > t_ours + arrive_margin ≥ arrive_margin > 0`, so `walk = t_ours / t_band` is
+well defined and in [0, 1). If every candidate is ruled out, the line is drawn up where it stands
+(the old `_post`). The weights are all ≥ 0 (the config is checked and a negative weight is
+read as 0); the signs are in the formula, so a cost can never turn into a reward.
+
+Every term is in [0, 1], so no term runs away. Farther is never
 better for its own sake: distance only costs, through `walk` (a long walk) and `bypass` (a place
 far forward is easier to go round). The default spot scores 0 on every term, and anything that
 beats it is taken. That is how
@@ -608,8 +634,12 @@ Everything in §3 that holds state, written down once, in the form the implement
 | `broken` → `formed` | rallied (§3.5) | `rallies` += 1; morale = its threshold; cohesion from 0 toward its target |
 | `broken` → `gone` | `rally_max` reached, anchor overrun, or every member `out` | members go home / to the fire: `out` |
 
-`broke_why` names the largest of the group's morale losses over the `why_secs` (10) before it
-broke, from a fixed list: `losses`, `leader_fall`, `commander_fall`, `flanked`, `outnumbered`,
+Each group keeps a short list of its recent morale losses, `{t, cause, amount}`, with entries
+older than `why_secs` (10) dropped as new ones come. The amount is what was **paid**, after the
+per-second cap. A loss held over by the cap is paid out later under its own cause, first in,
+first out, so the list always adds up to what the morale actually fell. The list is saved.
+`broke_why` is the cause with the largest total in the list when the group breaks, ties by the
+order of the fixed list below. The causes are a fixed list: `losses`, `leader_fall`, `commander_fall`, `flanked`, `outnumbered`,
 `neighbour_broke`, `ragged` (the `loose_morale` part), `duel`. It is saved, it is in
 `summary()` and the aftermath ("their left broke, outnumbered"), and the lab counts it.
 
@@ -620,7 +650,8 @@ what happens to the groups' values:
 |---|---|---|
 | **join** | a new fighter takes the nearest `formed` group of their side within `join_r` (150) with room; otherwise a new group | the group keeps its morale and cohesion; the newcomer fills a place (the `gap` term) |
 | **split**: over `group_max`, or a rear guard, or a reserve detached by a tactic | the split-off part is chosen by rule (along the front: the members at the far end by their slot's place on the front; a rear guard: the hardiest; a reserve: those named) | the new group takes the parent's morale, cohesion and `rallies` **exactly** (a piece of a group at 0.6 is at 0.6); the parent keeps its own |
-| **merge**: a commander's `reinforce` folds a small group into another; a rear guard comes back within `rally_r` of its parent (§3.5); or a group falls below `min_group` (2) and a formed group of its side is within `join_r` | the smaller joins the larger | morale and cohesion: the mean of both, weighted by members `in`; `rallies`: the larger of the two |
+| **merge**: a commander's `reinforce` folds a small group into another, or a group falls below `min_group` (2) and a formed group of its side is within `join_r` (a holding rear guard is exempt) | the smaller joins the larger | morale and cohesion: the mean of both, weighted by members `in`; `rallies`: the larger of the two |
+| **return**: a rear guard reaches its formed or withdrawing parent (§3.5) | the rear guard's members join the parent | the parent's values are kept unchanged; the members fill places |
 | a group **breaks** | none: the broken group keeps its members | §above |
 
 - A broken group never merges with a formed one, and a routed fighter only ever rejoins **their
@@ -731,7 +762,7 @@ Reads the battle; changes nothing in the sim.
  "stamina": {"per_blow": 0.08, "regen": 0.05, "rest_regen": 0.25, "rest_gap": 30, "slow_below": 0.3, "slow_cd": 1.4},
  "command": {"score": {"rank": 1, "career": 2, "office": 2, "battles": 0.2}, "think_secs": [4, 10], "order_delay": [0.5, 3], "command_r": 300, "voice_r": 100, "succession_secs": 4, "refuse_below": 0.35},
  "tactics": [ ... ],
- "ground": {"score": {"w_front": 1, "w_def": 0.5, "w_walk": 0.7, "w_bypass": 1}, "ford_width": 60, "ford_slow": 0.6, "wood_slow": 0.8, "wood_cohesion": 0.6, "cover": 0.3},
+ "ground": {"score": {"w_front": 1, "w_def": 0.5, "w_walk": 0.7, "w_bypass": 1}, "arrive_margin": 5, "ford_width": 60, "ford_slow": 0.6, "wood_slow": 0.8, "wood_cohesion": 0.6, "cover": 0.3},
  "pursuit": {"pursue_r": 450},
  "duel": {"when": {"era": 2}, "chance": 0.35, "win": 0.2, "watch_r": 160, "max_secs": 20},
  "wounds": {"on": false, "down_below": 0.12, "bleed_secs": 40, "drag_speed": 0.6, "finish_chance": 0.3},
@@ -972,3 +1003,13 @@ from the combat score (§3.6). The ground score as a weighted sum in which dista
 tick-rate independence, group continuity, `back` round trips, separate fights not merging, the
 three-clans-and-wolves case, the blow contract, and break causes (§7). *Not taken*: a random
 stream per battle (§10).
+
+**Sixth review** (taken): the battle's end checks every pair of hostile sides, and `hostile()`
+is symmetric by definition and tested, so a merge can hold two sides that never fight each other
+(§3). A split battle keeps `t0`, takes its own `at0` and keeps the log up to the split (§3). The
+rear guard is at least 2 out of a group of at least 4, is exempt from the `min_group` merge while
+it holds, and **returns** to its parent without averaging, only to a formed or withdrawing
+parent, waiting at the anchor when the parent is broken (§3.5, §3.9). The ground score's `walk`
+rules out places we would not reach `arrive_margin` ahead of the band, so it never divides by
+zero, and the weights are non-negative (§3.7). `broke_why` is computed from a saved list of the
+losses actually paid, held-over losses keeping their cause (§3.9).
