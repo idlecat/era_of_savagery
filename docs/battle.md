@@ -1,6 +1,6 @@
 # Battle: dynamic, watchable, tunable
 
-Status: phases 1 and 2 built (`scripts/battle.gd`, `config/battle.json`, `tools/battle_lab.gd`); §12 and §13 record
+Status: phases 1-3 built (`scripts/battle.gd`, `config/battle.json`, `tools/battle_lab.gd`); §12-§14 record
 what the build changed from this design and what the lab measured. §11 records what each review
 changed. Builds on `warfare.gd` (the operation before contact:
 muster, scout, feint, strike), `hunt.gd` (band tactics against beasts), `threat.gd` (who is
@@ -421,8 +421,8 @@ flank_f  = 1 + flank × (1 − cohesion × formation.flank_resist) on a flanking
 - **Engagement capacity** replaces the hard gang-up cap. Round each target lie `k` **places**,
   equal arcs (`k = floor(2π × place_r / file_w)`, with `place_r` the target's radius plus a
   typical reach: about 6). A place is **closed** when one of the target's friends stands
-  within `file_w` of the target **in that arc**: by direction, so friends behind a man close the
-  places behind him and leave his front open. An attacker claims the open place nearest the
+  within `file_w` of the target **in that arc**: by direction, so friends behind a fighter close the
+  places behind them and leave their front open. An attacker claims the open place nearest the
   direction they come from, and only an attacker holding a place may strike (missiles need no
   place). At most `max_on_one` (3) places are ever open at once.
   - A fighter in a line has one or two open places (their front). One cut off has all of
@@ -1240,3 +1240,57 @@ order of movement shows again (25/67), since a step is twice as long. The game r
 - *Few deaths between lines* (0.1-0.6 a fight): the badly hurt step behind the second rank and
   are not reached. That is how a line is meant to work; the wounded (phase 6) will give them a
   fate.
+
+## 14. Build notes: phase 3
+
+What was built: commanders that think (every `think_secs`, shorter for a better one, and at
+once when a group breaks or a reserve arrives) and give each group the first tactic rule
+(`battle.json tactics`) whose conditions hold; orders that arrive `order_delay` later (none within
+`voice_r`). The verbs: `fight`, `commit` (a reserve thrown in), `hold` (stand at a post),
+`stand_off` (a rallied group held at the anchor, out of a fight it is losing), `flank` (round to
+the foe's side). Reserves (`add_reserve`; our War Chief's reserve at the stores joins a battle
+nearby). The War Chief's line holds its muster post inside a battle (it no longer runs out at the
+band). A game master's `battle.order()`. Commanders lead from the second rank of a line and keep to
+the middle of a crowd. The ground: no place round a foe stands in deep water; a line lays its
+slots only on walkable ground; **bodies take room** (no place where another fighter stands or has
+taken one, `body_r`) and **a line is a wall of bodies** (no place reached through the foe's own
+side: `_screened`), which is what makes a ford a chokepoint and a line something to be gone
+round. Woods cap cohesion; the dark costs the side that did not choose it. The War Chief will not
+meet a band worth much more in the open (`refuse_below`: the line holds at home) and holds the
+mouth of a ford on the band's way when the line can be there first (`warfare.gd _ford_post`).
+Battles that drift into two fights split. `test_battle_command` (three sides with no blow on an
+ally, splitting, orders, screening, water).
+
+**What the lab made us change:**
+
+| Change | Why |
+|---|---|
+| the War Chief's line holds its post in the battle (`hold`, post = its muster place) | the line charged out of the ford at the band the moment it came near, and the ford counted for nothing |
+| the line stands in the ford's mouth, not on the bank beyond (`ground.mouth`) | on the bank, the band came out of the ford onto land and spread round the line |
+| bodies take room, and a line screens the places behind it | people walk through each other: the band went through the gaps of the line and struck from behind; and two attackers crowded each man of ours |
+| a commander thinks at once on news (a break, a reserve), every 2-6 s otherwise | at 4-10 s a decision came after the fight it was for was over |
+| the odds count only groups in the fight | a reserve counted as already fighting, so it was never thrown in |
+| a commander leads from the second rank / the middle | commanders died in the front rank and their fall cost more than their leading gave |
+
+**The lab now** (40 seeds, dt 0.05):
+
+| Matchup | Won / lost / neither | Dead ours / theirs | Reads |
+|---|---|---|---|
+| 4 holding a ford's mouth v 8 | 35 / 57 / 8 % | 0.8 / 1.05 | the ford works: the band waits its turn in the water |
+| the same 4 holding in the open v 8 | 0 / 100 / 0 % | 2.6 / 0.4 | |
+| 6 + a reserve of 3 held, thrown in on the rules, v 9 | 2 / 92 / 6 % | 3.3 / 1.25 | at this scale holding back when already outnumbered is a mistake: the line breaks in ~7 s, before a reserve 160 off can arrive. The design's expectation (§7.2) does not hold here |
+| 6 + 3 thrown in at once v 9 | 40 / 50 / 10 % | 1.9 / 2.0 | |
+| outnumbered 5 v 8 with a War Chief | 5 / 90 / 5 % | 3.25 / 1.05 | against 3.0 / 0.65 without: the commander's band takes more of the enemy with it, but still loses |
+| mirror, one band commanded (swarms) | 32 / 47 / 21 % | | against 47 / 40 with none: a commander does not yet win a swarm fight |
+
+**Open findings**, for phase 4 and after:
+
+- *A commander does not yet pay in a fight between crowds*: their aura and steadier cohesion do not
+  outweigh the shock of their fall and the groups they hold back. Their tactics matter where there is
+  something to choose: lines, reserves, ground. The value of leading is worth a lab of its own
+  in phase 5 with the player's orders.
+- *A held reserve only helps when there is time*: in fights that turn in seconds, a reserve
+  must already be close. Its value should show in longer fights (lines, phase 4's charge and
+  missiles).
+- *Fights between crowds are fast and bloody for the side that breaks*: the pursuit and the
+  rear guard (phase 4).

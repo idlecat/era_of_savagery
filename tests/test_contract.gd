@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -7461,4 +7461,109 @@ func test_battle_melee() -> void:
 	B._cohesion(bt, go, 0.5, true)
 	check(go["formation"] == "line" and go["slots"].size() == go["slot_ids"].size() and go["slots"].size() >= 1, "a line gives its fighters slots (%s, %d)" % [go["formation"], go["slots"].size()])
 	check(float(go["cohesion"]) <= float(B._formation(go)["cohesion_max"]) + 1e-6, "cohesion stays within the formation's ceiling")
+
+func test_battle_command() -> void:
+	print("\n== Command and ground: three sides, splitting, orders, water and the wall of bodies ==")
+	var sim = _new_sim()
+	sim.scripted_ambush = false
+	var B = sim.battle
+	sim.predators.clear()
+	var ids: Array = sim.rivals.clans.keys()
+	var ca: Dictionary = sim.rivals.clans[ids[0]]
+	var cb: Dictionary = sim.rivals.clans[ids[1]]
+	B.wars = [["clan:" + ids[0], "clan:" + ids[1]]]
+	check(B.hostile("clan:" + ids[0], "clan:" + ids[1]) and B.hostile("clan:" + ids[1], "clan:" + ids[0]), "clans at war fight each other, both ways")
+	# three sides on one field: ours, and two clans at war with each other and with us
+	var ours: Array = sim.living().filter(func(x): return x.role == "").slice(0, 3)
+	var at: Vector2 = ours[0].pos
+	var ws: Array = []
+	for i in 3:
+		for c in [ca, cb]:
+			var w = sim.rivals._spawn(c, "warrior")
+			w.pos = at + Vector2(randf_range(-60, 60), randf_range(-60, 60))
+			w.raid = true
+			w.raid_t = 999.0
+			w.goal = at
+			w.weapon = "club"
+			ws.append(w)
+	for u in ours: sim.assign_attack(u, ws[0])
+	var three := false
+	var ally_blow := false
+	for k in 400:
+		sim.tick(0.05)
+		for b in B.battles:
+			if b["sides"].size() >= 3: three = true
+		for id in B.fighters:
+			var f: Dictionary = B.fighters[id]
+			var t = B._ent(int(f.get("tgt", -1)))
+			if t != null and B.fighters.has(t.id) and not B.hostile(String(f["side"]), String(B.fighters[t.id]["side"])): ally_blow = true
+	check(three, "one battle holds three sides")
+	check(not ally_blow, "nobody goes for one of their own side")
+	B.wars = []
+	# a game master's orders
+	sim.predators.clear()
+	for b in B.battles.duplicate(): B._end(b)
+	var w1 = sim.rivals._spawn(ca, "warrior")
+	w1.pos = at + Vector2(60, 0)
+	w1.raid = true
+	w1.raid_t = 999.0
+	w1.goal = at
+	sim.assign_attack(ours[0], w1)
+	sim.tick(0.05)
+	check(B.battles.size() == 1, "a new battle")
+	var bid: int = int(B.battles[0]["id"])
+	check(B.order(bid, "ours", "hold") and B.battles[0]["groups"].filter(func(g): return g["side"] == "ours")[0]["tactic"] == "hold", "a battle order reaches the side")
+	check(not B.order(bid, "ours", "dance") and not B.order(bid, "nobody", "hold") and not B.order(9999, "ours", "hold"), "an order outside the whitelist, side or battle is refused")
+	# the wall of bodies: no way through a friend of the foe to a place behind it
+	var u0 = ours[0]
+	var save: Vector2 = u0.pos
+	u0.pos = Vector2(50, 0)
+	check(B._screened(Vector2(0, 0), Vector2(100, 0), "ours", 16.0), "a fighter standing on the way screens it")
+	check(not B._screened(Vector2(0, 40), Vector2(100, 40), "ours", 16.0), "one off the way does not")
+	u0.pos = save
+	# the ground: no place round a foe stands in deep water
+	if not D.FORDS.is_empty():
+		var bank: Vector2 = D.shore(D.FORDS[0]["p"] + (D.FORDS[0]["t"] as Vector2) * 200.0, 6.0)
+		w1.pos = bank
+		var i: int = B._open_place(u0, w1)
+		if i >= 0:
+			var spot: Vector2 = w1.pos + Vector2.from_angle(float(i) * TAU / float(B._places())) * float(B.C["line"]["file_w"])
+			check(not D.is_water(spot), "a place by the river is on land")
+	if not D.FORDS.is_empty():
+		var mouth: Vector2 = sim.war.ford_mouth(0, D.VILLAGE)
+		check(D.ford_at(mouth) == 0 and not D.is_water(mouth) and D.same_side(mouth + ((mouth - (D.FORDS[0]["p"] as Vector2)).normalized()) * 60.0, D.VILLAGE), "the War Chief holds a ford in its mouth, on our side")
+	# splitting: two fights of one battle drift apart and become two battles
+	for b in B.battles.duplicate(): B._end(b)
+	sim.predators.clear()
+	var a1 = ours[1]
+	var a2 = ours[2]
+	var p1 = sim.rivals._spawn(ca, "warrior")
+	var p2 = sim.rivals._spawn(ca, "warrior")
+	for p in [p1, p2]:
+		p.raid = true
+		p.raid_t = 999.0
+	a1.pos = at
+	p1.pos = at + Vector2(30, 0)
+	a2.pos = at + Vector2(0, 190)
+	p2.pos = at + Vector2(30, 190)
+	p1.goal = a1.pos
+	p2.goal = a2.pos
+	sim.assign_attack(a1, p1)
+	sim.assign_attack(a2, p2)
+	sim.tick(0.05)
+	sim.tick(0.05)
+	check(B.battles.size() == 1 and B.battles[0]["groups"].size() >= 4, "one battle of two fights (%d battles, %d groups)" % [B.battles.size(), B.battles[0]["groups"].size() if not B.battles.is_empty() else 0])
+	var far := Vector2(700, 0)
+	for k in 260:
+		a2.pos = at + far + Vector2(0, 190)
+		p2.pos = at + far + Vector2(20, 190)
+		a1.pos = at
+		p1.pos = at + Vector2(20, 0)
+		a1.hp = a1.max_hp
+		a2.hp = a2.max_hp
+		p1.hp = p1.max_hp
+		p2.hp = p2.max_hp
+		sim.tick(0.05)
+	check(B.battles.size() == 2, "drifted apart for split_secs, it splits in two (%d)" % B.battles.size())
+	if B.battles.size() == 2: check(float(B.battles[0]["t0"]) == float(B.battles[1]["t0"]), "both parts keep the battle's start")
 

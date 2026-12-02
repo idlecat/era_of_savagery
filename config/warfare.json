@@ -23,6 +23,8 @@
   "muster_log": ["War Chief %s draws up %d to meet the %s on the %s side.", "chief", "n", "clan_name", "dir"],
   "reserve_log": ["%d stay back to guard the stores.", "n"],
   "chase_log": ["War Chief %s sends %d after the scout of the %s.", "chief", "n", "clan_name"],
+  "ford_log": ["War Chief %s holds the ford against the %s.", "chief", "clan_name"],
+  "refuse_log": ["War Chief %s will not meet the %s in the open: everyone to the fire!", "chief", "clan_name"],
   "hold_act": "Holding the line",
   "reserve_act": "Guarding the stores"
  },
@@ -93,6 +95,7 @@
   "reserve": {"when": {"era": 2}, "share": 0.3},
   "tracks": {"r": 380, "per_s": 0.015},
   "chase": 2,
-  "chase_r": 800
+  "chase_r": 800,
+  "ground": {"_doc": "Choosing the ground (docs/battle.md §3.7). The War Chief will not meet a band in the open when the force sent is worth less than refuse_below of the band's (threat.gd force against power): the line holds at the target instead (by the fire, inside the wall). Otherwise, when the band's way to the target crosses a ford within ford_reach of the target that our line can reach margin seconds before the band (walking at walk and the band at its speed), the line holds the ford's mouth on our side, mouth in from our bank and still in its shallows: there the band can only come at it through the ford, as many abreast as the ford is wide.", "refuse_below": 0.6, "ford_reach": 800, "margin": 5, "walk": 55, "mouth": 14}
  }
 }

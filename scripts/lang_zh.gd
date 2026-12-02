@@ -3167,4 +3167,9 @@ const STRINGS := {
 	"Running": "奔逃",
 	"Rallying": "重整中",
 	"Falling back": "且战且退",
+	"%s throw in their reserve!": "%s投入了后备力量！",
+	"%s hold back from the fight.": "%s暂避战斗。",
+	"%s go round to strike their flank!": "%s绕道袭击敌人侧翼！",
+	"War Chief %s holds the ford against the %s.": "战争首领%s据守渡口，迎击%s。",
+	"War Chief %s will not meet the %s in the open: everyone to the fire!": "战争首领%s不愿在旷野迎战%s：所有人回到火堆旁！",
 }

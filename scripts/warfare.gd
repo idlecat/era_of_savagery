@@ -398,6 +398,17 @@ func _muster(b: Dictionary, ps: Array) -> void:
 	var sent := _pick(main if not main.is_empty() else ps, pool, int(df["fighters"]))
 	if sent.is_empty(): return
 	var front := _post(at, b["stage"], float(df["front"]))
+	var gr: Dictionary = df["ground"]
+	var said := ""
+	var foes: Array = main if not main.is_empty() else ps
+	if sim.threat.force(sent, foes) < sim.threat.power(foes) * float(gr["refuse_below"]): # (not in the open against a band worth that much more: they hold at home)
+		front = at
+		said = "refuse_log"
+	else:
+		var ford = _ford_post(b, sent, at)
+		if ford != null:
+			front = ford
+			said = "ford_log"
 	var stores = _nearest_built(["granary", "warehouse"], at, 400.0)
 	var keep := 0
 	if sent.size() >= 3 and sim.story.holds(df["reserve"]["when"]): keep = maxi(1, roundi(float(sent.size()) * float(df["reserve"]["share"])))
@@ -414,7 +425,38 @@ func _muster(b: Dictionary, ps: Array) -> void:
 	var v := {"chief": tr(chief.name) if chief else "", "n": sent.size() - keep, "clan_name": tr(sim.rivals.clans[b["clan"]]["name"]), "dir": _dir(b["stage"])}
 	var line: String = sim.story.text(C["texts"]["muster_log"], v)
 	if keep > 0: line += " " + sim.story.text(C["texts"]["reserve_log"], {"n": keep})
+	if said != "": line += " " + sim.story.text(C["texts"][said], v)
 	sim.add_log(line, "vice", [chief] if chief else [])
+
+## Where to hold ford `fi` from the side of `side_of`: in the ford's mouth, still in its shallows
+## by our bank (ground.mouth in from the bank), so whoever crosses meets the line in the water,
+## only as many abreast as the ford is wide.
+func ford_mouth(fi: int, side_of: Vector2) -> Vector2:
+	var f: Dictionary = D.FORDS[fi]
+	var n: Vector2 = f["n"]
+	if not D.same_side(f["p"] + n * (D.RIVER_HALF + 30.0), side_of): n = -n
+	return f["p"] + n * (D.RIVER_HALF - float(C["defence"]["ground"]["mouth"]))
+
+## The end on our side of a ford the band must cross on its way to `at`, when our line can be
+## there ground.margin seconds before the band (docs/battle.md §3.7: there it is met only from
+## the ford); null otherwise.
+func _ford_post(b: Dictionary, sent: Array, at: Vector2):
+	var gr: Dictionary = C["defence"]["ground"]
+	var stage: Vector2 = b["stage"]
+	var c := Vector2.ZERO
+	for u in sent: c += u.pos
+	c /= float(maxi(1, sent.size()))
+	var spd := 60.0
+	for p in alive(b): spd = minf(spd, p.spd)
+	for wp in D.route(stage, at):
+		var fi := D.ford_at(wp)
+		if fi < 0: continue
+		var end := ford_mouth(fi, at)
+		if end.distance_to(at) > float(gr["ford_reach"]): continue
+		var t_ours := D.route_len(c, end) / float(gr["walk"])
+		var t_band := D.route_len(stage, end) / maxf(1.0, spd)
+		if t_ours < t_band - float(gr["margin"]): return end
+	return null
 
 ## The line's place: `dist` out from the target toward the band, drawn back inside the wall
 ## when the target is walled.
@@ -434,7 +476,7 @@ func _engage(b: Dictionary, ps: Array) -> void:
 	if foes.is_empty(): return
 	for id in b["guards"] + b["reserve"]:
 		var u: E.Unit = sim.unit_by_id(id)
-		if u == null or u.dead or u.job.get("type", "") == "attack": continue
+		if u == null or u.dead or u.job.get("type", "") == "attack" or sim.battle.has(u): continue # (in a battle: the battle and its commander move them, a reserve until committed)
 		var holding: bool = int(u.job.get("muster", -1)) == int(b["id"])
 		if not holding and not sim.threat.able(u, float(df["min_hp"])): continue
 		var near: E.Predator = null

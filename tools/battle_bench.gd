@@ -47,6 +47,9 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 	var matched: bool = opts.get("matched", true)
 	var spot := _field(sim, bool(opts.get("near_fire", false)))
 	var toward := _toward(spot)
+	if bool(opts.get("at_ford", false)) and not D.FORDS.is_empty(): # (our side holds the end of a ford; they come across it)
+		spot = sim.war.ford_mouth(0, D.VILLAGE)
+		toward = ((D.FORDS[0]["p"] as Vector2) - spot).normalized()
 	var cid: String = sim.rivals.clans.keys()[1 if opts.get("swap", false) else 0]
 	var c: Dictionary = sim.rivals.clans[cid]
 	c["met"] = true
@@ -133,6 +136,9 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 			sim.predators.append(a)
 	for u in ours:
 		if mirror: continue
+		if bool(opts.get("hold", false)): # (a War Chief's line: standing at its post, as warfare.gd draws it up)
+			sim.set_job(u, {"type": "move", "to": u.pos, "hold": true, "react": true, "muster": 0, "act": "Holding the line"})
+			continue
 		var near: E.Predator = warriors[0]
 		for w in warriors:
 			if w.pos.distance_to(u.pos) < near.pos.distance_to(u.pos): near = w
@@ -143,6 +149,19 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 	if fm.has("clan"): sim.battle.force["clan:" + cid] = fm["clan"]
 	var their_stamina := float(opts.get("their_stamina", 1.0))
 	var tired_set := {}
+	var reserves: Array = [] # (reserve: n more of ours held back reserve_gap behind; with reserve_now they go in from the start)
+	for i in int(opts.get("reserve", 0)):
+		var ru: E.Unit = sim.make_unit({"name": sim.new_name(), "traits": [], "hp": 46, "atk": 5, "def": 2, "spd": 1.0, "skills": {}}, D.VILLAGE)
+		sim.units.append(ru)
+		ru.max_hp = 46.0
+		ru.hp = 46.0
+		ru.def = 2.5
+		ru.pos = spot - toward * float(opts.get("reserve_gap", 160.0)) + toward.orthogonal() * (float(i) - 1.0) * 24.0
+		if bool(opts.get("reserve_now", false)): sim.assign_attack(ru, warriors[i % warriors.size()])
+		else: reserves.append(ru)
+		ours.append(ru)
+
+
 	var rep := {}
 	var moments: Array = []
 	sim.battle_ended.connect(func(r): if rep.is_empty(): rep.merge(r))
@@ -167,6 +186,8 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 					sim.battle.fighters[w.id]["stamina"] = their_stamina # (they come to blows worn out)
 					tired_set[w.id] = true
 		if not sim.battle.battles.is_empty(): started = true
+		for ru in reserves.duplicate():
+			if sim.battle.add_reserve(ru): reserves.erase(ru)
 		var dbg := float(opts.get("debug_every", 0.0))
 		if dbg > 0.0 and fmod(t + 1e-6, dbg) < dt:
 			var line := "%5.1f" % t
@@ -178,6 +199,7 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 					continue
 				var tg = sim.battle._ent(int(f.get("tgt", -1)))
 				line += "  %s%s/%s%s h%d" % [String(f["st"]).substr(0, 1), "T" if tg else ".", str(f.get("place", -1)), ("@%d" % roundi(e.pos.distance_to(tg.pos))) if tg else "", roundi(e.hp)]
+				if bool(opts.get("at_ford", false)): line += "(%d,%d)" % [roundi((e.pos - (D.FORDS[0]["p"] as Vector2)).dot(D.FORDS[0]["t"])), roundi((e.pos - (D.FORDS[0]["p"] as Vector2)).dot(D.FORDS[0]["n"]))]
 			print(line)
 		for b in sim.battle.battles:
 			var gs: Array = b["groups"].filter(func(g): return g["side"] == key_ours)

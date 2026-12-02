@@ -24,6 +24,13 @@ const MATCHUPS := {
 	"tired": {"ours": 6, "theirs": 6, "their_leader": false, "their_stamina": 0.3},
 	"head": {"ours": 8, "theirs": 6, "their_leader": false, "formation": {"clan": "line"}},
 	"pincer": {"ours": 8, "theirs": 6, "their_leader": false, "formation": {"clan": "line"}, "pincer": true},
+	# phase 3: command and ground
+	"ford_hold": {"ours": 4, "theirs": 8, "their_leader": false, "at_ford": true, "hold": true, "formation": {"ours": "line"}},
+	"open_hold": {"ours": 4, "theirs": 8, "their_leader": false, "hold": true, "formation": {"ours": "line"}},
+	"reserve_held": {"ours": 6, "theirs": 9, "their_leader": false, "chief": true, "reserve": 3},
+	"reserve_now": {"ours": 6, "theirs": 9, "their_leader": false, "chief": true, "reserve": 3, "reserve_now": true},
+	"weak_chief": {"ours": 5, "theirs": 8, "their_leader": false, "chief": true},
+	"m_cmd": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "chief": true, "formation": {"ours": "swarm", "clan": "swarm"}},
 	# mirror fights: two clans' bands alike, through the same code: the battle rules alone (docs/battle.md §7.2)
 	"m_even": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false},
 	"m_even_last": {"mirror": true, "a_last": true, "ours": 6, "theirs": 6, "their_leader": false},
