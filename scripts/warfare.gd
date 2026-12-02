@@ -107,6 +107,12 @@ func band(id: int) -> Dictionary:
 	return {}
 
 ## The band's warriors still in the field (not dead, not home).
+## The war band `id` (an entity id) marches with, -1 for none (battle.gd: clans in one band are one side).
+func band_of(id: int) -> int:
+	for b in bands:
+		if id in b["members"]: return int(b["id"])
+	return -1
+
 func alive(b: Dictionary) -> Array:
 	var out: Array = []
 	for id in b["members"]:
@@ -221,7 +227,7 @@ func _phase(b: Dictionary, ps: Array) -> void:
 			if sim.time - float(b["t"]) >= float(doc.get("feint_lead", 10)): _release_main(b, ps)
 		"fight":
 			var fallen := int(b["n0"]) - ps.size()
-			if float(fallen) >= float(b["n0"]) * float(doc.get("break_at", 1.0)):
+			if float(fallen) >= float(b["n0"]) * float(doc.get("break_at", 1.0)) and not ps.any(func(p): return sim.battle.has(p)): # (in a battle, the battle decides when it breaks: battle.gd)
 				_withdraw(b, ps, "broke")
 			elif float(ps.filter(func(p): return p.loot).size()) >= float(ps.size()) * float(doc.get("loot_home", 1.0)):
 				_withdraw(b, ps, "spoils")

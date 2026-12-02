@@ -1,0 +1,88 @@
+extends SceneTree
+## The battle lab (docs/battle.md §7.2): plays many seeded fights per matchup with the game's
+## rules (tools/battle_bench.gd) and prints the distribution of what happened, not one result.
+##
+##   $GODOT --headless --path . --script res://tools/battle_lab.gd -- [--runs=40] [--matchups=even,strong,weak,split,focus,chief,fire] [--dt=0.05] [--seed=1]
+##
+## A matchup is a set of bench options; each row prints how often we won, lost or neither,
+## the mean length, the dead a side, breaks and rallies a fight, the causes of breaks, and
+## any invariant breached (there must be none).
+
+const Bench = preload("res://tools/battle_bench.gd")
+
+const MATCHUPS := {
+	"even": {"ours": 6, "theirs": 6, "their_leader": false},
+	"led": {"ours": 6, "theirs": 6, "chief": true},
+	"strong": {"ours": 8, "theirs": 5, "their_leader": false},
+	"weak": {"ours": 5, "theirs": 8, "their_leader": false},
+	"split": {"ours": 10, "theirs": 10, "split": true, "focus": true, "their_leader": false},
+	"chief": {"ours": 6, "theirs": 6, "chief": true, "their_leader": false},
+	"fire": {"ours": 6, "theirs": 6, "near_fire": true, "their_leader": false},
+}
+
+func _initialize() -> void:
+	var args := {}
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--") and "=" in a: args[a.substr(2, a.find("=") - 2)] = a.substr(a.find("=") + 1)
+	var runs := int(args.get("runs", "40"))
+	var s0 := int(args.get("seed", "1"))
+	var dts: Array = String(args.get("dt", "0.05")).split(",")
+	var names: Array = String(args.get("matchups", ",".join(MATCHUPS.keys()))).split(",")
+	if args.has("trace"):
+		var o: Dictionary = MATCHUPS[String(args["trace"])].duplicate()
+		o["seed"] = s0
+		o["verbose"] = true
+		var r := Bench.fight(o)
+		r.erase("events")
+		print(r)
+		quit(0)
+		return
+	for nm in names:
+		if not MATCHUPS.has(nm):
+			print("no matchup %s" % nm)
+			continue
+		for dts_s in dts:
+			var o: Dictionary = MATCHUPS[nm].duplicate()
+			o["dt"] = float(dts_s)
+			print(row(nm, o, runs, s0))
+	quit(0)
+
+## Plays `runs` fights of options `o` from seeds s0.. and returns the summary line.
+static func row(nm: String, o: Dictionary, runs: int, s0: int) -> String:
+	var st := stats(o, runs, s0)
+	return "%-10s dt=%.3f  won %3d%%  lost %3d%%  none %3d%%  secs %5.1f  dead us %.1f them %.1f  breaks %.1f (ours %.1f)  rallies %.2f  held-while-broke %d%%  why %s  errors %d" % [
+		nm, float(o.get("dt", 0.05)), st["won"], st["lost"], st["none"], st["secs"], st["ours_dead"], st["theirs_dead"],
+		st["breaks"], st["our_breaks"], st["rallies"], st["held"], st["why"], st["errors"]]
+
+## The distribution over `runs` fights (percentages and means).
+static func stats(o: Dictionary, runs: int, s0: int) -> Dictionary:
+	var n := {"ours": 0, "theirs": 0, "none": 0}
+	var secs := 0.0
+	var od := 0.0
+	var td := 0.0
+	var br := 0.0
+	var obr := 0.0
+	var ra := 0.0
+	var held := 0
+	var why := {}
+	var errors := 0
+	var unended := 0
+	for i in runs:
+		var oo := o.duplicate()
+		oo["seed"] = s0 + i
+		var r := Bench.fight(oo)
+		n[r["winner"]] += 1
+		secs += float(r["secs"])
+		od += r["ours_dead"]
+		td += r["theirs_dead"]
+		br += r["breaks"]
+		obr += r["our_breaks"]
+		ra += r["rallies"]
+		if r["held_while_broke"]: held += 1
+		for w in r["broke_why"]: why[w] = int(why.get(w, 0)) + 1
+		errors += r["errors"].size()
+		if not r["ended"]: unended += 1
+	var k := 100.0 / float(runs)
+	return {"won": roundi(n["ours"] * k), "lost": roundi(n["theirs"] * k), "none": roundi(n["none"] * k), "secs": secs / runs,
+		"ours_dead": od / runs, "theirs_dead": td / runs, "breaks": br / runs, "our_breaks": obr / runs, "rallies": ra / runs, "held": roundi(held * k),
+		"why": why, "errors": errors, "unended": unended}

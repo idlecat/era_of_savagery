@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -704,7 +704,7 @@ func test_translations() -> void:
 	# culture packs carry their own Chinese (zh.json)
 	for id in Cultures.ids():
 		for k in Cultures.missing_zh(Cultures.by_id(id)): missing.append("[%s] %s" % [id, k])
-	for cfg in ["events", "reactions", "dilemmas", "rivals", "rules", "legacy", "policies", "emergency", "director", "lands", "roads", "discovery", "life", "structures", "ranks", "contract_log", "hunt", "weapons", "challenges", "careers", "weigh", "society", "techs", "warfare"]: # the rule configs' texts
+	for cfg in ["events", "reactions", "dilemmas", "rivals", "rules", "legacy", "policies", "emergency", "director", "lands", "roads", "discovery", "life", "structures", "ranks", "contract_log", "hunt", "weapons", "challenges", "careers", "weigh", "society", "techs", "warfare", "battle"]: # the rule configs' texts
 		for k in preload("res://scripts/config.gd").texts(preload("res://scripts/config.gd").load_cfg(cfg)):
 			if not ZH.STRINGS.has(k) or ZH.STRINGS[k] == "": missing.append("[config/%s] %s" % [cfg, k])
 			elif ZH.STRINGS[k].count("%") != k.count("%"): missing.append("[config/%s] placeholders: %s" % [cfg, k])
@@ -7284,3 +7284,100 @@ func test_war_band() -> void:
 
 func _slot_of(W, b: Dictionary, p) -> Vector2:
 	return W._slot(b, p)
+
+func test_battle_rules() -> void:
+	print("\n== A battle: sides, groups, morale with its cap and shocks, resolve, breaking, stepping back, rallying ==")
+	var sim = _new_sim()
+	sim.scripted_ambush = false
+	var B = sim.battle
+	for a in ["ours", "clan:x", "band:1"]:
+		for b in ["ours", "clan:x", "band:1"]:
+			check(B.hostile(a, b) == B.hostile(b, a), "hostile() is symmetric (%s, %s)" % [a, b])
+	check(B.hostile("ours", "clan:x") and not B.hostile("clan:x", "band:1") and not B.hostile("ours", "ours"), "ours against a clan; clans not against each other")
+	var u = sim.living().filter(func(x): return x.role == "")[0]
+	var c: Dictionary = sim.rivals.clans.values()[0]
+	check(B.blow_mult(u, u) == 1.0 and B.room(u, u) and B.may_strike(u, u), "outside a battle a blow is the old blow")
+	var w = sim.rivals._spawn(c, "warrior")
+	w.pos = u.pos + Vector2(40, 0)
+	w.raid = true
+	w.raid_t = 999.0
+	w.goal = u.pos
+	sim.assign_attack(u, w)
+	sim.tick(0.05)
+	check(B.battles.size() == 1 and B.has(u) and B.has(w), "a fight between our people and a raider is a battle")
+	var bt: Dictionary = B.battles[0]
+	check(bt["sides"].size() == 2 and bt["groups"].size() == 2, "two sides, a group each")
+	var g: Dictionary = bt["groups"].filter(func(x): return x["side"] == "ours")[0]
+	var sd: Dictionary = bt["sides"].filter(func(x): return x["key"] == "ours")[0]
+	# resolve is worked out from the counters
+	sd["B"] = 1.0
+	sd["F"] = 1
+	sd["n0"] = 4
+	check(absf(B.resolve(sd) - (1.0 - 0.25 - 0.6 * 0.25)) < 1e-6, "resolve = start - per_break x breaks - loss x fallen share (%.3f)" % B.resolve(sd))
+	sd["B"] = 0.0
+	sd["F"] = 0
+	sd["n0"] = 1
+	# losses are paid at most max_drop_s a second; a shock at once
+	g["morale"] = 0.7
+	g["mult"] = 1.0
+	g["cohesion"] = 1.0
+	B._loss(g, "fall", 0.5)
+	B._morale(bt, g, 0.05)
+	check(0.7 - float(g["morale"]) <= float(B.C["morale"]["max_drop_s"]) * 0.05 + 1e-6, "a big loss is paid slowly (%.3f)" % (0.7 - float(g["morale"])))
+	g["pending"] = []
+	var m0 := float(g["morale"])
+	B._loss(g, "leader_fall", 0.15)
+	check(absf(m0 - float(g["morale"]) - 0.15) < 1e-6, "a shock is paid at once")
+	# a ragged group loses more
+	g["cohesion"] = 0.0
+	m0 = float(g["morale"])
+	B._loss(g, "leader_fall", 0.1)
+	check(m0 - float(g["morale"]) > 0.1 + 1e-6, "a ragged group's losses count more")
+	# stepping back: badly hurt, out of the fight but in the group; back in when well enough
+	g["cohesion"] = 1.0
+	g["morale"] = 0.8
+	u.hp = u.max_hp * 0.1
+	B._nerve(bt, g)
+	check(B.state_of(u) == "back", "badly hurt, they step back")
+	u.hp = u.max_hp
+	B._nerve(bt, g)
+	check(B.state_of(u) == "in", "well again, they come back in")
+	g["morale"] = 0.32
+	B._nerve(bt, g)
+	var st: String = B.state_of(u)
+	g["morale"] = 0.8
+	B._nerve(bt, g)
+	check(st in ["in", "back"] and B.state_of(u) == "in", "nerve decides it, with a margin")
+	# breaking: the largest cause, the side's break count, the free blow
+	g["losses"] = [[sim.time, "outnumbered", 0.2], [sim.time, "fall", 0.1]]
+	g["morale"] = 0.1
+	B._group_state(bt, g, 0.05)
+	check(g["state"] == "broken" and g["broke_why"] == "outnumbered", "below break_at it breaks, and says why (%s)" % g["broke_why"])
+	check(float(sd["B"]) >= 1.0 and B.state_of(u) == "routed", "a break counts against the side; they run")
+	check(B.blow_mult(w, u) == float(B.C["morale"]["free_blow"]), "a blow on one running is the free blow")
+	var lm := float(g["morale"])
+	B._loss(g, "fall", 0.3)
+	check(float(g["morale"]) == lm, "a broken group takes no more losses")
+	# rallying: clear of the enemy at its anchor it forms again, at its threshold
+	w.pos = Vector2(-5000, -5000)
+	u.pos = sd["anchor"]
+	for i in 400:
+		B._group_state(bt, g, 0.05)
+		if g["state"] == "formed": break
+	check(g["state"] == "formed" and int(g["rallies"]) == 1 and absf(float(g["morale"]) - float(B.C["rally"]["rally_at"])) < 1e-6, "it rallies at its threshold (%s, %d)" % [g["state"], g["rallies"]])
+	check(B.state_of(u) == "in", "the routed rejoin at the anchor with no enemy near")
+	check(not B.summary()["battles"].is_empty(), "a game master can read the battle")
+
+func test_battle_model() -> void:
+	print("\n== Battles played out (the lab's bench): invariants, an end, the same fight from the same seed ==")
+	var Bench = load("res://tools/battle_bench.gd")
+	var r1: Dictionary = Bench.fight({"seed": 3, "ours": 6, "theirs": 6, "their_leader": false})
+	check(r1["ended"], "the battle ends (%.0f s)" % r1["secs"])
+	check(r1["errors"].is_empty(), "no invariant breached (%s)" % [r1["errors"].slice(0, 3)])
+	check(r1["moments"] >= 2 and r1["events"][0].begins_with("begins"), "it has its moments (%d)" % r1["moments"])
+	var r2: Dictionary = Bench.fight({"seed": 3, "ours": 6, "theirs": 6, "their_leader": false})
+	check(r1["events"] == r2["events"] and r1["ours_dead"] == r2["ours_dead"] and r1["theirs_dead"] == r2["theirs_dead"], "the same seed fights the same battle")
+	var r3: Dictionary = Bench.fight({"seed": 5, "ours": 10, "theirs": 10, "split": true, "focus": true, "their_leader": false, "chief": true})
+	check(r3["ended"] and r3["errors"].is_empty(), "a bigger battle with a War Chief ends with no breach (%s)" % [r3["errors"].slice(0, 3)])
+	check(r3["groups_ours"] >= 2, "our people stood as two groups (%d)" % r3["groups_ours"])
+

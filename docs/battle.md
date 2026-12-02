@@ -1,7 +1,8 @@
 # Battle: dynamic, watchable, tunable
 
-Status: design, not built (third revision, after two outside reviews; §11 records what each
-review changed and what it did not). Builds on `warfare.gd` (the operation before contact:
+Status: phase 1 built (`scripts/battle.gd`, `config/battle.json`, `tools/battle_lab.gd`); §12 records
+what the build changed from this design and what the lab measured. §11 records what each review
+changed. Builds on `warfare.gd` (the operation before contact:
 muster, scout, feint, strike), `hunt.gd` (band tactics against beasts), `threat.gd` (who is
 worth what), `arms.gd` (weapons) and `crisis.gd` (the Chieftain's orders). This doc is about
 what happens **after contact**: the fight itself.
@@ -1124,3 +1125,59 @@ balance targets and diagnostics told apart (§7.1). A narrow interface: only `ba
 battle state, outside callers go through typed inputs, and presentation, chronicle and the
 storyteller only read (§3). Phase 1 starts with a vertical slice (§9); line formation stays the
 first piece of phase 2, because it brings slots.
+
+## 12. Build notes: phase 1
+
+What was built: the battle of sides and persistent groups; joins, the membership rules (join,
+fold-in below `min_group`), battle merging when fights touch; cohesion from the phase-1 terms;
+group morale with its cap, shocks, causes list and `broke_why`; nerve, `back`, `routed`;
+breaking, rallying with rising thresholds, `gone`; resolve computed from the counters, the `leave`
+withdrawal with disengaging and `rejoin_guard`; commanders (the War Chief, a band's `leader`, set
+by `rivals.launch_raid()`), group leaders by command score, succession; the log, the moments in the
+chronicle, the signals, `summary()`; the lab and its bench; `test_battle_rules`,
+`test_battle_model`. Not built yet in phase 1: the tide bar on screen, splitting a group over
+`group_max` once formed, culture start bonuses, the dark.
+
+**What the lab made us change**, each because a matchup showed the design wrong at this game's
+lethality (a fight of six a side is over in seconds, faster than morale moved):
+
+| Change | Why (what the lab showed) |
+|---|---|
+| `max_on_one` (2) brought forward from phase 2, as a plain cap | without it everyone piled on one foe, and a side one or two up annihilated the other in 9 s with no losses |
+| a pursuit limit (`pursuit.pursue_r`, 300) brought forward from phase 4, and the routed run at `rout_speed` with their wounds not slowing them | a broken side was run down to the last man: routs ended in wipe-outs, never escapes |
+| a death costs `fall_share` / the group's size, not a flat 0.06 | a band of five was dead before it broke |
+| `fall_back_below` 0.2, not 0.35; a new loss `spent` (fewer than half still fighting) | at 0.3 nearly everyone ended stepped back and fights stalled for a minute with nobody fighting |
+| a group leader's death is a shock only after they have led `lead_secs` (8) | a leaderless band broke on its first death, because whoever happened to lead it fell first |
+| the winner is the side whose resolve is higher by `win_margin`, not who is on their feet last | a side that lost one man to the other's four "lost" because its people had stepped back at the end |
+| a clan's anchor is `anchor_dist` (400) on its way home, not its village | routed warriors ran all the way home and the rallied group stood empty |
+| a fighter who steps back holds the spot they stepped to | a lone fighter stepped back from their own centre for ever |
+| our people take the nearest foe with room twice a second (`retarget_gain`), as warriors pick their prey every tick | sticky targets against greedy ones made the "even" fight one-sided |
+| a warrior that steps into reach strikes in the same tick (sim.gd) | it could move or strike in a tick, never both, and so lost a blow for every step it closed |
+
+**What the lab measures now** (`tools/battle_lab.gd`, 40 seeds, dt 0.05):
+
+| Matchup | Won / lost / neither | Length | Dead ours / theirs | Notes |
+|---|---|---|---|---|
+| even 6 v 6 | 70 / 15 / 15 % | 40 s | 1.8 / 2.5 | most fights turn on breaks (`losses`, `spent`), not wipe-outs |
+| led 6 v 6, both commanded | 75 / 15 / 10 % | 41 s | 1.8 / 2.9 | the commander's fall breaks a side in a quarter of the breaks |
+| strong 8 v 5 | 100 / 0 / 0 % | 38 s | 0.2 / 4.1 | |
+| weak 5 v 8 | 0 / 100 / 0 % | 25 s | 4.1 / 1.2 | we break and run; most still die (below) |
+| split 10 v 10 in two groups each, theirs on one | 60 / 14 / 26 % | 40 s | 2.3 / 4.4 | one group broke while the other held in **every** fight |
+
+No invariant was breached in any of them.
+
+**Open findings**, for phase 2:
+
+- *The "even" fight is not even* (70/15). Deaths are equal; their side breaks more (1.7 breaks a
+  fight to our 1.1). Our people approach a foe round its flanks (hunt.gd's ring) while warriors
+  walk straight at their prey, so warriors are struck from more sides, and cohesion counts that.
+  It is the two sides' different fighting code, not the battle rules; phase 2's slots lay both
+  sides out by the same code.
+- *Tick robustness fails, and it is the old fight code*: with the battle off entirely, our dead
+  in the same fights are 3.2 at dt 0.025 and 1.65 at dt 0.1. The game runs at 0.05 always; the
+  shared melee loop (move, then strike when in reach, timers per tick) needs a look before this
+  test can pass.
+- *Outnumbered, we still lose most of our people* (4.1 of 5): wounded people walk slower, and
+  routs start only after two or three deaths. Phase 2's places round a foe and rotation should
+  keep the hurt out of the press.
+

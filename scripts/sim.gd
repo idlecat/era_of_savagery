@@ -28,6 +28,7 @@ const Reactions = preload("res://scripts/reactions.gd")
 const Hunt = preload("res://scripts/hunt.gd")
 const Threat = preload("res://scripts/threat.gd")
 const Warfare = preload("res://scripts/warfare.gd")
+const Battle = preload("res://scripts/battle.gd")
 const Weigh = preload("res://scripts/weigh.gd")
 const Arms = preload("res://scripts/arms.gd")
 const Life = preload("res://scripts/life.gd")
@@ -49,6 +50,9 @@ signal crisis_started(crisis) # emergency mode begins (crisis.gd): the HUD shows
 signal crisis_ended(crisis)
 signal feat_added(feat) # one of the tribe's firsts (inv.feat): the HUD celebrates it
 signal spoke(unit, text) # someone says something (a speech mark over their head, life.gd)
+signal battle_started(info) # a battle is joined (battle.gd): {id, at}
+signal battle_moment(moment) # something that turns a battle: {t, kind, battle, at, ...} (battle.gd)
+signal battle_ended(report) # a battle is over: battle.report()
 
 var next_id := 1
 var time := 0.0
@@ -138,6 +142,7 @@ var react: Reactions # how people respond to quakes, fires, the hurt... (reactio
 var hunt: Hunt # how a band fights a dangerous beast: muster, charge together, ring it (hunt.gd)
 var threat: Threat # how many hands a threat needs and which ones meet it (threat.gd)
 var war: Warfare # how a raid is fought on both sides: the war band's operation and our muster (warfare.gd)
+var battle: Battle # how a fight goes once the sides meet: sides, groups, cohesion, morale, rout and rally (battle.gd)
 var weigh: Weigh # the cost, risk and outcome of an errand, weighed before going (weigh.gd)
 var arms: Arms # weapons, who carries which, and weapon mastery (arms.gd)
 var life: Life # meals, idle acts, bonds, spirits and weariness, speech (life.gd)
@@ -200,6 +205,7 @@ func _init() -> void:
 	hunt = Hunt.new(self)
 	threat = Threat.new(self)
 	war = Warfare.new(self)
+	battle = Battle.new(self)
 	weigh = Weigh.new(self)
 	arms = Arms.new(self)
 	life = Life.new(self)
@@ -1001,7 +1007,7 @@ func unit_def(u: E.Unit) -> float:
 
 func unit_speed(u: E.Unit) -> float:
 	var s := 58.0 * u.spd
-	if u.hp < u.max_hp * 0.3 and inv.add("steady") <= 0.0: s *= 0.7 # (bone setting)
+	if u.hp < u.max_hp * 0.3 and inv.add("steady") <= 0.0 and battle.state_of(u) != "routed": s *= 0.7 # (bone setting; running for their life, the wounded keep up: battle.gd)
 	if u.job.get("type", "") == "explore": s *= 1.15 # scouts travel light
 	if evo.has_trad("wayfinders"): s *= 1.1
 	s *= hz.speed_mult() * inv.mul("speed")
@@ -1287,6 +1293,8 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 	if hz.cold_can_kill() and u.job.get("type", "") != "warm" and not in_hut(u): react.trigger("freezing", {"victim": u, "at": u.pos})
 	if u.role == "envoy" and u.job.get("type", "") != "envoy" and u.resume_job.get("type", "") != "envoy":
 		u.role = "" # recalled: the mission is off
+		# In a battle the battle moves them while they step back, run, rally or leave the field (battle.gd)
+	if battle.drive_unit(u, dt): return
 		# Self-defense or flight when attacked
 	if time - u.last_hit_t < float(RULES["defense"]["hit_secs"]) and u.attacker_id >= 0:
 		var p := pred_by_id(u.attacker_id)
@@ -1298,7 +1306,7 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 			elif jt == "explore":
 				assign_flee(u)
 				popup(u.pos + Vector2(0, -26), tr("Scout retreats!"), Color("#ff9b7a"))
-			elif low and not u.has_trait("belligerent") and not u.job.get("flee", false):
+			elif low and not battle.has(u) and not u.has_trait("belligerent") and not u.job.get("flee", false): # (in a battle, the battle's nerve decides)
 				assign_flee(u)
 				popup(u.pos + Vector2(0, -26), tr("Flees!"), Color("#ff9b7a"))
 			elif not low and jt != "attack" and jt != "move" and not hunt.avoid(u, p): # (alone and no match for it: runs to the others)
@@ -1427,7 +1435,7 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 						break
 		"attack":
 			var p := pred_by_id(j["target_id"])
-			if p == null or p.dead or p.fled or p.fleeing:
+			if p == null or p.dead or p.fled or p.fleeing or not battle.may_strike(u, p): # (the routed past the pursuit's reach: let go)
 				if not u.resume_job.is_empty():
 					var rj := u.resume_job
 					u.resume_job = {}
@@ -1443,13 +1451,24 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 				hunt.shoot(u, p, dt)
 				return
 			var reach := arms.reach(u)
+			if not battle.room(u, p): # (no room at it: another foe with room, or wait a step off for a place, battle.gd)
+				var alt = battle.free_foe(u)
+				if alt is E.Predator:
+					j["target_id"] = alt.id
+					jobs_changed(u)
+					p = alt
+				else:
+					approach(u, p.pos, reach + 14.0, dt)
+					u.face = p.pos
+					return
 			var at := hunt.spot(u, p) # (a place in the ring round it)
 			approach(u, at, reach - 2.0 if at == p.pos else 4.0, dt)
 			var close := u.pos.distance_to(p.pos) <= reach
 			u.face = p.pos if close else null
 			if close and u.cd <= 0:
 				u.cd = arms.cd(u)
-				var dmg := unit_atk(u) * blow_roll() * armor_mult(p.def) * hunt.dmg_mult(u, p)
+				var dmg := unit_atk(u) * blow_roll() * armor_mult(p.def) * hunt.dmg_mult(u, p) * battle.blow_mult(u, p)
+				battle.on_blow(u, p)
 				var crit := randf() < 0.05 * u.lv("forage") + arms.crit(u)
 				arms.used(u)
 				damage_pred(p, dmg * 1.8 if crit else dmg, u, crit)
@@ -2870,6 +2889,7 @@ func note_gone() -> void:
 
 func kill_unit(u: E.Unit, killer) -> void:
 	director.note("death")
+	battle.on_fall(u, killer)
 	u.dead = true
 	note_gone() # (living() makes its list again)
 	u.hp = 0
@@ -2908,9 +2928,11 @@ func spawn_predator(p: Vector2, goal: Variant = null) -> E.Predator:
 
 func damage_pred(p: E.Predator, dmg: float, u: E.Unit, crit: bool) -> void:
 	p.hp -= dmg
+	p.hit_t = time
 	popup(p.pos + Vector2(randf_range(-8, 8), -20), tr("%s-%d") % [tr("CRIT ") if crit else "", roundi(dmg)], Color("#ffb36b") if crit else Color("#ffd0d0"))
 	if p.hp <= 0 and not p.dead:
 		p.dead = true
+		battle.on_fall(p, u)
 		if u:
 			u.kills += 1
 			gain_xp(u, "combat", 18)
@@ -2932,7 +2954,7 @@ func damage_pred(p: E.Predator, dmg: float, u: E.Unit, crit: bool) -> void:
 	elif (p.kind == "hunter" or p.kind == "trader") and not p.fleeing: # attacked hunters run home and tell their clan
 		p.fleeing = true
 		rivals.on_hunter_attacked(p)
-	elif p.hp < p.max_hp * 0.2 and not p.fleeing:
+	elif p.hp < p.max_hp * 0.2 and not p.fleeing and not battle.has(p): # (in a battle, the battle's nerve decides)
 		p.fleeing = true
 		popup(p.pos + Vector2(0, -30), tr("retreats!"), Color("#ffd0d0"))
 
@@ -2957,6 +2979,7 @@ func update_predator(p: E.Predator, dt: float) -> void:
 		if p.pos.x >= D.W or p.pos.x <= 0 or p.pos.y >= D.H or p.pos.y <= 0 or p.path.is_empty(): p.fled = true
 		return
 	if p.band_id >= 0 and war.drive(p, dt): return # (a war band mustering, scouting or waiting: warfare.gd)
+	if battle.drive_pred(p, dt): return # (in a battle: stepping back, running, rallying or leaving the field)
 	if p.kind == "wolf":
 		p.raid_t -= dt
 		if p.raid_t <= 0: p.fleeing = true
@@ -2974,10 +2997,12 @@ func update_predator(p: E.Predator, dt: float) -> void:
 		return
 	var prey = null
 	var best := 280.0
+	var prey_was: int = p.prey_id
 	for u in (units_near(p.pos, best) if p.kind != "hunter" and p.kind != "trader" else []): # (the grid: only those within reach)
 		if in_hut(u): continue
-		var d: float = u.pos.distance_to(p.pos)
+		var d: float = u.pos.distance_to(p.pos) + battle.aim_cost(p, u) # (one stepped back from a fight is the last to be gone for)
 		if p.kind == "wolf" and not _wolf_target(u): continue
+		if not battle.may_strike(p, u) or (prey_was != u.id and not battle.room(p, u)): continue # (no chasing the routed past the pursuit's reach; no more than max_on_one on one: battle.gd)
 		if d < best and D.same_side(u.pos, p.pos) and (p.den == null or p.raid or u.pos.distance_to(p.den) < 380):
 			if walls.active() and walls.crossing(p.pos, u.pos, p) != null: continue # (behind a wall: out of reach, though not out of sight)
 			best = d
@@ -2989,13 +3014,14 @@ func update_predator(p: E.Predator, dt: float) -> void:
 		if prey.pos.distance_to(p.pos) > 20:
 			p.path = [prey.pos]
 			step_move(p, dt, p.spd)
-		elif p.cd <= 0:
+		if prey.pos.distance_to(p.pos) <= 20 and p.cd <= 0: # (in reach after the step: it strikes in the same moment, as people do)
 			p.cd = 1.25
 			p.struck_t = time
 			if prey == guardian:
 				guardian.hp -= p.atk * 0.6
 			else:
-				var dmg := p.atk * blow_roll() * armor_mult(unit_def(prey))
+				var dmg := p.atk * blow_roll() * armor_mult(unit_def(prey)) * battle.blow_mult(p, prey)
+				battle.on_blow(p, prey)
 				hurt_unit(prey, dmg, p)
 				react.trigger("attacked", {"victim": prey, "attacker": p, "at": prey.pos})
 				popup(prey.pos + Vector2(0, -20), tr("-%d") % roundi(dmg), Color("#ff8080"))
@@ -3249,6 +3275,7 @@ func _tick(dt: float) -> void:
 		fog_update()
 	if _cache_parts_on: _mark("fog")
 	for p in predators: update_predator(p, dt)
+	battle.update(dt) # (after everyone has moved and struck: battle.gd, docs/battle.md §3.9)
 	predators = predators.filter(func(p): return not p.fled and not p.dead)
 	_update_guardian(dt)
 	if _cache_parts_on: _mark("predators, guardian")

@@ -61,6 +61,7 @@ class Unit:
 			touched(self)
 	var contract_id: int = -1
 	var title: String = ""
+	var battles: int = 0 # battles fought (battle.gd: the command score)
 	var last_hit_t: float = -99.0
 	var attacker_id: int = -1
 	var dead: bool = false
@@ -161,6 +162,8 @@ class Predator:
 	var raid: bool = false # a den tiger out hunting in the village
 	var raid_t: float = 0.0
 	var aim_id: int = -1 # a raider's target: a building of ours outside the wall (-1: the village itself)
+	var leader: bool = false # its war band's leader (battle.gd: the side's commander)
+	var hit_t: float = -100.0 # sim time it was last struck (battle.gd: a struck warrior fights)
 	var band_id: int = -1 # the war band (warfare.gd) that moves it while the band musters, scouts or waits; -1: on its own
 	var scout: bool = false # the band's scout, out to look at us
 	var carry: float = 0.0 # the food a raider carries off (taken back if it falls)

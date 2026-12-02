@@ -592,6 +592,7 @@ func launch_raid(c: Dictionary, size := 0, p_win := 1.0) -> void:
 		w.raid_t = float(cr["give_up_s"])
 		w.aim_id = aim.id if aim else -1
 		ws.append(w)
+	if not ws.is_empty(): ws[0].leader = true # (the band's war leader: battle.gd)
 	c["warriors"] = maxi(0, c["warriors"] - size)
 	note(c["id"], "raided")
 	ws.append_array(_coalition(c, target, aim, p_win)) # (allies march with the band)
