@@ -101,6 +101,10 @@ func _initialize() -> void:
 		elif a.begins_with("--worker="): worker = a.trim_prefix("--worker=")
 		elif a.begins_with("--jobs="): jobs = maxi(1, int(a.trim_prefix("--jobs=")))
 	var chosen: Array = all.filter(func(t): return (only.is_empty() or only.any(func(o): return o in t.get_method())) and (exact.is_empty() or t.get_method() in exact))
+	if chosen.is_empty() and (not only.is_empty() or not exact.is_empty()):
+		printerr("No tests matched ", OS.get_cmdline_user_args())
+		_end(1)
+		return
 	if worker == "":
 		var listed: Array = all.map(func(t): return t.get_method())
 		var unlisted: Array = get_script().get_script_method_list().map(func(m): return m["name"]).filter(func(n): return n.begins_with("test_") and not n in listed)
