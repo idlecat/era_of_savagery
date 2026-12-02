@@ -12,6 +12,15 @@
  },
  "calling_share": 0.5,
  "_calling_share": "A child who comes of age starts with this share of their parent's calling (careers.json): a potter's child leans toward pottery but still chooses work by price.",
+ "split": {
+  "_doc": "Branches (families.splits(), once a game day): a family with more living members than beds in the homes it owns (a family without a home counts as having `homeless_beds`), and no home of its own being built or enlarged, may lose one grown member (not its head) to a branch of their own. The chance a day is `chance` x the members over the beds (at most `max_over`) x (1 - bond_hold x their bond with the head / 100): a bad bond drives them out, a good one holds them. The branch takes what the ledger says they brought, at most `most` of the purse, and their young children; it has no home and buys one like any family. A family under `min_members` never splits.",
+  "min_members": 3,
+  "homeless_beds": 2,
+  "chance": 0.15,
+  "max_over": 4,
+  "bond_hold": 0.8,
+  "most": 0.5
+ },
  "end": {
   "_doc": "When a family's last member dies or leaves, its purse goes to the family of the first living kin of its members (in the order they joined), else to the public purse. The chronicle tells the end of a family that had at least `chronicle_min` members.",
   "chronicle_min": 2

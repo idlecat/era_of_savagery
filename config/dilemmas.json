@@ -884,7 +884,7 @@
    {
     "label": "Let them go",
     "desc": "Every family is free to find its own fire.",
-    "do": [{"depart": true, "who": "$who"}],
+    "do": [{"depart": "family", "who": "$who"}],
     "result": ["The family of %s gathers its things and walks away from the tribe.", "person"]
    }
   ]

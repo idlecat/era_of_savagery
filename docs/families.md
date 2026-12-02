@@ -333,6 +333,32 @@ unchanged) and the metrics (where it should move).
 3. **Splits and leaving.** Branches by crowding and bonds; a family leaves together.
    Metrics: the number of families over a 120-day city game, the largest family's share.
    That share should stay well below half; if it doesn't, tune the split.
+   *Built 2026-12-02* (`families.splits()`/`split()`, `most_in_despair()`;
+   `config/families.json split`; `life.gd`; `test_families`). As built:
+   - A split is checked once a game day. A family of at least 3 living members, more of
+     them than beds in its own homes (2 if it has none), with no home of its own being
+     built or enlarged, may lose the grown member on worst terms with its head, never the
+     head or an office holder. The chance is 0.15 a day × the members over the beds (at
+     most 4) × (1 − 0.8 × bond / 100).
+   - The branch takes what the ledger says the member brought, at most half the purse,
+     and their young children. Its `origin` is `"born"` and it records its parent family.
+   - One member alone in despair founds a branch, without a dilemma. If the despairing
+     one is the head, or most of the grown-ups despair, the `discontent` dilemma names the
+     head, and "Let them go" now sends the whole family (`{"depart": "family"}`).
+     `{"depart": true}` still sends only those named.
+   - Found by the measuring: with every departure taking its family, the schism's
+     followers took theirs too, and 71 people left a game instead of 16. The schism keeps
+     `true`, and after the fix it is 16 again.
+   - Measured, 4 seeds × 120 days against step 2. Steward: 119 households of 2.3 at the
+     end instead of 56 of 4.7; the largest holds 11% of the people instead of 17%; Gini
+     0.41 over families (0.40) and 0.31 per head (0.38); 266 people at the end against
+     251, famine 50% in both. Households policy: 66 households of 2.5 instead of 20 of
+     9.5; the largest 13% instead of 26%; Gini 0.55 over families (0.40) and 0.28 per head
+     (0.22); 166 people at the end against 184, deaths 11.0 against 9.5, 16 left in both.
+     The seeds spread ±30 people, so the size moves are within the noise. The spread over
+     families rises because a new branch starts poor.
+   - The canary moved 3 metrics in 8-day games (empty-store hours and interrupts); the
+     baseline is refreshed.
 4. **The player and the game master.** The HUD's family view, chronicle names, story
    actions and conditions, the `split` and `heir` dilemmas in the shared format, and family
    colours.

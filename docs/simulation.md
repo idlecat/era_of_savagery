@@ -163,15 +163,17 @@ After a day they are counted lost and remembered by a name-stone.
 - **A trade in the blood.** A child who comes of age starts with a share of their parent's
   calling, so a potter's child leans to pottery but chooses by price like anyone else.
 
-**Built (steps 1 and 2 of families.md §6):**
+**Built (steps 1 to 3 of families.md §6):**
 - the family as an entity (`E.Family`, `sim.fam`) that owns the purse, the goods and the homes, with a ledger of what each member brought in, and old saves converted;
 - kin read through the family;
 - births into the parent's family, the parent drawn first from families with room at home;
 - the head and succession;
 - a family's end, its purse passing to its members' kin (else the public purse), told in the chronicle;
-- a share of the parent's calling on coming of age.
+- a share of the parent's calling on coming of age;
+- splits: a family with more members than beds in its own homes, and no home of its own being built or enlarged, loses a grown member to a branch, the worse their bond with the head the likelier;
+- despair: one member alone in despair founds a branch, while a family whose head or most of whose grown-ups are in despair asks to leave, and leaves together.
 
-Still designed: splits, leaving together, newcomers arriving as kin, absorbed clans keeping their families, and marriage. The end of a family passes its homes by the inheritance rule that already existed (kin of its last head, else a family living there, else the commons), not to an allied family, since alliances are not built.
+Still designed: newcomers arriving as kin, absorbed clans keeping their families, and marriage. The end of a family passes its homes by the inheritance rule that already existed (kin of its last head, else a family living there, else the commons), not to an allied family, since alliances are not built.
 
 ---
 

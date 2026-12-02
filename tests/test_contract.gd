@@ -6900,6 +6900,45 @@ func test_families() -> void:
 	check(not sim.fam.alive(fl) and absf(fa.purse - fa_p - 30.0) < 1e-6 and fl.purse == 0.0, "an ended family's purse passes to its kin's family (%.1f)" % (fa.purse - fa_p))
 	check(sim.log_lines.any(func(l): return "has died out" in str(l["text"])), "the chronicle tells the end of a house")
 	check(sim.soc.summary()["households"].has("gini_per_head"), "the spread is read per family and per head")
+	# step 3: a crowded family loses a member to a branch; the bond with the head decides who
+	var sp = _new_sim()
+	var top = sp.living().filter(func(x): return x.role == "")[0]
+	var ft = sp.fam.of(top)
+	var kin3: Array = []
+	for i in 4:
+		var k = sp.folk.make_child("Kin%d" % i, top)
+		sp.units.append(k)
+		k.role = ""
+		kin3.append(k)
+	var kid3 = sp.folk.make_child("Pup", kin3[2])
+	sp.units.append(kid3)
+	sp.life.set_bond(kin3[0], top, 80.0)
+	sp.life.set_bond(kin3[2], top, -80.0)
+	ft.purse = 100.0
+	ft.brought[kin3[2].id] = 30.0
+	sp.fam.C = sp.fam.C.duplicate(true)
+	sp.fam.C["split"]["chance"] = 1.0
+	check(sp.fam.living_members(ft).size() == 6 and sp.fam.beds_of(ft) == int(sp.fam.C["split"]["homeless_beds"]), "a homeless family of six is crowded")
+	var br: Array = sp.fam.splits()
+	check(br.size() == 1 and sp.fam.of(kin3[2]) == br[0] and br[0].parent_family == ft.id and br[0].origin == "born", "the one on worst terms with the head founds a branch")
+	check(sp.fam.of(kid3) == br[0] and sp.fam.living_members(ft).size() == 4, "taking their young child with them")
+	check(absf(br[0].purse - 30.0) < 1e-6 and absf(ft.purse - 70.0) < 1e-6, "and what they brought into the purse")
+	check(sp.log_lines.any(func(l): return "hearth of their own" in str(l["text"])), "the chronicle tells it")
+	sp.fam.C["split"]["chance"] = 0.0
+	check(sp.fam.splits().is_empty(), "with no chance, nobody splits")
+	# despair: one member alone founds a branch; a family whose head despairs leaves together
+	sp.life.on = true
+	var lone3 = kin3[1]
+	lone3.morale = 0.0
+	lone3.low_t = 1e6
+	sp.life._morale(lone3, 1.0)
+	check(sp.fam.of(lone3) != ft and sp.fam.of(lone3).members == [lone3.id] and sp.life.pending == "", "one alone in despair keeps a hearth of their own, nobody asked")
+	top.morale = 0.0
+	top.low_t = 1e6
+	sp.life._morale(top, 1.0)
+	check(sp.life.pending == "discontent" and sp.life.pending_who == top.id, "a family whose head despairs asks to leave")
+	sp.life.depart(top, true)
+	check(sp.fam.living_members(ft).all(func(x): return x.role == "leaving") and sp.fam.living_members(ft).size() == 3, "and leaves together (%d)" % sp.fam.living_members(ft).size())
 	var sm: Dictionary = sim.fam.summary()
 	check(int(sm["ended"]) >= 2 and int(sm["living"]) == sim.fam.list.size() - int(sm["ended"]) and not (sm["largest"] as Array).is_empty() and (sm["largest"] as Array).size() <= 5, "a game master reads the families (%d living, %d ended)" % [sm["living"], sm["ended"]])
 	# saved, and an old save converted

@@ -245,12 +245,18 @@ func _morale(u: E.Unit, step: float) -> void:
 	if u.role != "" or u.title != "": return
 	if u.morale < float(lv["below"]): u.low_t += step
 	else: u.low_t = maxf(0.0, u.low_t - step)
-	if u.low_t >= float(lv["days"]) * D.DAY_LEN and pending == "" and sim.day() - asked_day >= int(lv["every_days"]) \
-			and sim.living().size() >= int(lv["min_pop"]):
+	if u.low_t < float(lv["days"]) * D.DAY_LEN: return
+	var f = sim.fam.of(u)
+	var h: E.Unit = sim.fam.head(f)
+	if h != u and h != null and not sim.fam.most_in_despair(f): # (one member alone in despair: a hearth of their own instead)
+		u.low_t = 0.0
+		sim.fam.split(u)
+		return
+	if pending == "" and sim.day() - asked_day >= int(lv["every_days"]) and sim.living().size() >= int(lv["min_pop"]):
 		u.low_t = 0.0
 		asked_day = sim.day()
 		pending = "discontent"
-		pending_who = u.id
+		pending_who = h.id if h != null else u.id # (the family: its head speaks for it)
 
 func mood_word(u: E.Unit) -> String:
 	for w in C["morale"]["words"]:
@@ -937,16 +943,26 @@ func resolve(id: String, idx: int) -> String:
 	wanderers = 0
 	return r["text"]
 
-## A family walks away from the tribe (the "depart" action). Their friends and kin grieve a little.
-func depart(u: E.Unit) -> void:
+## Someone walks away from the tribe (the "depart" action): u alone, or with `family` u and
+## the others of their family (those at home: not out on a contract or a trade). Their
+## friends grieve a little.
+func depart(u: E.Unit, family := false) -> void:
 	if u == null or u.dead or u.gone or not u.role in ["", "child"]: return
+	if family:
+		for m in sim.fam.living_members(sim.fam.of(u)):
+			if m != u: _depart_one(m, false)
+	_depart_one(u, true)
+
+func _depart_one(u: E.Unit, told: bool) -> void:
+	if u.dead or u.gone or not u.role in ["", "child"]: return
 	u.role = "leaving"
 	sim.vacate(u)
 	u.resume_job = {}
 	sim.wake(u)
 	sim.set_job(u, {"type": "depart", "to": sim.way_out(u.pos, 20.0)})
-	sim.add_log(tr("The family of %s leaves the tribe. They take their fire and go.") % tr(u.name), "danger", [u])
-	sim.popup(u.pos + Vector2(0, -30), tr("%s leaves") % tr(u.name), Color("#d8c0a0"), true)
+	if told:
+		sim.add_log(tr("The family of %s leaves the tribe. They take their fire and go.") % tr(u.name), "danger", [u])
+		sim.popup(u.pos + Vector2(0, -30), tr("%s leaves") % tr(u.name), Color("#d8c0a0"), true)
 	if on: on_death(u, float(C["bonds"]["depart_grief"]))
 
 func do_depart(u: E.Unit, j: Dictionary, dt: float) -> void:

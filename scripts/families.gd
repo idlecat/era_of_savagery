@@ -7,8 +7,10 @@
 ## Step 2: a child is born into its parent's family (the parent drawn first from families
 ## whose own home has room, config/families.json births), takes a share of the parent's
 ## calling when it comes of age, a new head is chosen when the head dies or leaves, and a
-## family whose last member is gone ends, its purse passing to its members' kin. Splits and
-## leaving together are the next steps.
+## family whose last member is gone ends, its purse passing to its members' kin.
+## Step 3: a crowded family loses a member to a branch of their own (splits(), once a game
+## day, config/families.json split); one member alone in despair founds a branch, while a
+## family whose head or most of whose grown-ups are in despair leaves together (life.gd).
 ##
 ## Families are founded in the order of sim.units by ensure() (at the start of every tick,
 ## and before any question about a person), so the founding order is the people's.
@@ -109,13 +111,89 @@ func has_grown(f: E.Family) -> bool:
 		if u.role != "child": return true
 	return false
 
-## Once a second: mark the families that have ended.
+## Once a second: mark the families that have ended; once a game day: the splits.
 var _t := 0.0
+var _split_t := 0.0
 func update(dt: float) -> void:
 	_t += dt
+	_split_t += dt
 	if _t < 1.0: return
 	_t = 0.0
 	settle_ended()
+	if _split_t >= D.DAY_LEN:
+		_split_t = 0.0
+		splits()
+
+## How many beds the homes f owns hold (built ones; a family with none counts split.homeless_beds).
+func beds_of(f: E.Family) -> int:
+	var n := 0
+	var any := false
+	for s in sim.our_built():
+		if s.household == f.id and sim.soc.is_home(s.type):
+			n += int(D.STRUCTURES[s.type].get("cap", 0))
+			any = true
+	return n if any else int(C["split"]["homeless_beds"])
+
+## Whether a home of f's own is being built or enlarged (room is coming: nobody splits off).
+func room_coming(f: E.Family) -> bool:
+	for s in sim.structures:
+		if s.household == f.id and sim.ours(s) and (not s.built or s.reno): return true
+	return false
+
+## The day's splits (config/families.json split): in each crowded family, the grown member
+## most likely to go (the worst bond with the head; ties to who joined first) leaves for a
+## branch at the day's chance. Returns the branches founded.
+func splits() -> Array:
+	var out: Array = []
+	var sc: Dictionary = C["split"]
+	for f in list.duplicate():
+		if f.ended_t >= 0.0: continue
+		var ms := living_members(f)
+		if ms.size() < int(sc["min_members"]): continue
+		var over := ms.size() - beds_of(f)
+		if over <= 0 or room_coming(f): continue
+		var h := head(f)
+		var who: E.Unit = null
+		var wmax := 0.0
+		for u in ms:
+			if u == h or u.role != "" or u.title != "": continue
+			var w: float = 1.0 - float(sc["bond_hold"]) * float(u.bonds.get(h.id, 0.0)) / 100.0 if h != null else 1.0
+			if w > wmax:
+				wmax = w
+				who = u
+		if who == null: continue
+		var p := clampf(float(sc["chance"]) * float(mini(over, int(sc["max_over"]))) * wmax, 0.0, 1.0)
+		if randf() < p: out.append(split(who))
+	return out
+
+## u leaves their family for a branch of their own, with their young children and what the
+## ledger says they brought (at most split.most of the purse). Returns the branch. The verb a
+## dilemma or a game master would use (step 4 gives it its story action).
+func split(u: E.Unit) -> E.Family:
+	var f := of(u)
+	var kids: Array = living_members(f).filter(func(m): return m.role == "child" and m.parent_id == u.id)
+	var share := clampf(float(f.brought.get(u.id, 0.0)), 0.0, maxf(0.0, f.purse) * float(C["split"]["most"]))
+	var b := found(u, "born")
+	b.parent_family = f.id
+	f.purse -= share
+	f.brought[u.id] = float(f.brought.get(u.id, 0.0)) - share
+	b.purse = share
+	b.brought[u.id] = share
+	for k in kids: join(k, b)
+	f.history.append({"t": sim.time, "what": "split", "who": u.id, "to": b.id})
+	b.history.append({"t": sim.time, "what": "founded", "from": f.id})
+	sim.add_log(sim.tr("%s leaves the house of %s to keep a hearth of their own.") % [sim.tr(u.name), sim.tr(f.name)], "folk", [u])
+	return b
+
+## Whether most of f's grown members are in despair (spirits under life.json leave.below).
+func most_in_despair(f: E.Family) -> bool:
+	var grown := 0
+	var low := 0
+	for u in living_members(f):
+		if u.role == "child": continue
+		grown += 1
+		if u.morale < float(sim.life.C["leave"]["below"]): low += 1
+	return grown > 0 and low * 2 > grown
 
 ## Mark the families whose last member has died or left as ended (once), and give a family
 ## whose head is gone a new one. Returns how many ended.

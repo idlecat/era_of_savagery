@@ -336,7 +336,7 @@ func run(actions: Array, c, vars: Dictionary = {}) -> void:
 		if a.has("depart"): # (only those named: no "who", or "all", is never the whole tribe walking away)
 			var dw := str(a.get("who", ""))
 			if dw != "" and dw != "all":
-				for u in people(dw, vars): sim.life.depart(u)
+				for u in people(dw, vars): sim.life.depart(u, str(a["depart"]) == "family") # ("family": each with their family; else only those named)
 		if a.has("panic"):
 			sim.nat.panic_until = maxf(sim.nat.panic_until, sim.time + float(a["panic"]))
 			sim.react.trigger("panic", {"at": D.VILLAGE, "until": sim.nat.panic_until})

@@ -87,7 +87,7 @@
  },
 
  "leave": {
-  "_doc": "A family whose spirits stay below `below` for `days` days may want to leave: the chieftain is asked (dilemma 'discontent' in config/dilemmas.json), at most every every_days days, never with fewer than min_pop people.",
+  "_doc": "One whose spirits stay below `below` for `days` days: alone in their family's despair, they keep a hearth of their own (a branch, families.split); if they are its head, or most of its grown-ups despair too, the family may want to leave: the chieftain is asked (dilemma 'discontent' in config/dilemmas.json, its head named), at most every every_days days, never with fewer than min_pop people, and 'Let them go' sends the whole family.",
   "below": 15,
   "days": 1.0,
   "every_days": 3,

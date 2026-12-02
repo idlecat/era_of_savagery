@@ -2985,6 +2985,7 @@ const STRINGS := {
 	"[color=#b8a888]Home:[/color] a %s of the tribe's\n": "[color=#b8a888]住处：[/color]部落公有的%s\n",
 	"%s's family raises a %s: it will pay them.": "%s一家建起了%s：它会给这家带来进项。",
 	"The house of %s has died out.": "%s一家绝了后。",
+	"%s leaves the house of %s to keep a hearth of their own.": "%s离开了%s一家，自立门户。",
 	"The house of %s has left the tribe.": "%s一家离开了部落。",
 	"What it had passes to the house of %s.": "留下的家财归了%s一家。",
 	"Tavern": "酒馆",

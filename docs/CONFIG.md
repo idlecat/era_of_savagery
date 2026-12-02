@@ -220,7 +220,7 @@ Everything above can be set off from data or from outside the rules, through the
 | `sim.careers.set_career(uid, id)` / `release(uid)` | names someone to an open career (the rules still hold: returns `""` or why not) / releases them |
 | `sim.careers.summary()` | who lives by which trade, rising callings, open careers, places used of places |
 
-Actions for people (`who`: `all`, `best:<skill>`, `name:<name>`, `id:<n>`, `$<var>`): `{"morale": n}` (one family's spirits), `{"bond": n, "with": who}`, `{"say": text}`, `{"depart": true}` (the family leaves the tribe), `{"career": id}` (named to a career; `""` releases). Condition `{"career": id}`: someone living holds it.
+Actions for people (`who`: `all`, `best:<skill>`, `name:<name>`, `id:<n>`, `$<var>`): `{"morale": n}` (one family's spirits), `{"bond": n, "with": who}`, `{"say": text}`, `{"depart": true}` (those named leave the tribe; `"family"`: each with their family), `{"career": id}` (named to a career; `""` releases). Condition `{"career": id}`: someone living holds it.
 
 Their input is checked like a culture pack's: unknown ids and malformed actions are refused, not run.
 
