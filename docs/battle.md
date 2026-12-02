@@ -54,6 +54,12 @@ line for no visible reason. A reserve turns a fight because it fills a gap and r
 cohesion; its morale bonus only follows from that. Where a mechanic below cannot say which link
 it belongs to, it does not belong.
 
+**Every state and every number is defined.** Every state has an entry condition, an exit
+condition and a consequence. Every accumulated value has an update rule and a reset rule, and is
+recomputed from counters where it can be rather than decremented tick by tick. Every decision
+reads only state the simulation can observe. §3.9 is where these are written down, and a rule
+that is not there is not built.
+
 **One rule for every fighter** (CLAUDE.md, `fundamental-rules`): our people, clan warriors and
 wolf packs follow the same rules, with numbers from data and a small set of verbs in code.
 
@@ -70,10 +76,12 @@ the fight is big enough to have parts.
 Battle   {id, at (moving centre), at0 (fixed start centre), t0, sides: [Side], log: [moment],
           lead_changes, intensity, ground (§3.7)}
 Side     {coalition (a clan's band or a coalition of them; "ours"), commander_id, doctrine,
-          groups: [ids], reserve: [group ids], resolve, n0, fallen, broken, anchor}
+          groups: [ids], reserve: [group ids], breaks (B), fallen (F), n0, anchor}
+          (resolve is computed from B, F and n0: §3.9; it is not stored)
 Group    {id, side, members: [ids], leader_id, formation, front: {at, n}, cohesion, morale,
-          tactic, state (formed | broken | withdrawing), rallies}
-fighter  state kept in the battle (not on the entity): in | back | routed; stamina; slot
+          tactic, state (formed | withdrawing | broken | gone), rallies, broke_why}
+fighter  kept in the battle (not on the entity): {group, state: in | back | routed | out,
+          stamina, slot, stagger_guard}
 ```
 
 - **Battle**: when fighters of two hostile sides come within `engage_r` of each other, a
@@ -82,18 +90,25 @@ fighter  state kept in the battle (not on the entity): in | back | routed; stami
 - **Side**: everyone fighting for one coalition. `sides` is a **list**, not a fixed pair:
   most battles have two, and a third (a clan arriving to fight both, a wolf pack drawn to the
   noise) is just one more entry. Each side has its commander (§3.6) and doctrine.
-- **Group**: the unit of formation, cohesion and local morale. A side is cut into groups of at
-  most `group_max` (8) by where its fighters stand (nearest group front, then split along the
-  front when it grows past the size). A band of 6 is **one group**, the old "side" exactly. A
-  War Chief's 8 and a reserve of 3 are two groups. A 15-man coalition raid is two or three
-  groups, each with a left, centre or right. Each group has a leader (the side commander for
-  the group they stand in, otherwise its best fighter by `threat.score`).
-- **Fighter**: one of three states, kept in the battle:
+- **Group**: the unit of formation, cohesion and local morale, at most `group_max` (8). A band
+  of 6 is **one group**, the old "side" exactly. A War Chief's 8 and a reserve of 3 are two
+  groups. A 15-man coalition raid is two or three groups, each a left, centre or right.
+  **Groups are persistent**: a fighter belongs to one group until one of the membership events
+  of §3.9 moves them, and **where fighters stand never moves them between groups**. Two fighters
+  crossing paths stay in their own groups, and each walks back to their own slot. A group's
+  morale, cohesion, leader, rallies and formation belong to the group and are never recomputed
+  from who happens to stand near whom. Each group has a leader: the side's commander for the group
+  they are in, otherwise its member with the best **command score** (§3.6; ties by combat score,
+  then by id). The combat score (`threat.score`) is for picking targets and the front rank, never
+  for leading.
+- **Fighter**: one of four states, kept in the battle (transitions in §3.9):
   - `in`: in their group, at their slot.
   - `back`: stepped out of reach a while, hurt (`fall_back_below`) or wavering (nerve, §3.2).
     They are still in the group, count as neither fallen nor routed, and **nothing triggers on
-    `back`**.
+    `back`**. They are **not safe**: any enemy may strike or shoot them, and they recover only
+    when no enemy is near (§3.9).
   - `routed`: running, and only ever because **their group broke**. No one fighter routs alone.
+  - `out`: no longer in this battle (fallen, gone home, or the battle ended for them).
 
   Outside a battle the old personal rules still hold (`defense.flee_below`, a raider's 20%
   retreat). Inside one, `back` replaces them, so the two never fire for the same person.
@@ -115,8 +130,12 @@ battle (a neutral that wandered in) is not a side: it is never created. With thr
 side's foes are the sides hostile to it, the tide bar shows all of them, and the battle ends when
 no two **hostile** sides both have fighters within `leave_r`.
 
-**Merging.** Two battles merge when they come within `merge_r` of each other and **share a side**
-(the same coalition in both, which is nearly always `ours`). Sides are then joined by coalition,
+**Merging.** Two battles merge only when they **share a side** (the same coalition in both,
+which is nearly always `ours`) **and their fights touch**: a fighter of one battle is within
+`merge_r` (120) of a fighter of the other battle who is hostile to them. Being near each other is
+not enough. Our gatherers fighting wolves by the forest and our line fighting raiders at the
+granary are two battles, however close the forest is, until a wolf or a raider actually comes at
+someone from the other fight. Sides are then joined by coalition,
 and a side found only in one battle comes along as it is. Two battles with no side in common
 (two clans fighting each other next to a fight of ours with wolves) stay apart even when they
 overlap, and a fighter belongs to the first battle that took them. When sides join, **their
@@ -126,10 +145,16 @@ the two by command (§3.6), and the other becomes a group leader. `n0` and `fall
 `t0`/`at0` are the older battle's, and the logs are joined in time order. Since morale lives in
 groups (§3.2), nothing is averaged: a group at 0.9 and a group at 0.2 stay what they are.
 
+**Splitting** (phase 3). A battle whose groups have formed two clusters, with no hostile pair
+of fighters across the clusters within `merge_r`, for `split_secs` (10), splits in two. Each part
+keeps its own groups unchanged. The part with the older battle's commander keeps the id, and the
+other takes the next id. A side in both parts takes its counters (B, F, n0) into both, because
+resolve is the will of the whole side that has fought so far.
+
 **Counting.** `n0` is everyone who has **ever** fought for the side, late joiners included,
 so `fallen / n0` stays a share of those who fought.
 
-**Cost.** Groups are re-cut and fronts updated every `group_secs` (0.5); commanders decide every
+**Cost.** Fronts and slots are updated every `group_secs` (0.5); commanders decide every
 `think_secs` (§3.6); blows are resolved per tick as now. Only fighters in a battle pay, and they
 find each other through `units_near` and the group lists. Outside a battle, the old rules run
 unchanged.
@@ -141,7 +166,18 @@ neighbour's shield, the man behind stepping up, a front with no gaps. It is **no
 health bar**: it is worked out from what the group's position and state are, and eased toward
 that (`cohesion_ease`) so it moves visibly rather than jumping.
 
-Its target is 1 minus the sum of what is wrong now (numbers in `battle.json cohesion`):
+Its **target** is 1 minus the sum of what is wrong now (the pressures `P_i`, numbers in
+`battle.json cohesion`), bounded by the formation's ceiling. Cohesion moves toward it at a
+fixed rate a second, never past it:
+
+```
+target   = clamp(1 − Σ P_i, 0, cohesion_max × ground_mult)   # ground_mult: woods (§3.7), else 1
+rate     = cohesion.ease × (cohesion.led_ease if a leader is within cohesion.led_r else 1)
+cohesion = move_toward(cohesion, target, rate × dt)
+```
+
+It is therefore always in [0, `cohesion_max`], it is continuous, and it is independent of the
+tick rate. Each `P_i` is itself clamped to [0, 1]:
 
 | What breaks a group up | Default | How it is measured |
 |---|---|---|
@@ -156,7 +192,11 @@ Its target is 1 minus the sum of what is wrong now (numbers in `battle.json cohe
 And what puts it back, all through the target or the ease rate:
 
 - standing still (no `moving` or `turning` term) for `settle_secs`;
-- the group's leader alive within `aura_r` (ease ×`led_ease`);
+- a leader (the group's, or the commander) within `cohesion.led_r`: the ease ×`cohesion.led_ease`.
+  This is **a different thing from the morale aura** (§3.2), with its own keys. A leader keeps
+  the ranks dressed (cohesion) and keeps hearts up (morale), and either can be tuned alone. When
+  both the commander and the group leader are near, the group takes the **larger** of the two,
+  never both, for cohesion and for morale alike;
 - **reinforcements filling the gaps**: a joiner takes an empty slot, which removes the `gap`
   term at once. This is how a reserve restores a line.
 
@@ -193,7 +233,7 @@ What cohesion **does** (each through one factor; this is the "effectiveness" lin
 | locally outnumbered 2:1 (enemies vs members within `local_r`) for `outnumber_secs` | −0.01 a second | |
 | **a neighbouring group** (same side, within `neighbour_r`) **breaks** | −0.10, and its flank is now open (the `sides` term in cohesion) | the cascade travels along the line, through **exposure**, not by decree |
 | reinforcement takes empty slots | +0.05 a slot filled, at most +0.2 | follows from the restored cohesion, it is not a gift |
-| leader alive within `aura_r` | +0.01 a second, up to `aura_cap` | |
+| a leader alive within `aura_r` (group leader or commander: the larger, never both) | +0.01 a second, up to `aura_cap` | |
 | defending the hearth / behind a wall | losses ×`hearth_morale` (0.7) / ×`wall_morale` (0.6) | morale only; walls already give DEF |
 | culture `martial`, the war dance, a totem or banner | start +0.1 | `inv.add("morale")` |
 | night, for whichever side did not plan it | start −0.1 | |
@@ -212,10 +252,19 @@ opens, and whether they then give way depends on their own cohesion, numbers and
 left flank can collapse while the centre holds and wheels to cover it, or it can drag the centre
 down, according to what the centre is made of.
 
-**Side resolve** is the side's will to stay in the fight at all. It starts at `resolve_start` and
-falls by `resolve_per_break` (0.25) for each group of it that breaks (more for the commander's
-own), by `resolve_loss` × the share fallen, and **by every rally**: a group that rallies and
-breaks again costs the side resolve again. When resolve falls below `give_up` (0.2), the side's
+**Side resolve** is the side's will to stay in the fight at all. It is **never decremented**;
+it is computed from the side's counters whenever it is asked:
+
+```
+resolve = clamp(resolve.start − resolve.per_break × B − resolve.loss × F / n0, 0, 1)
+B  = breaks so far, every one counted: a group that rallies and breaks again adds another
+     (the commander's own group's break counts 1 + resolve.commander_extra)
+F  = the side's fallen so far;  n0 = everyone who has ever fought for it (§3)
+```
+
+Because it is a function of counts and not of time, it cannot depend on how often it is
+computed, and it can be read back from a save exactly. Rallying costs nothing by itself; what
+costs is breaking again, which is how endless rallies end. When resolve falls below `give_up` (0.2), the side's
 commander orders a general withdrawal (§3.5) of everyone still formed. Without a commander, each
 group simply breaks as it reaches its own end. Resolve is where "they broke twice at the wall and
 went home" comes from, and it is why a battle cannot go on through endless rallies.
@@ -249,20 +298,46 @@ Lines are laid out from the group's front (point `at` and facing `n`):
 - The front is **eased** toward where it should be (`front_ease`), never snapped. Slots are given
   out again only when membership changes, a slot drifts more than `reslot_d`, or the facing turns
   more than `reslot_deg`.
-- **Rotation**: a front-ranker below `fall_back_below` goes `back` and the second rank steps up.
+- **Rotation**: a front-ranker below `fall_back_below` goes `back` and a second-ranker steps up,
+  but only one who is **ready** (stamina at least `line.step_up_stamina`, 0.5, and `in`). If
+  nobody is ready, the hurt one stays in the front, so rotation never makes fresh men out of
+  nothing. The change is not instant: the two walk past each other (`line.swap_secs`, about 1 s),
+  and for that second the place is open (§3.4). So a rotation under heavy pressure can cost a
+  man, which is why the commander rotates in a lull (the tactic `rotate`). The one stepping back
+  recovers stamina only at `rest_regen` and only with no enemy within reach + `rest_gap`
+  (§3.9): pressed, they don't recover.
 - **Frontage** is the group's width, set by its members and formation, and capped by the
   **ground** (§3.7). That is what makes a ford a ford.
 
 ### 3.4 Blows: weapons, armour and the press
 
-A blow stays **one formula**, the one every fight already uses (`rules.json combat`: attack ×
-roll × `armor/(armor + def)`). What changes is that the **context** of the blow feeds it
-through named factors, each from data, each with a reason:
+A blow stays **one formula**, the one every fight already uses (`rules.json combat`:
+`armor_mult(d) = armor / (armor + d)` with `armor` = 10, a roll in `spread`). What changes is
+that the **context** of the blow feeds it through named factors, each from data. The exact
+contract:
 
 ```
-harm = atk × roll × armor_mult(def − pierce) × reach_f × charge_f × flank_f × tired_f
-def  = the target's DEF + cohesion × formation.def (+ wall, rally, bronze, as today)
+D_body   = what the target wears and is: u.def × (1 + 0.15 × combat lv) + inv.add("def")
+           + bronze (+3); for a beast or clan warrior, p.def           (today's unit_def, minus the next line)
+D_place  = where it stands: wall_def + crisis rally + the centurion aura + cohesion × formation.def
+D        = max(0, D_body − pierce) + D_place                            # never below 0
+harm     = A × roll × armor_mult(D) × press_f × charge_f × flank_f
+A        = the attacker's attack as today (sim.unit_atk / p.atk)
+press_f  = the weapon's press factor when an enemy is within press_r of the attacker, else 1
+charge_f = charge.mult on a charge's first blow, else 1 (set spear: §3.4 below)
+flank_f  = 1 + flank × (1 − cohesion × formation.flank_resist) on a flanking blow, else 1
 ```
+
+- **Pierce takes off body armour only, never `D_place`.** A spear thrust bites through hide;
+  it does not undo the shield wall beside you, the wall in front of you, or the line's
+  cohesion. And `D` cannot go below 0, so pierce can never turn armour into a bonus.
+- **Press** multiplies harm; it does not change reach. Reach decides whether a blow can be
+  struck at all; press decides how well it lands in a crush.
+- **Tiredness** is not in the harm: it acts on blow **time** (stamina, below), so a tired
+  fighter strikes less often, not more softly. It is counted once, in one place.
+- **Stagger** acts on blow time too (`cd`, the rules below), never on harm.
+- With every factor at 1 and no formation, this is exactly today's blow. That is checked by
+  `test_battle_blow_contract`, so phase 1 changes no fight that is not in a battle.
 
 - **Weapon properties** (weapons.json gains keys; numbers are proposals):
 
@@ -286,13 +361,20 @@ def  = the target's DEF + cohesion × formation.def (+ wall, rally, bronze, as t
     two clubs taking turns on one target slow it, but cannot stop it striking back.
 - **The press**: in a crowd (enemies and friends packed within `press_r`) a long weapon is worth
   less and a short one is not. A hedge broken into is a hedge in trouble.
-- **Engagement capacity** replaces the hard gang-up cap: the number who can strike one target
-  at once is the **free places round it**, `floor(2π × reach / file_w)` minus the places taken by
-  the target's own friends within `file_w` of it, at most `max_on_one` (3). A fighter in a line has
-  one or two open places (their front); one alone has five or six. That is why a line protects
-  and why being cut off kills. Fighters with no place take the nearest target with one within
-  `retarget_r`, or stand in the second rank behind the thinnest part of their own front, and step
-  in when a place opens. They never run past their own front alone.
+- **Engagement capacity** replaces the hard gang-up cap. Round each target lie `k` **places**,
+  equal arcs (`k = floor(2π × place_r / file_w)`, with `place_r` the target's radius plus a
+  typical reach: about 6). A place is **closed** when one of the target's friends stands
+  within `file_w` of the target **in that arc**: by direction, so friends behind a man close the
+  places behind him and leave his front open. An attacker claims the open place nearest the
+  direction they come from, and only an attacker holding a place may strike (missiles need no
+  place). At most `max_on_one` (3) places are ever open at once.
+  - A fighter in a line has one or two open places (their front). One cut off has all of
+    them, up to the cap. That is why a line protects and why being cut off kills.
+  - The protection is only as good as the friends: when the neighbours fall or step back,
+    their arcs open. A surrounded group's outer members end up with places open on every side.
+  - Fighters with no place take the nearest target with an open place within `retarget_r`, or
+    stand in the second rank behind the thinnest part of their own front, and step in when a
+    place opens. They never run past their own front alone.
 - **Flanking** is measured with a normalised direction (the earlier draft's formula mixed a
   distance with a cosine):
 
@@ -371,7 +453,8 @@ then can it be ordered back in good order.
   and after `rally_max` (2) rallies the group does not re-form at all. It goes home, or with
   ours, to the fire and stays out of the fight. A rallied group re-forms at its threshold's
   morale with its stamina as it is: back in the line, but tired.
-- A group whose anchor is overrun never rallies, and every rally costs the side resolve (§3.2).
+- A group whose anchor is overrun never rallies. Rallying costs the side nothing by itself, but a
+  rallied group that breaks again counts as a new break (§3.2).
 
 ### 3.6 Command: who decides, and how well
 
@@ -384,8 +467,12 @@ score, below) takes command. Until then the side has no commander: groups keep t
 and nobody commits the reserve. A fallen commander costs the fight **coordination for a while**,
 not the fight outright.
 
-**Command quality.** A commander's `command` score is their combat level and rank (ranks.gd), the
-`warchief` career, and experience in battles won (a new `u.battles` count). It sets:
+**Command quality.** The **command score** is separate from the combat score (`threat.score`,
+which picks targets and the front rank). For our people it is the combat rank (ranks.gd), the
+`warchief` career, the office of War Chief, and battles fought and won (a new `u.battles` count),
+weighted in `command.score`; for a clan warrior it is `leader: true` first, then the clan's era;
+for beasts it is size. A strong fighter who has never led is a strong fighter, not a leader.
+It picks group leaders and successors, and for the commander it sets:
 
 | What | Better command means |
 |---|---|
@@ -451,8 +538,19 @@ The ground limits **how many can fight**, and that matters more than any bonus:
 
 **Choosing the ground.** When the War Chief draws up the line (warfare.gd `_post`), they score
 a few candidate places on the band's way: the default spot, the nearest ford the band must cross,
-the gate if walled. The score is `frontage_ratio` (their frontage there over ours, capped at our
-numbers) × the hearth/wall factor × the distance from the target. The best is taken. That is how
+the gate if walled. Each candidate `p` is scored, the weights in `ground.score`:
+
+```
+S(p) = w_front × frontage_advantage(p)   # how many of theirs can face how many of ours there: min(1, ours / their usable frontage) − min(1, ours / theirs in the open)
+     + w_def   × defence(p)              # 1 − the product of the hearth and wall morale factors that apply at p
+     − w_walk  × walk(p)                 # our travel time to p over the band's time to it; a place they reach first scores −∞
+     − w_bypass × bypass(p)              # how much of what we guard the band can reach without passing p, from 0 to 1
+```
+
+Every term is in [0, 1] except the impossible case, so no term runs away. Farther is never
+better for its own sake: distance only costs, through `walk` (a long walk) and `bypass` (a place
+far forward is easier to go round). The default spot scores 0 on every term, and anything that
+beats it is taken. That is how
 "they met them at the ford" happens without being scripted. A band choosing where to strike
 (warfare.gd `_aim`) reads the same score from the other side.
 
@@ -472,6 +570,109 @@ numbers) × the hearth/wall factor × the distance from the target. The best is 
   its downed is the picture this should make.
 - **Last stand**: a fighter with no friend within `alone_r` who cannot run (cornered by wall or
   water, or covering a child or the downed) fights at ×`last_stand` and never wavers.
+
+### 3.9 The contract: states, values, order
+
+Everything in §3 that holds state, written down once, in the form the implementation follows.
+
+**A fighter's states.**
+
+| From → to | When | What follows |
+|---|---|---|
+| (none) → `in` | they join (§3: within `engage_r` of a hostile fighter in the battle) | they take a group (membership below) and a slot |
+| `in` → `back` | nerve < `morale.waver_below`, or health < `line.fall_back_below` | they leave their slot and walk `back_dist` behind the front; their arc opens (§3.4) |
+| `back` → `in` | **all** of: nerve ≥ `waver_below` + `back_gap` (0.1), health ≥ `fall_back_below` + `back_gap`, stamina ≥ `line.step_up_stamina`, and a free slot in their group | they walk to the slot (the place is open until they reach it) |
+| `in` or `back` → `routed` | their group breaks | they run to the anchor; the free blow applies to them |
+| `routed` → `in` | their group rallies, and they reach `rally_r` of the anchor with no enemy within `safe_r` of them | they take a slot in the same group |
+| any → `out` | they fall; or their group is `gone`; or the battle ends | they leave the battle; `fallen` counts the dead only |
+
+- Health does not come back in battle (healing is the healer's, after). So someone who went
+  `back` hurt usually stays `back` for the rest of the battle: out of the fight but still
+  standing with their group, which is what a wounded man in a line does. If a War Chief's
+  rally or the reserve lifts nerve, only the **wavering** come back in.
+- A `back` fighter is a target like any other: an enemy with an open place may strike them and
+  missiles may hit them. They strike back only when struck **and** cornered (no ground to step
+  back to). They recover stamina only while no enemy is within reach + `rest_gap`, so `back` is
+  never a safe way out of the fight.
+- `back` and `routed` are never entered from the outside rules (`defense.flee_below`, a
+  raider's 20%): inside a battle those don't run (§3).
+
+**A group's states.** (As in §3.5, with the reasons for breaking kept.)
+
+| From → to | When | What follows |
+|---|---|---|
+| (new) → `formed` | a join with no group to take, a split, or the battle forming | morale `morale.start` (+ start modifiers), cohesion its formation's target |
+| `formed` → `withdrawing` | tactic `withdraw` reaches it | §3.5 |
+| `withdrawing` → `formed` | it reaches the anchor | tactic `hold` |
+| `formed`/`withdrawing` → `broken` | morale < `break_at`; or, withdrawing, cohesion < `hold_min` while pressed | B += 1 for the side; members `routed`; `broke_why` recorded (below) |
+| `broken` → `formed` | rallied (§3.5) | `rallies` += 1; morale = its threshold; cohesion from 0 toward its target |
+| `broken` → `gone` | `rally_max` reached, anchor overrun, or every member `out` | members go home / to the fire: `out` |
+
+`broke_why` names the largest of the group's morale losses over the `why_secs` (10) before it
+broke, from a fixed list: `losses`, `leader_fall`, `commander_fall`, `flanked`, `outnumbered`,
+`neighbour_broke`, `ragged` (the `loose_morale` part), `duel`. It is saved, it is in
+`summary()` and the aftermath ("their left broke, outnumbered"), and the lab counts it.
+
+**Group membership.** Only these move a fighter from one group to another, and each says
+what happens to the groups' values:
+
+| Event | Membership | Values |
+|---|---|---|
+| **join** | a new fighter takes the nearest `formed` group of their side within `join_r` (150) with room; otherwise a new group | the group keeps its morale and cohesion; the newcomer fills a place (the `gap` term) |
+| **split**: over `group_max`, or a rear guard, or a reserve detached by a tactic | the split-off part is chosen by rule (along the front: the members at the far end by their slot's place on the front; a rear guard: the hardiest; a reserve: those named) | the new group takes the parent's morale, cohesion and `rallies` **exactly** (a piece of a group at 0.6 is at 0.6); the parent keeps its own |
+| **merge**: a commander's `reinforce` folds a small group into another; a rear guard comes back within `rally_r` of its parent (§3.5); or a group falls below `min_group` (2) and a formed group of its side is within `join_r` | the smaller joins the larger | morale and cohesion: the mean of both, weighted by members `in`; `rallies`: the larger of the two |
+| a group **breaks** | none: the broken group keeps its members | §above |
+
+- A broken group never merges with a formed one, and a routed fighter only ever rejoins **their
+  own** group. A broken group therefore cannot turn into a healthy one by being folded in.
+- A group's leader is kept until they are `out`; then the next by command score takes it, and
+  the group takes no shock unless it was the commander (§3.2's table).
+
+**Accumulated values: update and reset.**
+
+| Value | Update | Reset |
+|---|---|---|
+| group morale | events (§3.2), capped at `max_drop_s` × dt a tick except shocks; gains a second × dt | set at forming, rally and merge as above |
+| cohesion | `move_toward` its target (§3.1) | set at forming; from 0 toward its target after a rally |
+| resolve | **computed** from B, F, n0 (§3.2), never stored | never: it is the side's whole history in this battle |
+| B, F, n0 | +1 per break / per death / per new fighter | never within a battle; split copies them, merge adds them |
+| stamina | − `per_blow` a blow; + regen × dt (`regen` engaged, `rest_regen` out of reach) | not reset in battle; after the battle it is the person's ordinary rest |
+| rallies | +1 per rally | never; merge takes the larger |
+| `u.battles` | +1 at the end of each battle fought | never (it is the person's experience) |
+
+Every per-second rate is multiplied by `dt`, and every event is a count. Nothing is "per tick",
+so the game would give the same fights at any tick length (the lab checks it, §7.2).
+
+**The order of a tick.** The sim already moves and strikes people in a fixed order (`units` in
+order, then `predators`). The battle adds one step after them (`battle.update(dt)`, after
+`update_predator` and before `war.update`) and never acts inside them:
+
+1. **Movement and blows** run in `update_unit` / `update_predator` as today, toward the slots and
+   targets the battle gave out last time. A blow that lands, a fall, a stagger and a charge are
+   **recorded** into the battle's event queue as they happen, in that order.
+2. **Joins**: new fighters within `engage_r` join (in `units` order, then `predators`).
+3. **Events applied**, in the order they were recorded: falls (F, leaders, shocks), morale
+   losses and gains, with the per-second cap.
+4. **Membership**: splits, merges, leaders replaced.
+5. **Cohesion** for every group, then **nerve** and the fighters' `in`/`back` transitions.
+6. **Group states**: breaks (with `broke_why`), arrivals at the anchor, rallies, `gone`.
+7. **Commanders**: those whose `think_secs` has come decide; orders whose `order_delay` has run
+   out reach their groups. A leader who fell this tick has already been replaced in step 4, so
+   the shock lands before any decision is made.
+8. **Battles**: merges and splits of battles, ends.
+9. **Signals**: `battle_moment`, `battle_started`, `battle_ended`, in the order of the events.
+
+Every list is walked **in id order** (battles, sides, groups, members), every tie is broken by id,
+and ids come from counters on `sim.battle` (`next_battle`, `next_group`) that are saved. Random
+draws (a blow's roll, a crit, a challenge) come from the sim's one random stream, in the order
+above, as every other rule does, so `test_determinism` covers battles. Like the rest of the game,
+a battle continued after a load is not the same draw as the one that would have run on.
+
+**Targets and hostility.** Every verb that picks someone to fight (a fighter's target, a
+tactic's "the enemy", a charge, a pursuit, a missile, a duel) picks only among sides
+`battle.hostile()` to its own. "The enemy" of a group in a tactic condition is the hostile group
+it has exchanged most blows with in the last `press_secs`, ties by id, or the nearest hostile
+group when it has fought none. No verb has a target list of its own.
 
 ## 4. Making it fun to watch (presentation)
 
@@ -507,8 +708,9 @@ Reads the battle; changes nothing in the sim.
 
 ```jsonc
 {
- "engage_r": 220, "leave_r": 420, "merge_r": 300, "group_max": 8, "group_secs": 0.5,
- "cohesion": {"ease": 0.5, "gap": 0.5, "moving": 0.3, "turning": 0.3, "sides": 0.25, "press_secs": 3,
+ "engage_r": 220, "leave_r": 420, "merge_r": 120, "split_secs": 10, "group_max": 8, "min_group": 2,
+ "join_r": 150, "group_secs": 0.5, "why_secs": 10, "back_dist": 30, "back_gap": 0.1,
+ "cohesion": {"ease": 0.5, "led_r": 140, "gap": 0.5, "moving": 0.3, "turning": 0.3, "sides": 0.25, "press_secs": 3,
   "penetrated": 0.1, "tired": 0.3, "thinned": 0.4, "settle_secs": 3, "led_ease": 1.5,
   "hold_min": 0.3, "give_ground": 8, "charge_min": 0.5, "loose_morale": 0.8},
  "morale": {"start": 0.7, "break_at": 0.25, "max_drop_s": 0.15, "shocks": ["leader_fall", "commander_fall", "duel"],
@@ -517,19 +719,19 @@ Reads the battle; changes nothing in the sim.
   "neighbour_break": 0.10, "neighbour_r": 160, "fill": 0.05, "fill_cap": 0.2,
   "aura": 0.01, "aura_r": 140, "aura_cap": 0.2, "hearth_morale": 0.7, "hearth_r": 300, "wall_morale": 0.6,
   "unplanned_dark": 0.1, "waver_below": 0.3, "hurt_nerve": 0.3, "free_blow": 1.5},
- "resolve": {"start": 1.0, "per_break": 0.25, "loss": 0.6, "give_up": 0.2},
+ "resolve": {"start": 1.0, "per_break": 0.25, "commander_extra": 0.5, "loss": 0.6, "give_up": 0.2},
  "rally": {"safe_r": 160, "safe_secs": 4, "regen": 0.04, "rally_at": 0.4, "rally_step": 0.15, "rally_max": 2, "rally_r": 80},
  "withdraw": {"speed": 0.5, "rear_share": 0.25, "rear_secs": 6},
  "formations": {"swarm": {...}, "line": {...}, "hedge": {...}, "ring": {...}, "screen": {...}},
  "line": {"file_w": 22, "rank_gap": 20, "missile_gap": 40, "clear_r": 20, "max_on_one": 3, "retarget_r": 60,
-  "flank_deg": 60, "flank": 0.15, "fall_back_below": 0.35, "front_ease": 0.5, "reslot_d": 40, "reslot_deg": 25, "press_r": 12},
+  "flank_deg": 60, "flank": 0.15, "fall_back_below": 0.35, "step_up_stamina": 0.5, "swap_secs": 1.0, "place_r": 34, "front_ease": 0.5, "reslot_d": 40, "reslot_deg": 25, "press_r": 12},
  "stagger": {"guard": 1.0},
  "charge": {"charge_r": 90, "charge_speed": 0.8, "mult": 1.5, "stagger_secs": 0.6,
   "set_still": 6, "set_secs": 1.0, "set_mult": 1.4},
  "stamina": {"per_blow": 0.08, "regen": 0.05, "rest_regen": 0.25, "rest_gap": 30, "slow_below": 0.3, "slow_cd": 1.4},
- "command": {"think_secs": [4, 10], "order_delay": [0.5, 3], "command_r": 300, "voice_r": 100, "succession_secs": 4, "refuse_below": 0.35},
+ "command": {"score": {"rank": 1, "career": 2, "office": 2, "battles": 0.2}, "think_secs": [4, 10], "order_delay": [0.5, 3], "command_r": 300, "voice_r": 100, "succession_secs": 4, "refuse_below": 0.35},
  "tactics": [ ... ],
- "ground": {"ford_width": 60, "ford_slow": 0.6, "wood_slow": 0.8, "wood_cohesion": 0.6, "cover": 0.3},
+ "ground": {"score": {"w_front": 1, "w_def": 0.5, "w_walk": 0.7, "w_bypass": 1}, "ford_width": 60, "ford_slow": 0.6, "wood_slow": 0.8, "wood_cohesion": 0.6, "cover": 0.3},
  "pursuit": {"pursue_r": 450},
  "duel": {"when": {"era": 2}, "chance": 0.35, "win": 0.2, "watch_r": 160, "max_secs": 20},
  "wounds": {"on": false, "down_below": 0.12, "bleed_secs": 40, "drag_speed": 0.6, "finish_chance": 0.3},
@@ -619,6 +821,7 @@ command shocks and pursuit belong to all. The aim is to delete `defense.flee_bel
 | participation (share of fighters who struck at least once) | ≥ 70% | nobody stands about |
 | rallies per battle | ≤ 1.5 on average, never > `rally_max` per group | battles end |
 | a group broke while another of its side held | in 20–50% of battles with 2+ groups a side | flanks collapse on their own |
+| why groups broke (`broke_why`) | no single cause above 60% | breaks come from several causes, so position and command matter, not only losses |
 | casualties in the front rank vs the second | front > second | the line takes the blows |
 
 ### 7.2 The battle lab (`tools/battle_lab.gd`)
@@ -640,6 +843,13 @@ against rules not built yet:
 | 1 | 6 ordered to withdraw vs 6 routed, the same pursuers | the withdrawal loses fewer, and more than none |
 | 1 | a 2-group side, one group set on by twice its number | that group breaks first; the other holds in some fights and is dragged down in others |
 | 1 | any battle | no group rallies more than `rally_max` times, and every battle ends |
+| 1 | a blow outside any formation, every factor at 1 | exactly today's harm (`test_battle_blow_contract`) |
+| 1 | two fighters of different groups cross paths | each stays in their group; morale and cohesion stay continuous (no jump at any tick) |
+| 1 | a group split over `group_max`, then merged back | the values follow the membership table exactly; nothing resets |
+| 1 | a fighter driven `in` → `back` → `in` | they come back only on every condition of §3.9; pressed, they do not recover stamina |
+| 1 | the same fights at a tick of 0.025, 0.05 and 0.1 s | the distributions of outcome, length and dead agree within noise (resolve, cohesion, stamina and morale don't depend on the tick) |
+| 1 | our fight with wolves and our fight with raiders 200 apart, nobody crossing | two battles, not merged; merged once a wolf goes for one of the line |
+| 1 | the same seed twice | the same battle, event for event (`test_determinism`) |
 | 2 | 6 in `line` vs 6 in `swarm` (same men) | the line keeps cohesion longer and wins more |
 | 2 | 4 slings vs 4 clubs in bronze, and vs 4 in hide | slings do little against bronze, more against hide |
 | 2 | 6 fresh vs 6 at 0.3 stamina | the fresh side wins clearly more |
@@ -647,6 +857,9 @@ against rules not built yet:
 | 3 | 4 at a ford vs 8 attacking | the defenders win more often than the same 4 vs 8 in the open |
 | 3 | 8 with a commander vs 8 without (tactics now) | the commanded side rotates and uses its reserve, and wins more than in phase 1 |
 | 3 | 6 + a reserve of 3 vs 9 | committing the reserve when the enemy is committed beats committing it at once |
+| 3 | clan A fights clan B; wolves come at A; clan C, allied with A, comes at B | nobody strikes an ally; the wolves fight whoever is nearest; when B leaves, A and C fight the wolves on; the battle ends when the wolves go |
+| 3 | one battle whose two fights drift apart | it splits after `split_secs`, each part with its own groups and the side's counters |
+| 2 | rotation with nobody ready vs with fresh men behind | no rotation without a ready man; a rotation under pressure sometimes costs a man |
 | 4 | 6 spears vs 6 clubs, the clubs charging | the spears win more when braced, less when caught moving |
 | 4 | 6 withdrawing with a rear guard vs 6 pursuing | fewer dead than without the rear guard |
 
@@ -665,8 +878,10 @@ against rules not built yet:
 Each phase is playable, tested (`test_battle_*`, the battle lab's matchups so far), and moves the
 replay fingerprints and the balance baseline on purpose.
 
-1. **The model.** Battle, sides (a list) with `hostile()`, groups (one group for a small side),
-   fighter states; cohesion from the terms that need no slots (`moving`, `turning`, `sides`,
+1. **The model.** Battle, sides (a list) with `hostile()`, persistent groups with the membership
+   table (join, split over size, merge below `min_group`), the fighter and group state tables
+   with `broke_why`, the tick order and id-ordered walks of §3.9, merging only fights that touch,
+   the blow contract (with every factor at 1); cohesion from the terms that need no slots (`moving`, `turning`, `sides`,
    `penetrated`, `thinned`; `gap` and `tired` come with slots and stamina in phase 2), and its
    effect on DEF and morale; group
    morale with the cap and shocks; side resolve; breaking, withdrawal (with its costs; the rear guard waits for phase 4) and
@@ -677,7 +892,7 @@ replay fingerprints and the balance baseline on purpose.
 2. **Formation combat.** Formations and their properties; lines, ranks, frontage, rotation;
    engagement capacity; weapon properties (pierce, stagger, press, brace); flanking (normalised);
    stamina. The lab's weapon, formation and fatigue matchups.
-3. **Command and ground.** Command quality, tactic rules and the verbs, the reserve, cover-flank,
+3. **Command and ground.** Battle splitting; three-sided targeting tested. Command quality, tactic rules and the verbs, the reserve, cover-flank,
    refusing a fight; usable frontage, fords, woods, the dark; choosing the ground. The lab's
    ford, reserve, commander and flank matchups.
 4. **Battle dynamics.** The charge and the set spear; the rear guard; missiles and the screen; pursuit and the
@@ -694,6 +909,10 @@ replay fingerprints and the balance baseline on purpose.
   a player can see at this scale; revisit if wounds (phase 6) show a need.
 - Swords, cavalry, armies of a hundred. Nothing here prevents them (a weapon is data, a group is a
   group), but nothing is designed or tuned for them.
+- A random stream of the battle's own (seeded per battle, saved) so that a battle could be
+  replayed exactly across a save. The game keeps one stream and does not save it anywhere, so
+  this would make battles the only replayable thing in the game; not worth a second source of
+  randomness now.
 - Fighters thinking for themselves each tick. Decisions are made per group every `think_secs`
   by the commander; fighters only move to their slot, step back, and strike.
 
@@ -736,3 +955,20 @@ the group's states with the only ways between them: a broken group rallies befor
 withdraw (§3.5). Player orders shown as relayed, with no delay within the commander's voice
 (§3.6, §5.4). The lab's matchups each tied to the phase that builds what they test, and phase 1's
 cohesion limited to the terms that need no slots (§7.2, §9).
+
+**Fifth review** (taken; this revision): the principle that every state, value and decision is
+defined (§2), written out as the contract of §3.9: the fighter's states with the exit from
+`back` and what `back` exposes them to; the group's states with `broke_why`; persistent groups
+and the membership table (join, split, merge, with what each does to morale, cohesion and
+rallies); the update and reset of every accumulated value; the order of a tick, id-ordered walks
+and saved id counters; hostility used by every verb. Side resolve computed from cumulative
+counters, never decremented (§3.2). Cohesion bounded and eased with `move_toward`, its leader
+effect separate from the morale aura, and no stacking of the two leaders (§3.1, §3.2). The blow
+contract: body armour and the place's defence apart, pierce only against the body, `D` never
+below 0, press on harm, tiredness on time only (§3.4). Engagement places by direction (§3.4).
+Rotation only to a ready man, with the place open while they change (§3.3). A command score apart
+from the combat score (§3.6). The ground score as a weighted sum in which distance only costs
+(§3.7). Battles merge only when the fights touch, and split when they drift apart (§3). The lab:
+tick-rate independence, group continuity, `back` round trips, separate fights not merging, the
+three-clans-and-wolves case, the blow contract, and break causes (§7). *Not taken*: a random
+stream per battle (§10).
