@@ -681,6 +681,8 @@ const STRINGS := {
 	"Gathering for the hunt": "集结围猎",
 	"Waiting for help": "等待援手",
 	"Runs to the others!": "跑向同伴！",
+	"Ambush!": "伏击！",
+	"A saber-tooth sprang on %s from cover!": "一只剑齿虎从藏身处扑向了%s！",
 	"Won't face it alone!": "不敢独自面对它！",
 	"Shooting arrows": "放箭",
 	"Slinging stones": "投掷石块",

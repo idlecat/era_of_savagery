@@ -188,7 +188,7 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 		for u in sim.living():
 			if u.role == "" and (best == null or u.lv("lore") > best.lv("lore")): best = u
 		if best: sim.appoint(best, "steward")
-	var r := {"policy": pol["id"], "seed": sd, "land": land if MapGen.SIZES.has(m) else m, "days": 0, "alive": 0, "deaths": 0, "deaths_d20": 0, "starved": 0, "killed": 0, "other_deaths": 0, "left": 0,
+	var r := {"policy": pol["id"], "seed": sd, "land": land if MapGen.SIZES.has(m) else m, "days": 0, "alive": 0, "deaths": 0, "deaths_d20": 0, "starved": 0, "killed": 0, "killed_by": "", "other_deaths": 0, "left": 0,
 		"near_miss": false, "sick_wave": false, "hungry_sick": false, "famine": false, "hungry_hours": 0.0, "min_food_frac": 1.0,
 		"dilemmas": 0, "feats": 0, "interrupts": 0, "crises": 0, "sealed": 0, "seal_refused": 0,
 		"pauses_per_hour": 0.0, "max_gap_days": 0.0, "era2_day": -1, "ranks": 0, "first_rank_day": -1, "craft_gate_day": -1, "causes": [],
@@ -348,8 +348,12 @@ func _sample(sim, r: Dictionary, dead_seen: Dictionary) -> void:
 		r["deaths"] += 1
 		if sim.day() <= 20: r["deaths_d20"] += 1
 		if u.hunger <= 1.0 and u.death_cause == sim.tr("lost to hunger and cold"): r["starved"] += 1
-		elif u.death_cause.begins_with(sim.tr("slain by a %s").split("%")[0]): r["killed"] += 1
-		else: r["other_deaths"] += 1
+		elif u.death_cause.begins_with(sim.tr("slain by a %s").split("%")[0]):
+			r["killed"] += 1
+			r["killed_by"] = String(r["killed_by"]) + ("," if String(r["killed_by"]) != "" else "") + u.death_cause.substr(sim.tr("slain by a %s").split("%")[0].length()) # (what killed them, for the line of each game)
+		else:
+			r["other_deaths"] += 1
+			r["other_by"] = String(r.get("other_by", "")) + ("," if String(r.get("other_by", "")) != "" else "") + u.death_cause
 	if r["era2_day"] < 0 and sim.evo.era >= 2: r["era2_day"] = sim.day()
 	var held := 0
 	for u in sim.living():
@@ -417,8 +421,8 @@ func _seal(sim, cp: Dictionary) -> bool:
 
 # ------------------------------------------------------------ report
 func _short(r: Dictionary) -> String:
-	return "alive %d, deaths %d (starved %d, killed %d, other %d, left %d), empty stores %.0fh, sick wave %s, min food %d%%, near-miss %s, famine %s, sealed %d, interrupts %d, %.2f pauses/h, max gap %.1fd, era2 d%d, ranks %d (craft gate d%d)" % [
-		r["alive"], r["deaths"], r["starved"], r["killed"], r["other_deaths"], r["left"], r["hungry_hours"], r["sick_wave"], roundi(r["min_food_frac"] * 100), r["near_miss"], r["famine"], r["sealed"], r["interrupts"], r["pauses_per_hour"], r["max_gap_days"], r["era2_day"], r["ranks"], r["craft_gate_day"]]
+	return "alive %d, deaths %d (starved %d, killed %d%s, other %d%s, left %d), empty stores %.0fh, sick wave %s, min food %d%%, near-miss %s, famine %s, sealed %d, interrupts %d, %.2f pauses/h, max gap %.1fd, era2 d%d, ranks %d (craft gate d%d)" % [
+		r["alive"], r["deaths"], r["starved"], r["killed"], (" by " + String(r.get("killed_by", ""))) if String(r.get("killed_by", "")) != "" else "", r["other_deaths"], (": " + String(r.get("other_by", ""))) if String(r.get("other_by", "")) != "" else "", r["left"], r["hungry_hours"], r["sick_wave"], roundi(r["min_food_frac"] * 100), r["near_miss"], r["famine"], r["sealed"], r["interrupts"], r["pauses_per_hour"], r["max_gap_days"], r["era2_day"], r["ranks"], r["craft_gate_day"]]
 
 func _report(rows: Array, pols: Array) -> void:
 	print("\n== G1 metrics (%s days, %s, %s%s) ==" % [a.get("days", "12"), a.get("map", "the_ford"), a.get("level", "normal"), (", director cap %s decay %s" % [a.get("cap", "-"), a.get("decay", "-")]) if a.has("cap") or a.has("decay") else ""])

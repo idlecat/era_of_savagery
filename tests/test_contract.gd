@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -2133,6 +2133,7 @@ func test_help_and_carry() -> void:
 	var helpers: Array = sim.living().filter(func(o): return o != v and o.role == "")
 	for i in helpers.size(): helpers[i].pos = v.pos + Vector2(60 + i * 15, 30)
 	var t = sim.spawn_predator(v.pos + Vector2(12, 0), v.pos)
+	t.hit_t = sim.time # (provoked: a saber-tooth stalks only the lone, but one just struck turns on whoever is near: hunt.lurks)
 	for i in 60:
 		sim.tick(0.05)
 		if t.dead or t.fleeing: break
@@ -5855,9 +5856,11 @@ func test_band_hunt() -> void:
 		if u != prey and u.pos.distance_to(at) < 300.0: u.pos = sim.dry_spot(D.VILLAGE)
 	prey.pos = sim.dry_spot(at + Vector2(-110, 0))
 	sim.assign_move(prey, prey.pos + Vector2(0, 30))
-	for k in 30: sim.tick(0.05)
-	check(t3.prey_id == prey.id and prey.job.get("flee", false) and prey.job["to"].distance_to(at) > prey.pos.distance_to(at) - 40.0,
-		"alone with a saber-tooth coming for them, they run to the others")
+	for k in 200: # (it creeps up unseen, then springs: test_tiger_stalks)
+		sim.tick(0.05)
+		if prey.job.get("flee", false): break
+	check(t3.prey_id == prey.id and prey.job.get("flee", false) and prey.job["to"].distance_to(t3.pos) > prey.pos.distance_to(t3.pos) - 40.0,
+		"alone with a saber-tooth on them, they run to the others")
 	sim.dispose()
 	# archers: good hunters shoot from afar once the tribe has a sling (farther with a bow)
 	sim = _new_sim()
@@ -5892,6 +5895,69 @@ func test_band_hunt() -> void:
 	archer.knack["bow"] = archer.knack["sling"] # (knacks are hashed from the person: make the two equal, so the weapons' own ratings decide)
 	archer.arms["bow"] = archer.arms["sling"].duplicate()
 	check(sim.hunt.weapon(archer).get("id", "") == "bow", "with the bow (equally apt) they shoot with that")
+	sim.dispose()
+
+func test_tiger_stalks() -> void:
+	print("\n== A saber-tooth stalks someone alone and won't take on a crowd ==")
+	var sim = _new_sim()
+	sim.predators.clear()
+	var st: Dictionary = sim.hunt.stalk_rules("tiger")
+	check(not st.is_empty() and sim.hunt.stalk_rules("wolf").is_empty(), "the saber-tooth stalks; wolves don't")
+	var folk: Array = sim.living().filter(func(u): return u.role == "")
+	for o in folk: sim.set_job(o, {"type": "move", "to": sim.dry_spot(D.VILLAGE), "hold": true})
+	var lone = folk[0]
+	var spot: Vector2 = sim.dry_spot(D.VILLAGE + Vector2(520, 260))
+	lone.pos = spot
+	sim.set_job(lone, {"type": "move", "to": spot, "hold": true})
+	var lair: Vector2 = spot
+	for a in 16: # (a spot 250 off on the same side of the water)
+		var q: Vector2 = sim.dry_spot(spot + Vector2.from_angle(a * TAU / 16.0) * 250.0)
+		if D.same_side(q, spot) and q.distance_to(spot) > 200.0 and q.distance_to(D.VILLAGE) > spot.distance_to(D.VILLAGE) - 100.0:
+			lair = q
+			break
+	var tiger = sim.spawn_predator(lair)
+	for k in 30: sim.tick(0.05)
+	check(tiger.stalk_id == lone.id and sim.hunt.hidden(tiger), "it picks the one alone out in the open and creeps up on them unseen")
+	check(not sim.active_predators_near(lone.pos, 800.0).has(tiger) and not lone.job.get("flee", false) and tiger.prey_id < 0, "nobody knows it is there: no alarm, nobody runs")
+	var p0: Vector2 = tiger.pos
+	sim.tick(0.05)
+	check(tiger.pos.distance_to(p0) <= tiger.spd * float(st["creep"]) * 0.05 * 1.1 + 0.01, "it creeps, slower than it runs")
+	var sprung := false
+	for k in 600:
+		sim.tick(0.05)
+		if tiger.pounced: sprung = true
+		if lone.hp < lone.max_hp: break
+	check(sprung and lone.hp < lone.max_hp and not sim.hunt.hidden(tiger), "close enough, it springs and mauls them, and is seen")
+	check(sim.log_lines.any(func(l): return "sprang on" in String(l["text"])), "the spring is told in the chronicle")
+	var helpers: Array = folk.slice(1, 3)
+	for h in helpers:
+		h.pos = sim.dry_spot(tiger.pos + Vector2(30, 20 * helpers.find(h)))
+		sim.set_job(h, {"type": "move", "to": h.pos, "hold": true})
+	for k in 4: sim.tick(0.05)
+	check(tiger.rest_t > 0.0 and tiger.prey_id < 0 and not tiger.pounced, "when others come it gives up")
+	var d0: float = tiger.pos.distance_to(lone.pos)
+	for k in 60: sim.tick(0.05)
+	check(tiger.pos.distance_to(lone.pos) > d0 + 40.0 and tiger.stalk_id < 0, "and slinks off, hunting nobody for a while")
+	check(sim.hunt.stalkers().size() == 1 and sim.hunt.stalkers()[0]["resting"] > 0.0, "hunt.stalkers() for a game master")
+	sim.dispose()
+	# with company it leaves them be
+	sim = _new_sim()
+	sim.predators.clear()
+	folk = sim.living().filter(func(u): return u.role == "")
+	for o in folk: sim.set_job(o, {"type": "move", "to": sim.dry_spot(D.VILLAGE), "hold": true})
+	var three: Array = folk.slice(0, 3)
+	for i in three.size():
+		three[i].pos = sim.dry_spot(spot + Vector2(i * 30, 0))
+		sim.set_job(three[i], {"type": "move", "to": three[i].pos, "hold": true})
+	tiger = sim.spawn_predator(lair)
+	for k in 200: sim.tick(0.05)
+	check(tiger.stalk_id < 0 and three.all(func(u): return u.hp >= u.max_hp), "three together: it doesn't go for any of them")
+	tiger.hit_t = sim.time
+	check(not sim.hunt.lurks(tiger), "struck, it turns on whoever is near (the plain rules)")
+	tiger.hit_t = -100.0
+	tiger.stalk_id = three[0].id
+	tiger.spotted = true
+	check(not sim.hunt.hidden(tiger), "a lookout's spotting gives it away")
 	sim.dispose()
 
 func test_spare_hands() -> void:

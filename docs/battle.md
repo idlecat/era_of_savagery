@@ -1464,3 +1464,13 @@ enough to watch. Nobody of ours died in either: the tiger's 8 attack against ban
 not a killer. Whether it should be is a balance question (`Predator` defaults, events.json), not
 the battle's.
 
+
+**The stalk** (before any battle: hunt.gd `stalk`, config/hunt.json `stalk`). A saber-tooth now
+hunts people as a stalker: someone alone, unseen until it springs, letting them be when others
+are near, slinking off from a crowd, home after a kill; struck, it fights by the plain rules and
+a band's hunt is a battle as above. In 20 seeded games of 12 days (`metrics.gd --runs=10
+--policies=steward,feaster`), deaths by a saber-tooth went from 2 to 12 (0.1 to 0.6 a game; the
+old tiger went for anyone within 280, groups included, and fled at 20 % health once help came,
+so it seldom killed). Being sated after a kill did not change the count: the kills are of
+different tigers or days. How deadly it should be is open; the knobs are `alone_r`, `crowd`,
+`pounce_mult`, the tiger's own numbers, and the lookouts that give it away.

@@ -11,6 +11,9 @@
 ## comes for runs to the others and calls for help (the "hunt_help" reactions), and one
 ## sent against it alone waits for help, and backs off if none comes.
 ##
+## The saber-tooth hunts people the same way round (stalk): it creeps up unseen on someone
+## alone, springs, and slinks off when others come; see stalk().
+##
 ## That is the approach. Once the band has charged and meets the beast, the fight itself is a
 ## battle (battle.gd: the beast a side of its own, places round it, flanking, nerve, falling
 ## back, the archers' screen): battle.gd asks mustering() and would_flee() so nobody joins one
@@ -174,6 +177,131 @@ func dmg_mult(u: E.Unit, p: E.Predator) -> float:
 	var others := _fighting(p, bands[p.id], cfg, u)
 	return 1.0 + minf(float(cfg["flank_max"]), float(cfg["flank"]) * others)
 
+# ------------------------------------------------------------------ the stalker
+## The stalking rules for a kind of beast ({} = it doesn't stalk: it goes for whoever is near).
+func stalk_rules(kind: String) -> Dictionary:
+	var st: Dictionary = C.get("stalk", {})
+	return st if kind in st.get("kinds", []) else {}
+
+## Whether a beast is creeping up on someone unseen: stalking, not yet sprung, and no lookout has
+## called it out (p.spotted). sim.active_predators_near leaves it out, so nobody reacts to it.
+func hidden(p) -> bool:
+	return p.stalk_id >= 0 and not p.pounced and not p.spotted
+
+## Whether a beast hunts by stealth now: a stalker not struck within turn_secs (a wounded one
+## turns on whoever is near, by the plain rules).
+func lurks(p) -> bool:
+	var st := stalk_rules(p.kind)
+	return not st.is_empty() and sim.time - p.hit_t >= float(st["turn_secs"])
+
+## A stalker's tick (update_predator, after the battle and before the plain choice of prey):
+## slinking off after giving up, mauling the one it sprang on, creeping up on someone alone, or
+## looking round for one. True = it acted; false = the plain rules move it (no prey: it prowls
+## or heads for its goal; struck: it turns on whoever is near).
+func stalk(p: E.Predator, dt: float) -> bool:
+	var st := stalk_rules(p.kind)
+	if st.is_empty(): return false
+	if not lurks(p):
+		_drop(p)
+		return false
+	if p.rest_t > 0.0: # (slinking off: nobody is hunted meanwhile)
+		p.rest_t -= dt
+		p.prey_id = -1
+		if not p.path.is_empty(): sim.step_move(p, dt, p.spd)
+		return true
+	var u = sim.unit_by_id(p.stalk_id) if p.stalk_id >= 0 else null
+	if p.pounced:
+		if u != null and u.dead: # (its kill: it has eaten, and goes home)
+			_give_up(p, st, null)
+			p.rest_t = float(st["sated_secs"])
+			p.raid = false
+			return true
+		if u == null or sim.in_hut(u) or _walled(p, u): # (out of its reach)
+			_give_up(p, st, null)
+			return true
+		if _guards(p.pos, float(st["alone_r"]), u) >= int(st["crowd"]): # (others have come: it won't take on a crowd)
+			_give_up(p, st, u)
+			return true
+		p.prey_id = u.id
+		var d: float = u.pos.distance_to(p.pos)
+		if d > 20.0:
+			p.path = [u.pos]
+			sim.step_move(p, dt, p.spd * (float(st["pounce_speed"]) if p.ambush else 1.0))
+		if u.pos.distance_to(p.pos) <= 20.0 and p.cd <= 0.0:
+			sim.beast_bite(p, u, float(st["pounce_mult"]) if p.ambush else 1.0)
+			p.ambush = false
+		return true
+	if u != null:
+		if not _fair_game(p, u, st, 1.2): # (no longer alone, or gone in, or out of sight: it lets them be)
+			_drop(p)
+			return false
+		if u.pos.distance_to(p.pos) <= float(st["pounce_r"]): # (the spring)
+			p.pounced = true
+			p.ambush = true
+			p.prey_id = u.id
+			sim.popup(u.pos + Vector2(0, -30), tr(str(st["popup"])), Color("#ff7a5a"))
+			sim.add_log(tr(str(st["log"])) % tr(u.name), "combat", [u])
+			return true
+		p.prey_id = -1 # (unseen: nobody knows it is after them)
+		p.path = [u.pos]
+		sim.step_move(p, dt, p.spd * float(st["creep"]))
+		return true
+	p.prey_id = -1
+	p.look_t -= dt
+	if p.look_t > 0.0: return false
+	p.look_t = float(st["look_secs"])
+	var best = null
+	var bd := float(st["sight_r"])
+	for o in sim.units_near(p.pos, bd):
+		var d: float = o.pos.distance_to(p.pos)
+		if d < bd and _fair_game(p, o, st, 1.0):
+			bd = d
+			best = o
+	if best == null: return false
+	p.stalk_id = best.id
+	return true
+
+## Whether `u` is someone a stalker may go for: alone (no grown-up within alone_r), not indoors,
+## not by a fire, in its sight (x `slack`), on its side, near its den unless it is out raiding,
+## not behind a wall, not in a battle.
+func _fair_game(p: E.Predator, u: E.Unit, st: Dictionary, slack: float) -> bool:
+	if u.dead or u.gone or sim.in_hut(u) or sim.battle.has(u): return false
+	if u.pos.distance_to(p.pos) > float(st["sight_r"]) * slack or not D.same_side(u.pos, p.pos): return false
+	if p.den != null and not p.raid and u.pos.distance_to(p.den) > 380.0: return false
+	if sim.near_warmth(u) or _walled(p, u): return false
+	return _guards(u.pos, float(st["alone_r"]), u) == 0
+
+func _walled(p: E.Predator, u: E.Unit) -> bool:
+	return sim.walls.active() and sim.walls.crossing(p.pos, u.pos, p) != null
+
+## How many grown-ups (not `but`) stand within `r` of `at`, out of doors.
+func _guards(at: Vector2, r: float, but) -> int:
+	var n := 0
+	for o in sim.units_near(at, r):
+		if o != but and not o.dead and o.role != "child" and not sim.in_hut(o) and o.pos.distance_to(at) < r: n += 1
+	return n
+
+## It lets its quarry be (and is seen again).
+func _drop(p: E.Predator) -> void:
+	p.stalk_id = -1
+	p.pounced = false
+	p.ambush = false
+
+## It gives up and slinks off slink_dist away from `from` (or back toward its den), hunting
+## nobody for rest_secs.
+func _give_up(p: E.Predator, st: Dictionary, from) -> void:
+	_drop(p)
+	p.prey_id = -1
+	p.rest_t = float(st["rest_secs"])
+	var away: Vector2 = (p.pos - from.pos) if from != null else Vector2.ZERO
+	if p.den != null and (not p.raid or from == null): away = p.den - p.pos
+	if away.length() < 1.0: away = p.pos - D.VILLAGE
+	if away.length() < 1.0: away = Vector2(1, 0)
+	var to: Vector2 = p.pos + away.normalized() * float(st["slink_dist"])
+	to = Vector2(clampf(to.x, 30, D.W - 30), clampf(to.y, 40, D.H - 40))
+	if D.is_water(to) or not D.same_side(to, p.pos): to = p.pos
+	p.path = [to]
+
 ## The bands as plain data, for a game master.
 func summary() -> Array:
 	var out: Array = []
@@ -182,6 +310,15 @@ func summary() -> Array:
 		var p = sim.pred_by_id(pid)
 		out.append({"beast": pid, "kind": p.kind if p else "", "charging": b["go"], "rally": [b["rally"].x, b["rally"].y],
 			"people": b["ids"].duplicate(), "archers": b["archers"].duplicate()})
+	return out
+
+## The stalkers as plain data, for a game master: who each is after, whether it has sprung,
+## whether it is unseen, and how long it rests after giving up.
+func stalkers() -> Array:
+	var out: Array = []
+	for p in sim.predators:
+		if p.dead or p.fled or stalk_rules(p.kind).is_empty(): continue
+		out.append({"beast": p.id, "kind": p.kind, "quarry": p.stalk_id, "sprung": p.pounced, "hidden": hidden(p), "resting": maxf(0.0, p.rest_t)})
 	return out
 
 # ------------------------------------------------------------------ private

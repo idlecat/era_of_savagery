@@ -3941,6 +3941,7 @@ func _sync_items() -> void:
 		seen[key] = true
 		var it := _item(key, 3, p, iso(ppos(p)), true)
 		it.visible = not p.dead and not p.fled and sim.is_visible(p.pos)
+		it.modulate.a = 0.45 if sim.hunt.hidden(p) else 1.0 # (a saber-tooth creeping up unseen: you see it, they don't)
 		_touch(it, 0)
 	if sim.guardian and not sim.guardian.dead:
 		seen["g"] = true

@@ -13,6 +13,24 @@
   "popup": "Runs to the others!",
   "out_popup": "Won't face it alone!"
  },
+ "stalk": {
+  "_doc": "How a saber-tooth hunts (hunt.gd stalk, for the kinds in `kinds`): it looks round every look_secs for someone alone within sight_r (no grown-up within alone_r of them, not indoors, not by a fire, on its side, near its den unless it is out raiding) and creeps up on them at creep of its speed, unseen (sim.active_predators_near leaves it out: no alarm, no War Chief, nobody steering clear, unless a lookout has spotted it). Within pounce_r it springs at pounce_speed of its speed and its first blow lands x pounce_mult. It gives up on one who is no longer alone; mauling someone, it slinks off slink_dist when crowd or more grown-ups come within alone_r of it, and hunts nobody for rest_secs; after a kill it is sated, ends any raid and goes home, hunting nobody for sated_secs. A stalker struck within turn_secs turns on whoever is near (the plain rules, and a battle). popup/log: what is shown at the spring (log: %s the one it springs on).",
+  "kinds": ["tiger"],
+  "sight_r": 320,
+  "alone_r": 110,
+  "look_secs": 1.0,
+  "creep": 0.45,
+  "pounce_r": 70,
+  "pounce_speed": 1.5,
+  "pounce_mult": 1.8,
+  "crowd": 2,
+  "rest_secs": 25,
+  "sated_secs": 180,
+  "slink_dist": 260,
+  "turn_secs": 4.0,
+  "popup": "Ambush!",
+  "log": "A saber-tooth sprang on %s from cover!"
+ },
  "archers": {
   "_doc": "Archers: people who carry a ranged weapon (config/weapons.json: range, keep, cd, needs) fight from afar. In a band they muster with the others, then stand off range x0.8 from the beast spread in an arc (spread radians either side of the band's side), step back when it comes within `keep`, and every weapon `cd` seconds shoot for their attack (it holds the weapon; no flanking bonus); without a band they stand off on their own side. flight: seconds a missile is drawn in the air. xp: combat XP a shot (half that in `skill`, which also adds 4% a level to critical shots).",
   "skill": "forage",

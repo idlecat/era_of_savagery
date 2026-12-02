@@ -189,6 +189,11 @@ class Predator:
 	var carry: float = 0.0 # the food a raider carries off (taken back if it falls)
 	var prey_id: int = -1 # the person it is going for (-1: nobody)
 	var struck_t: float = -100.0 # sim time of its last blow (hunt.gd: a band waits less while it mauls someone)
+	var stalk_id: int = -1 # a stalker's quarry (hunt.gd stalk: a saber-tooth creeping up on someone alone), -1 none
+	var pounced: bool = false # it has sprung on its quarry and is mauling them
+	var ambush: bool = false # its first blow after the spring is still to land (x pounce_mult)
+	var rest_t: float = 0.0 # seconds left slinking off after giving up on a quarry (it hunts nobody meanwhile)
+	var look_t: float = 0.0 # seconds until it looks round for someone alone again
 
 class ResNode:
 	## Bumped when a food node changes its kind in place (a deer killed becomes a carcass):

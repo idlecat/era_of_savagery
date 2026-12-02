@@ -627,8 +627,13 @@ bedroll. Those under a longhouse's roof grow closer night by night.
 
 - **Wolf packs** come out at night, mostly in autumn and winter. They pick off stragglers
   away from fires and groups, and leave after a kill or at dawn.
-- **Sabre-tooths** live in dens and raid the village every few days, leaving with one
-  victim.
+- **Sabre-tooths** live in dens and raid the village every few days. A sabre-tooth hunts
+  by stealth: it looks for someone alone (no grown-up near them, not by a fire, not
+  indoors), creeps up on them unseen and springs from close, its first blow harder. While
+  it creeps, nobody knows it is there (no alarm, nobody steers clear, nobody is sent
+  against it) unless a lookout has spotted it. It lets someone be once they are no longer
+  alone, slinks off when two or more come while it mauls someone, and after a kill goes
+  home sated. Struck, it turns on whoever is near.
 - Predators ignore people asleep indoors and won't follow anyone into a fire's light.
 
 ### 14.2 How many answer a threat (built)
@@ -663,8 +668,9 @@ work after. The responses are cover, aid, flee, fight fires and defend.
 
 Against a sabre-tooth:
 - **The approach:** a band musters out of reach and charges together when all are there.
-- **The fight:** it rings the beast, so blows from the flanks hit harder. The badly hurt
-  fall back while the others keep the beast busy.
+- **The fight** is a battle (§14.7): the beast is a side of its own, ringed by up to six,
+  struck harder from its flanks; the badly hurt step back while the others keep it busy,
+  and the beast fights until its nerve breaks.
 - **Archers** shoot from range.
 - **Nobody fights one alone unless a match for it:** someone alone runs to the others and
   calls for help.
@@ -701,7 +707,7 @@ bar shows each side's morale and numbers, and the chronicle records the turning 
 **Built, phase 6.** The wounded go down instead of dying, are carried out by a friend,
 bleed out if left, and are finished by the victors if their side lost; this is behind a
 switch, off by default and on with the skirmish and heroic presets. Wolf packs are fought
-as battles. The tiger is still fought by the band tactics of §14.5, outside a battle. See
+as battles. Since then, so is the tiger once a band has closed with it (§14.5). See
 the [battle phases](battle.md#9-phases).
 
 ---

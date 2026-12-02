@@ -3041,10 +3041,11 @@ func update_predator(p: E.Predator, dt: float) -> void:
 	if p.kind == "warrior" and not p.raid and p.goal == null and not p.guard: # a war band done with its raid
 		p.fleeing = true
 		return
+	if hunt.stalk(p, dt): return # (a saber-tooth stalks someone alone and won't take on a crowd: hunt.gd)
 	var prey = null
 	var best := 280.0
 	var prey_was: int = p.prey_id
-	for u in (units_near(p.pos, best) if p.kind != "hunter" and p.kind != "trader" else []): # (the grid: only those within reach)
+	for u in (units_near(p.pos, best) if p.kind != "hunter" and p.kind != "trader" and not hunt.lurks(p) else []): # (the grid: only those within reach; a stalker picks its own: hunt.gd)
 		if in_hut(u): continue
 		var d: float = u.pos.distance_to(p.pos)
 		if p.kind == "wolf" and not _wolf_target(u): continue
@@ -3065,10 +3066,7 @@ func update_predator(p: E.Predator, dt: float) -> void:
 			if prey == guardian:
 				p.struck_t = time
 				guardian.hp -= p.atk * 0.6
-			else:
-				var dmg := p.atk * blow_roll() * armor_mult(unit_def(prey)) * battle.blow_mult(p, prey)
-				battle.on_blow(p, prey, dmg)
-				blow_on_unit(p, prey, dmg)
+			else: beast_bite(p, prey)
 	elif p.goal != null:
 		if p.pos.distance_to(p.goal) > 30:
 			if p.raid or p.kind == "wolf" or p.kind == "warrior" or p.kind == "trader": # long trips: route over the ford
@@ -3099,6 +3097,14 @@ func update_predator(p: E.Predator, dt: float) -> void:
 					break
 		step_move(p, dt, p.spd * 0.35)
 
+## A beast's blow at someone in its reach (its cooldown, the battle's say, the harm), x `mult`
+## (a saber-tooth's spring from cover: hunt.gd).
+func beast_bite(p: E.Predator, u: E.Unit, mult := 1.0) -> void:
+	p.cd = 1.25
+	var dmg := p.atk * mult * blow_roll() * armor_mult(unit_def(u)) * battle.blow_mult(p, u)
+	battle.on_blow(p, u, dmg)
+	blow_on_unit(p, u, dmg)
+
 ## Wolves pick off stragglers: never people by a fire, rarely people in a group.
 func _wolf_target(u: E.Unit) -> bool:
 	if in_hut(u): return false
@@ -3108,8 +3114,10 @@ func _wolf_target(u: E.Unit) -> bool:
 		if o != u and o.pos.distance_squared_to(u.pos) < 8100.0: near += 1
 	return near < 2
 
+## The beasts and raiders about within `r` of `center` that people know of: not a stalker
+## creeping up unseen (hunt.hidden: no lookout has called it out).
 func active_predators_near(center: Vector2, r: float) -> Array:
-	return predators.filter(func(p): return not p.dead and not p.fled and not p.fleeing and p.kind != "hunter" and p.kind != "trader" and p.pos.distance_to(center) < r)
+	return predators.filter(func(p): return not p.dead and not p.fled and not p.fleeing and p.kind != "hunter" and p.kind != "trader" and p.pos.distance_to(center) < r and not hunt.hidden(p))
 
 func scare_predators(center: Vector2, r: float) -> int:
 	var n := 0
