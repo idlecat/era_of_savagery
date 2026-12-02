@@ -221,6 +221,7 @@ class Structure:
 	var progress: float = 0.0
 	var work: float = 1.0
 	var paid: bool = false
+	var paid_cost: Dictionary = {}
 	var owner: String = "village" # "village" or "contract:<id>"
 	var household: int = -1 # the person whose family paid for it and owns it (a private home; society.gd, households stage 3), -1 = the commons'
 	var style: int = 1 # era look (1 hide & branch, 2 mud & thatch, 3 timber & stone)

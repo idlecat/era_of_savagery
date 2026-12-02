@@ -452,7 +452,9 @@ func repairs(dt: float) -> void:
 		if s.built or s.paid or not s.breached or not sim.ours(s): continue
 		var pc: Dictionary = sim.place_cost(s.type, s.size)
 		var cost := {"wood": ceili(pc["wood"] * float(C["repair_cost"])), "stone": ceili(pc["stone"] * float(C["repair_cost"]))}
-		if sim.spend(cost): s.paid = true
+		if sim.spend(cost):
+			s.paid = true
+			s.paid_cost = cost
 
 ## A piece finished (built or rebuilt): whole again.
 func on_built(s: E.Structure) -> void:
@@ -620,9 +622,23 @@ func place_line(type: String, a: Vector2, b: Vector2) -> Array:
 	var c := cost_of(type, a.distance_to(b))
 	if not sim.spend({"wood": c["wood"], "stone": c["stone"]}): return []
 	var out := lay(type, [a, b], false, "village", false, true)
+	record_payment(out, c)
 	for s in out: sim.rivals.on_structure_placed(s)
 	sim.add_log(sim.tr("Construction site laid out: %s.") % sim.tr(D.STRUCTURES[type]["name"]), "build")
 	return out
+
+## Allocate the single rounded line price across its pieces.
+func record_payment(parts: Array, price: Dictionary) -> void:
+	var total := 0.0
+	for p in parts: total += p.size
+	var length := 0.0
+	var previous := {"wood": 0, "stone": 0}
+	for p in parts:
+		length += p.size
+		for res in previous:
+			var cumulative := roundi(float(price[res]) * length / total)
+			p.paid_cost[res] = cumulative - previous[res]
+			previous[res] = cumulative
 
 ## A regular ring of `type` round `center` (a settle contract's palisade, an old save's ring),
 ## with `gates` gates spread round it, the first toward `toward` (Vector2.ZERO: east).
