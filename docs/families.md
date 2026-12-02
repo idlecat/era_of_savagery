@@ -1,7 +1,9 @@
 # Families: a person is one life, a family is many (design, 2026-12-01)
 
-Status: **a design to review, nothing built.** It changes VISION.md §3 ("a unit is a
-household, a family line: no ageing, no mates") and vision_plan.md decision D2.
+**Proposal under review.** The game currently treats each worker as a household.
+This design gives several people shared property while each continues to choose work.
+The [vision](VISION.md) describes the current unit and the [roadmap](vision_plan.md)
+tracks the decision as D2.
 
 ## 1. The change in one line
 
@@ -305,7 +307,7 @@ end. No family rule runs per tick per person. `family_by_id()` is a table.
 3. **Owning things personally** within a family (§4.5): not in this design; the ledger
    stands in for it. Revisit if splits and disputes need more than "what you brought".
 
-## 9. Settled (2026-12-01, after a review)
+## 9. Decisions within the proposal (2026-12-01)
 
 | Question | Decision |
 |---|---|
@@ -315,6 +317,6 @@ end. No family rule runs per tick per person. `family_by_id()` is a table.
 | An absorbed clan | Keeps its own families (a few, with their clan origin) |
 | Joining an existing family | Only by birth or an explicit act (adoption, a game master) |
 | What a family owns | Everything (purse, goods, homes, ventures), shared; a ledger of who brought what (§4.5) |
-| Marriage | A lasting bond between two people of different families that makes or strengthens an alliance between the families; no merger, nobody moves (§4.8). **Reverses "no mates" of 2026-11-18: yours to confirm** |
+| Marriage (open) | A lasting bond between two people of different families that makes or strengthens an alliance between the families; no merger, nobody moves (§4.8). **Reverses "no mates" of 2026-11-18: yours to confirm** |
 | Friendship / marriage / alliance | Kept apart: people, people with family consequences, families |
 | Skills | Fade slowly when unused, slower at high levels, never below a floor set by rank and peak; ranks and methods never fade (§4.9) |

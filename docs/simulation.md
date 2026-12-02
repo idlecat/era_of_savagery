@@ -16,26 +16,16 @@ Numbers are the current defaults. Every one is tunable data, not part of the rul
 
 ---
 
-## 0. Principles every rule obeys
+## 0. How a shortage changes a day's work (built)
 
-1. **Simple rules from the real world.** Each rule is one sentence about how people live
-   ("a family works where its work is worth most to it"). A rule that exists only to make a
-   result happen (a timer, a rubber band, a threshold picked for a moment) is a defect.
-2. **One rule for every actor.** Our people, our distant settlements and the rival clans
-   live by the same rules. They may be computed at different resolution, but never by
-   different rules.
-3. **Fix the price, not the symptom.** When the society does something wrong, the value
-   behind the choice is wrong. A special case for one job or one building is not a fix.
-4. **Progress is a change of method.** A level is the set of methods in use and the
-   constraint that binds first. Growth stops at a ceiling, never at a timer.
-5. **The player's levers are parameters.** Policies, decisions and dilemmas change the
-   rules' numbers, never an outcome directly.
-6. **Deterministic.** The same world, the same seed and the same decisions at the same game
-   times give the same history, whatever the machine, the frame rate or the number of
-   processor cores.
-7. **Everything is open to a game master.** Every way the world can change is a named
-   operation with plain arguments, every state can be read as a summary, and input from
-   outside is checked and clamped as untrusted.
+A gatherer near a winter fire has food within reach farther from camp. The walk out,
+the work and the return all cost warmth. When stores are full, the trip may cost more
+health than the gatherer will risk. As stores fall, food work becomes more valuable
+(§9.2–9.3) and the same person may accept that trip (§9.6). Several people making
+that choice can shift the village's work toward food. A blizzard can still make the
+return too dangerous. The population's response depends on what its people can reach.
+
+The [design pillars](VISION.md#2-pillars) explain why rules take this form.
 
 ---
 
@@ -94,7 +84,7 @@ Numbers are the current defaults. Every one is tunable data, not part of the rul
 | Actor | What it is |
 |---|---|
 | **A person** | one human life: walks, works, fights, talks, feels. The only agent that acts in the world (§4) |
-| **A family** | one or more people with one purse, home, standing and history (§5) |
+| **A family** | today each person is one household. Several members sharing one purse, home and history is designed, not built (§5) |
 | **The tribe** | everyone of ours: its stores, its prices, its methods, its culture, its Council (§8, §11, §17) |
 | **A settlement** | the village and each outpost: its homes, fire, beds and people (§13) |
 | **A rival clan** | a society beyond the river, living by the same model at a coarser grain (§16) |
@@ -117,7 +107,7 @@ Numbers are the current defaults. Every one is tunable data, not part of the rul
   in each weapon and a knack for each weapon fixed from birth; a **calling** (points toward
   each trade from the work they have done) and perhaps a **career** (a trade they live by).
 - **Ties (built):** a bond with each person they know (−100 to 100: friends above, rivals
-  below); kin; the family they belong to (§5).
+  below), and kinship through parentage. The proposed family membership is described in §5.
 - **No ageing (built, kept).** A person is a child for 3 days, then grown, and stays grown.
   Nobody dies of age.
 
@@ -319,7 +309,7 @@ A second of work yields
 
 ### 8.3 Goods wear (built)
 
-Tools, cloth and pots are owned (by a family, or the commons until families) and wear
+Tools, cloth and pots belong to individual households or the commons and wear
 with use. Their coverage of the workers who need them multiplies the work they serve, so
 making them is upkeep charged to that work's need.
 
@@ -688,7 +678,7 @@ Against a sabre-tooth:
   carries food takes the food back.
 - **The end of the fight:** a band leaves together, beaten or with its spoils.
 
-### 14.7 Battle (designed: battle.md)
+### 14.7 Battle (built)
 
 After contact a fight is a battle, not a blob of duels:
 - sides made of groups, with formations, cohesion, morale and a commander;
@@ -697,7 +687,14 @@ After contact a fight is a battle, not a blob of duels:
 - a chronicle of the battle in chapters.
 
 Position, formation and cohesion decide effectiveness and casualties, which move morale,
-which moves the commanders' decisions and the outcome.
+which moves the commanders' decisions and the outcome. Banners mark leaders, the tide
+bar shows each side's morale and numbers, and the chronicle records the turning points.
+
+**Built, phase 6.** The wounded go down instead of dying, are carried out by a friend,
+bleed out if left, and are finished by the victors if their side lost; this is behind a
+switch, off by default and on with the skirmish and heroic presets. Wolf packs are fought
+as battles. The tiger is still fought by the band tactics of §14.5, outside a battle. See
+the [battle phases](battle.md#9-phases).
 
 ---
 

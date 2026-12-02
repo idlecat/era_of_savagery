@@ -7,7 +7,7 @@ muster, scout, feint, strike), `hunt.gd` (band tactics against beasts), `threat.
 worth what), `arms.gd` (weapons) and `crisis.gd` (the Chieftain's orders). This doc is about
 what happens **after contact**: the fight itself.
 
-## 1. What a fight is today, and why it is dull to watch
+## 1. How fights looked before the battle system
 
 Read from the code (`sim.update_predator`, the `attack` job in `sim.update_unit`, `damage_pred`):
 

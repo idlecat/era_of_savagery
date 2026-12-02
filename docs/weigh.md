@@ -3,9 +3,9 @@
 Written 2026-11-24, after a report: in winter people walk far from the fires, freeze and
 die on the way back.
 
-## 1. What happens now
+## 1. Before trip weighing
 
-Nothing weighs a trip before it starts. Each piece decides on distance alone:
+At the time of the winter report, each system chose trips by distance alone. The cases below describe that baseline. The built rule and its results follow in §§2–6.
 
 - **Gathering** (`sim.find_node`): the nearest node from home within `area_r` (Steward
   900, a player's order 2000), scored by distance and claims. Season, cold, the way back

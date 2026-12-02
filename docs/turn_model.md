@@ -3,7 +3,7 @@
 Written 2026-11-30, after a report: with 300+ people the game becomes very slow, and the
 sim uses one core of ten.
 
-## 1. What happens now
+## 1. Baseline before parallel turns
 
 - **The tick is serial.** `sim._tick()` walks `units` in order and calls `update_unit()`
   on each (every other tick for people out of danger: rules.json `lod`, `sim.hot()`).

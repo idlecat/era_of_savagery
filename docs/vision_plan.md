@@ -7,7 +7,7 @@ decisions still to make, each with the default we proceed on until it is made.
 order. Progress is recorded in society.md §14 (the model's findings) and the commit log;
 §7 gathers the open work of the docs it retired.
 
-## 1. The gaps
+## 1. Gaps at the November 28 review
 
 1. **The docs described another game.** PRD.md, the opening of CLAUDE.md and the README
    called the project a Task Contract RTS. *Fixed with this plan* (VISION.md, the
@@ -181,7 +181,7 @@ it exists.
 | # | Decision | Default we proceed on |
 |---|----------|-----------------------|
 | D1 | **The time scale.** Does a game year stand for a generation once past the band (shown at a rate that grows with the society), or stay literal? | Unchanged until phase 2; the phases don't depend on it |
-| D2 | **Unit = household.** Do the rules work at the household level, with individual traits as flavour? | Yes (VISION.md §3); new rules decide at the household |
+| D2 | Should multiple people share a household? | Decided 2026-12-01: yes, as [families.md](families.md) designs it (a family pools ownership, each person still chooses work; marriage open). Until it is built, one person is one household and new rules decide at the household |
 | D3 | **Realism or a visible climb.** Do food shares move toward history's 60–80%, or keep society.md's faster curve? | Keep the faster curve; match history's shapes, not its numbers (VISION.md §4) |
 | D4 | **The PRD features.** Contracts, ranks, crisis command, victory paths: optional layer, trimmed, or retired? | Optional storyteller layer, kept working, not extended (§2) |
 
@@ -192,15 +192,11 @@ simplify.md, society_plan.md, PRD.md, and the built sections of make_it_fun.md; 
 history). Each item names the phase it belongs to, or none.
 
 **Core**
-- **A first playtest** (never done): an hour at 2x on The Ford through the second age,
-  noting pauses that annoy, what looks wrong and what is unreadable. Cheap, and it answers
-  questions no metric can (the winter signs' words, whether a site reads without help).
+- **First playtest.** Follow the [winter playtest](make_it_fun.md#winter-playtest) on The Ford. During the broader hour at 2×, also note confusing sites, winter signs and unwanted pauses.
 - **Hides come too slowly for cloth**: at day 120 the city had 0 hides and 0 cloth, so the
   weavers had nothing to weave (households stage 3-4, or a price on hides).
 - **Art takes the left-over hands** (society.md §14.22): risk as a cost (stage 2) didn't
   make the fix safe; with it, births take the stores lower (§14.26). Open.
-- **Workshops** (a potters' yard, a weavers' hall: crafts out of the homes): households
-  stage 3.
 - **Coverage per tribe or per settlement**: one tribe-wide coverage today, so outposts
   share the village's healers and tools; per settlement belongs with phase 3's
   aggregates.

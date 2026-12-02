@@ -12,20 +12,39 @@ not targets for the society's shape (VISION.md §4). What is still open is in
 
 ## What the game's fun is
 
-Four stacked sources (the first two live in the storyteller layer; under VISION.md a fifth leads: **steering fun**, watching the society you shaped by policies and dilemmas grow differently from the last one):
+**Steering the society** begins with something worth watching even if the player lets it
+run. In a lean winter, a familiar gatherer may range farther for food as stores fall.
+The Council can change its hunting policy. Someone watching should have a reason to care
+which choice the Council makes, and something in the world to look for afterward.
 
-1. **Negotiation fun** — shaping a plan with a personality (the contract leader: memory,
-   temperament, objections via `policy.objection()`).
-2. **Anticipation fun** — watching a deterministic contract (`contract_system.update()`,
-   zero LLM) meet a non-deterministic world (wolves, floods, raids, the `director`).
-3. **Attachment fun** — people as characters (traits, `u.memory`, bonds, `life.gd`,
-   feats, the chronicle).
-4. **Builder fun** — the camp you raised: watching it grow from huts by a fire into a
-   walled village with a temple, where each building was a choice.
+**Attachment** gives that choice a human stake. A player can follow the same worker
+through meals, risks and reunions. **Building** gives choices a visible history as homes,
+workshops and walls change the camp. Contracts add **negotiation** with a leader who has
+opinions and **anticipation** as the crew's plan meets weather, wolves or raids.
 
-Not-goals (identity protection): no more resources, no unit micro, no combat detail,
-nothing fun gated on a configured LLM, and no *Civ 6*: no districts, adjacency puzzles,
-per-building worker slots, production queues or upkeep juggling.
+Keep the player's attention on people and collective choices. The original scope
+excludes new resource types, individual unit management, additional combat detail,
+district placement, production queues and building-by-building staffing or upkeep.
+These experiences should work with the offline game.
+
+## Winter playtest
+
+On The Ford, save before a winter hunting decision with the storyteller off. Let one
+branch continue under *Hunt what comes*. Reload and choose *Hunt everything* at the
+same point. Keep other player choices and the observation period the same. The policy
+raises hunting yield and slows herd recovery. Whether it helps this village through
+winter depends in part on whether anyone hunts.
+
+Ask the player three questions, giving them time to watch before explaining the rules:
+
+1. What first made you think food might run short?
+2. What do you expect the hunting decision to change? Where will you look?
+3. Following one worker, what did you see that supported or surprised you?
+
+Record the player's words and the moment they pointed to. Compare the two branches'
+hunters, food stores and later herds. Record a winter with ample food or no hunting
+as observed. The seeded reports below measure differences across runs. This session
+checks which differences a player can see and explain.
 
 ---
 

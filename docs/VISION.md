@@ -51,10 +51,13 @@ levers change the rules' parameters, never the outcome directly.
 
 ## 3. What a unit is, and what a day is
 
-- **A unit is a household, a family line** (no ageing, no mates). Its income, purse,
-  trade and choices are the household's. Individual colour (a weapon knack, a rank's
-  epithet, a word spoken at the fire) is flavour drawn on the person and does not decide
-  the society's course.
+- **Today, one person represents one household.** A worker's skills, calling and
+  relationships influence the work they choose. That worker holds the household's
+  purse and property.
+- **The family model (designed, not built).** Each person would still choose their work. Several people
+  could share a family purse and home, and inherit property across individual lives.
+  Ownership, succession and the one open question, marriage, are in [families.md](families.md).
+
 - **The day's rhythm is drawn, the society's course is slow.** Meals, nights, seasons
   and the walk make the world readable and give the rules their costs. How long a game
   year stands for once the tribe has outgrown a band is an open decision
@@ -76,7 +79,9 @@ levers change the rules' parameters, never the outcome directly.
 - **Naturalness.** People still act like people at a thousand (the naturalness report of
   `tools/metrics.gd`).
 - **Readable.** A player can see why the society is where it is: the binding constraint,
-  the prices and who is rich are on the screen.
+  the prices and who is rich are on the screen. In a playtest, can someone point to a
+  change in a person's work, explain what prompted it and predict what a Council
+  decision might change? See the [winter playtest](make_it_fun.md#winter-playtest).
 
 ## 5. What stays of the original idea
 
