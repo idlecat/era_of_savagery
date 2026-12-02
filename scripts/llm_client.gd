@@ -377,9 +377,12 @@ func chat_json(system: String, user: String, json_mode := true) -> Dictionary:
 		last_error = "HTTP %d: %s" % [code, text.left(200)]
 		return {"ok": false, "error": last_error}
 	var parsed = JSON.parse_string(text)
-	if not (parsed is Dictionary) or not parsed.has("choices") or parsed["choices"].is_empty():
+	if not (parsed is Dictionary) or not parsed.get("choices") is Array or parsed["choices"].is_empty():
 		return {"ok": false, "error": "unexpected response: " + text.left(200)}
-	var content: String = str(parsed["choices"][0].get("message", {}).get("content", ""))
+	var choice = parsed["choices"][0]
+	if not choice is Dictionary or not choice.get("message") is Dictionary or not choice["message"].get("content") is String:
+		return {"ok": false, "error": "unexpected response message"}
+	var content: String = choice["message"]["content"]
 	var data = extract_json(content)
 	if data == null:
 		last_error = "model did not return JSON: " + content.left(160)
