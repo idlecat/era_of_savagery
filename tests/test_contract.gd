@@ -5800,13 +5800,17 @@ func test_band_hunt() -> void:
 	for k in 200: sim.tick(0.05)
 	check(band.all(func(u): return u.pos.distance_to(at) <= 24.0), "the band is round it, close enough to strike")
 	check(sim.hunt.dmg_mult(band[0], tiger) > 1.2, "blows hit harder with others on its flanks (x%.2f)" % sim.hunt.dmg_mult(band[0], tiger))
-	band[1].hp = band[1].max_hp * 0.2
+	check(sim.battle.has(band[0]) and sim.battle.has(tiger) and sim.battle.coalition(tiger) == "beasts:tiger", "once they close with it the fight is a battle, the saber-tooth a side of its own")
+	band[1].hp = band[1].max_hp * 0.15
 	band[1].last_hit_t = -100.0
 	for k in 40: sim.tick(0.05)
-	check(band[1].pos.distance_to(at) > float(cfg["fall_back_dist"]) * 0.8 and band[1].job.get("type", "") == "attack", "the badly hurt one falls back while the others keep it busy")
+	check(sim.battle.state_of(band[1]) == "back" and band[1].pos.distance_to(at) > sim.battle.reach_of(tiger) + 4.0 and band[1].job.get("type", "") == "attack"
+		and sim.battle.state_of(band[0]) == "in", "the badly hurt one falls back while the others keep it busy")
 	tiger.hp = 1.0
 	for k in 40: sim.tick(0.05)
-	check(tiger.dead and not sim.hunt.bands.has(tiger.id), "the beast falls and the band breaks up")
+	check(tiger.dead, "the beast falls")
+	for k in roundi(float(sim.battle.C["over_secs"]) / 0.05) + 40: sim.tick(0.05)
+	check(sim.battle.battles.is_empty() and not sim.hunt.bands.has(tiger.id), "the battle ends and the band breaks up")
 	sim.dispose()
 	# alone: a match for it goes straight in; anyone else calls for help and won't go in alone
 	sim = _new_sim()
@@ -5875,11 +5879,14 @@ func test_band_hunt() -> void:
 		sim.assign_attack(crew[i], t4)
 	var shot := false
 	var kept := true
+	var in_battle := false
 	for k in 500:
 		sim.tick(0.05)
+		if sim.battle.state_of(archer) == "in": in_battle = true
 		if not sim.hunt.shots.is_empty(): shot = true
 		if sim.hunt.bands.has(t4.id) and sim.hunt.bands[t4.id]["go"] and shot and archer.pos.distance_to(t4.pos) < float(sim.hunt.weapon(archer)["keep"]) - 5.0: kept = false
 	check(shot and kept and archer.pos.distance_to(t4.pos) <= float(sim.hunt.weapon(archer)["range"]), "the archer shoots from afar, out of its reach (%d away)" % roundi(archer.pos.distance_to(t4.pos)))
+	check(in_battle, "the archer fights in the battle (battle.gd's missiles: the shot clear of a big beast ringed by our own)")
 	check(sim.hunt.summary()[0]["archers"].has(archer.id), "archers show in hunt.summary()")
 	sim.inv.discover("bow", archer)
 	archer.knack["bow"] = archer.knack["sling"] # (knacks are hashed from the person: make the two equal, so the weapons' own ratings decide)

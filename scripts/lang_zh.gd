@@ -3187,6 +3187,7 @@ const STRINGS := {
 	"Down!": "倒下了！",
 	"The pack": "兽群",
 	"The wolves": "狼群",
+	"The saber-tooth": "剑齿虎",
 	"bled out from wounds": "伤重流血而亡",
 	"Lying wounded": "负伤倒地",
 	"Carrying the wounded": "背负伤员",

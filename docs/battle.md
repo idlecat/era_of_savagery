@@ -1415,14 +1415,52 @@ penalty for one who leaves their file): not built.
 **What remains of the special cases** (§6 hoped to delete them):
 - `defense.flee_below` (people) and a clan warrior's retreat at 20% health still apply **outside**
   a battle; inside one, stepping back and breaking replace them. They stay because not every fight
-  is a battle (a lone person and a tiger).
+  is a battle (one who never comes within a foe's reach).
 - warfare.json `break_at` applies only to a band none of whose warriors is in a battle.
 - the wolves' give-up timer (`raid_t`) runs only outside a battle.
-- **the tiger is still fought by hunt.gd** (its muster, ring and fall-back), not folded into the
-  battle as a `lone` side: hunt.gd is tested and works, and the battle's crowd and line rules do
-  not yet have the ring round a single beast.
+- ~~the tiger is still fought by hunt.gd~~: folded in since, see §18.
 
 **Balance:** the canary (`metrics.gd --runs=2 --days=8 --policies=steward,feaster --baseline=...`)
 flags 6 metrics moved, as it did on main before the battle work (the baseline was already out of
 date); among them the feaster's deaths 1.5 → 0 and killed 1 → 0. The baseline is not rewritten
 here.
+
+## 18. Build notes: the saber-tooth
+
+**The split.** hunt.gd keeps the approach, battle.gd the fight, as warfare.gd and battle.gd split
+a raid: a band sent against a saber-tooth still musters at its rally point and charges together,
+and nobody takes one on alone unless a match for it (hunt.gd's `can_solo`, `alone`, the calls for
+help). Once the band closes with it, the fight is a battle: the tiger is a side of its own
+(`beasts:tiger`, hostile to everyone, `fighters.predator_kinds`), struck from places round it,
+flanked against its facing, stepping back and breaking by its nerve, and so are the people (the
+battle's fall-back, not hunt.json's). Two questions from battle.gd to hunt.gd keep the approach
+hunt.gd's: `hunt.mustering(u)` (in a band that has not yet charged: no battle before the charge,
+unless struck) and `hunt.would_flee(u, p)` (struck while alone and no match for it: runs to the
+others, joins no battle). hunt.gd's ring, flanking bonus and fall-back still move one who is not
+in a battle (out of `engage_r`).
+
+**The ring.** At most `max_on_one` (2) set on one foe, right for people; a beast has its own
+`beasts.<kind>.max_on` (tiger 6), and bodies still take room round it, so about four strike at
+once. A sling or bow may shoot a foe only clear of its own side (`line.clear_r`); a beast's own
+`clear_r` (tiger 0) lets a shot land in a beast ringed by our people, as hunt.gd's archery did.
+
+**Fixed on the way:** `line.missile_gap` and `line.clear_r` (phase 4's missiles) were never put
+in battle.json, so a sling or bow inside any battle stopped with a script error; no test had an
+archer in a battle. test_band_hunt now has one.
+
+**The lab** (one saber-tooth, the game's own, against people of 46 health, 40 fights each):
+
+| Matchup | Tiger killed | Ours dead | Length | Reads |
+|---|---|---|---|---|
+| 2 v tiger, the old rules | 0 % | 0 | 5 s | it fled at 20 % health, every time |
+| 2 v tiger, as a battle | 40 % | 0 | 28 s | it steps back hurt and breaks; caught or gone |
+| 3 v tiger, the old rules | 0 % | 0 | 4 s | |
+| 3 v tiger, as a battle | 80 % | 0 | 19 s | |
+| 5 v tiger, as a battle | 60 % | 0 | 24 s | crowded round it; it slips away more often |
+
+Under the old rule the saber-tooth always escaped a band (a Master of the Hunt needed it to be
+killed before it fled); now it is brought down more often than not, and the fight lasts long
+enough to watch. Nobody of ours died in either: the tiger's 8 attack against bands of 2 or more is
+not a killer. Whether it should be is a balance question (`Predator` defaults, events.json), not
+the battle's.
+

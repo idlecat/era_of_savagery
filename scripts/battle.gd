@@ -78,6 +78,12 @@ func room(attacker, target) -> bool:
 	if _past_friend(attacker, target): return true
 	return _open_place(attacker, target) >= 0
 
+## How many may set on `target` at once: battle.json max_on_one, or a beast's own max_on (a
+## band rings a saber-tooth).
+func max_on(target) -> int:
+	if target is E.Predator and target.clan == "": return int(C["beasts"].get(String(target.kind), {}).get("max_on", C["max_on_one"]))
+	return int(C["max_on_one"])
+
 ## The number of places round a foe (arcs of file_w at place_r).
 func _places() -> int: return maxi(4, floori(TAU * float(C["line"]["place_r"]) / float(C["line"]["file_w"])))
 
@@ -104,7 +110,7 @@ func _open_place(attacker, target) -> int:
 			if int(of.get("tgt", -1)) == target.id and int(of.get("place", -1)) >= 0:
 				closed[int(of["place"])] = true
 				claims += 1
-	if claims >= int(C["max_on_one"]): return -1
+	if claims >= max_on(target): return -1
 	if D.river_dist(target.pos) < D.RIVER_HALF + float(C["line"]["place_r"]) + 10.0: # (the ground: no place stands in deep water, so at a ford a man is met only from the ford: docs/battle.md §3.7)
 		for i in k:
 			if D.is_water(target.pos + Vector2.from_angle(float(i) * TAU / float(k)) * float(C["line"]["file_w"])): closed[i] = true
@@ -268,7 +274,7 @@ func _missile(e, f: Dictionary, g: Dictionary, dt: float, spd: float) -> void:
 			var o = _ent(id)
 			if o == null or o.dead or not _target_ok(e, o, b): continue
 			var d: float = o.pos.distance_to(e.pos)
-			if d >= bd or _near_own(o.pos, g["side"], float(C["line"]["clear_r"])): continue
+			if d >= bd or _near_own(o.pos, g["side"], _clear_r(o)): continue
 			bd = d
 			best = o
 	f["tgt"] = best.id if best != null else -1
@@ -279,8 +285,14 @@ func _missile(e, f: Dictionary, g: Dictionary, dt: float, spd: float) -> void:
 		return
 	sim.hunt.shoot(e, best, dt)
 
+## How clear of our own a foe must stand to be shot at: line.clear_r, or a beast's own.
+func _clear_r(o) -> float:
+	if o is E.Predator and o.clan == "": return float(C["beasts"].get(String(o.kind), {}).get("clear_r", C["line"]["clear_r"]))
+	return float(C["line"]["clear_r"])
+
 ## Whether anyone of side `side` still in the fight stands within `r` of `at`.
 func _near_own(at: Vector2, side: String, r: float) -> bool:
+	if r <= 0.0: return false
 	for bt in battles:
 		for g in bt["groups"]:
 			if g["side"] != side or g["state"] == "broken": continue
@@ -558,6 +570,8 @@ func fighting(e) -> bool:
 		if e.dead or e.role == "child" or sim.in_hut(e): return false
 		struck = sim.time - e.last_hit_t < float(C["hit_secs"])
 		if guard.has(e.id) and sim.time < float(guard[e.id]) and not struck: return false
+		if sim.hunt.mustering(e) and not struck: return false # (a band still gathering against a saber-tooth: hunt.gd's, until it charges)
+		if struck and sim.hunt.would_flee(e, sim.pred_by_id(e.attacker_id)): return false # (alone and no match for it: runs to the others)
 		return e.job.get("type", "") == "attack" or struck or int(e.job.get("muster", -1)) >= 0 # (the War Chief's line, standing ready at its post)
 	if e.dead or e.fled or e.fleeing or not e.kind in C["fighters"]["predator_kinds"]: return false
 	struck = sim.time - e.hit_t < float(C["hit_secs"])

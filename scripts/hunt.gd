@@ -11,10 +11,14 @@
 ## comes for runs to the others and calls for help (the "hunt_help" reactions), and one
 ## sent against it alone waits for help, and backs off if none comes.
 ##
-## The attack job asks holding() whether the person is busy with the band (mustering,
-## shooting, fallen back) instead of striking, spot() for their place in the ring and
-## dmg_mult() for the flanking bonus; self-defence asks avoid(). update() runs once a tick
-## before the people. summary() is the state for a game master; `shots` are for drawing.
+## That is the approach. Once the band has charged and meets the beast, the fight itself is a
+## battle (battle.gd: the beast a side of its own, places round it, flanking, nerve, falling
+## back, the archers' screen): battle.gd asks mustering() and would_flee() so nobody joins one
+## before the charge or alone. Out of a battle (before it starts, or for someone who never
+## comes within its reach) the attack job asks holding() whether the person is busy with the
+## band (mustering, shooting, fallen back) instead of striking, spot() for their place in the
+## ring and dmg_mult() for the flanking bonus; self-defence asks avoid(). update() runs once a
+## tick before the people. summary() is the state for a game master; `shots` are for drawing.
 extends RefCounted
 
 const D = preload("res://scripts/data.gd")
@@ -59,11 +63,25 @@ func alone(u: E.Unit, p: E.Predator) -> bool:
 		if o.job.get("type", "") == "attack" and int(o.job.get("target_id", -1)) == p.id: return false
 	return true
 
+## Whether someone the beast `p` goes for would run to the others rather than fight it: a beast
+## with tactics, nobody by them, no match for it, not belligerent (battle.gd asks it before
+## letting them join a battle).
+func would_flee(u: E.Unit, p) -> bool:
+	if not p is E.Predator or p.dead or rules_for(p.kind).is_empty() or u.has_trait("belligerent"): return false
+	return alone(u, p) and not can_solo(u, p)
+
+## Whether `u` is in a band still gathering against a beast with tactics (not yet charged): it
+## is hunt.gd's until the charge, and joins no battle before it unless struck (battle.gd).
+func mustering(u: E.Unit) -> bool:
+	if u.job.get("type", "") != "attack": return false
+	var p = sim.pred_by_id(int(u.job.get("target_id", -1)))
+	if p == null or rules_for(p.kind).is_empty(): return false
+	return not bands.has(p.id) or not bool(bands[p.id]["go"])
+
 ## Self-defence: someone hit by the beast while alone and no match for it runs to the
 ## others instead of fighting back (true = handled). The belligerent stand their ground.
 func avoid(u: E.Unit, p: E.Predator) -> bool:
-	if rules_for(p.kind).is_empty() or u.has_trait("belligerent"): return false
-	if not alone(u, p) or can_solo(u, p): return false
+	if not would_flee(u, p): return false
 	run_to_others(u, p)
 	return true
 

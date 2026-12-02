@@ -44,6 +44,13 @@ const MATCHUPS := {
 	"weak_wounds": {"ours": 5, "theirs": 8, "their_leader": false, "wounds": true},
 	"wolves": {"ours": 4, "theirs": 4, "wolves": true},
 	"wolves_old": {"ours": 4, "theirs": 4, "wolves": true, "battle": false},
+	# the saber-tooth: hunt.gd's muster, then the battle (the _old rows: hunt.gd's ring, before)
+	"tiger2": {"ours": 2, "theirs": 1, "tiger": true},
+	"tiger3": {"ours": 3, "theirs": 1, "tiger": true},
+	"tiger5": {"ours": 5, "theirs": 1, "tiger": true},
+	"tiger2_old": {"ours": 2, "theirs": 1, "tiger": true, "battle": false},
+	"tiger3_old": {"ours": 3, "theirs": 1, "tiger": true, "battle": false},
+	"tiger5_old": {"ours": 5, "theirs": 1, "tiger": true, "battle": false},
 	# mirror fights: two clans' bands alike, through the same code: the battle rules alone (docs/battle.md §7.2)
 	"m_even": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false},
 	"m_even_last": {"mirror": true, "a_last": true, "ours": 6, "theirs": 6, "their_leader": false},

@@ -137,7 +137,20 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 			w.clan = ""
 			w.den = null
 			w.raid_t = 9999.0
-	if bool(opts.get("their_leader", true)) and not warriors.is_empty() and not bool(opts.get("wolves", false)): warriors[randi() % warriors.size()].leader = true
+	if bool(opts.get("tiger", false)): # (saber-tooths instead of a band: the game's own, as Predator.new() makes them)
+		var fresh := E.Predator.new()
+		for w in warriors:
+			w.kind = "tiger"
+			w.name = fresh.name
+			w.hp = fresh.max_hp
+			w.max_hp = fresh.max_hp
+			w.atk = fresh.atk
+			w.def = fresh.def
+			w.spd = fresh.spd
+			w.clan = ""
+			w.den = null
+			w.raid_t = 9999.0
+	if bool(opts.get("their_leader", true)) and not warriors.is_empty() and not bool(opts.get("wolves", false)) and not bool(opts.get("tiger", false)): warriors[randi() % warriors.size()].leader = true
 	if bool(opts.get("focus", false)):
 		for w in warriors: w.goal = ours[0].pos
 	if mirror and bool(opts.get("a_last", false)): # (an experiment: side A acts after side B each tick)
@@ -209,7 +222,7 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 				var f: Dictionary = sim.battle.fighters.get(e.id, {})
 				if e == warriors[0]: line += "  ||"
 				if f.is_empty():
-					line += "  %s" % ("x" if e.dead else "-")
+					line += "  %s" % ("x" if e.dead else ("-%s@%d h%d%s" % [String(e.job.get("type", "")).substr(0, 3), roundi(e.pos.distance_to(warriors[0].pos)), roundi(e.hp), "!" if sim.hunt.bands.has(warriors[0].id) and sim.hunt.bands[warriors[0].id]["go"] else ""] if e is E.Unit else "-%s%s h%d" % ["F" if e.fleeing else "", "f" if e.fled else "", roundi(e.hp)]))
 					continue
 				var tg = sim.battle._ent(int(f.get("tgt", -1)))
 				line += "  %s%s/%s%s h%d" % [String(f["st"]).substr(0, 1), "T" if tg else ".", str(f.get("place", -1)), ("@%d" % roundi(e.pos.distance_to(tg.pos))) if tg else "", roundi(e.hp)]
