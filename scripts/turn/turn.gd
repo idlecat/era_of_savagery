@@ -112,6 +112,7 @@ func _run(job: Callable, ctx: Dictionary, n: int, t: int) -> Array:
 		for c in chunks: _cache_out[c] = job.call(ctx, c * CHUNK, mini(n, (c + 1) * CHUNK))
 		return _take()
 	_start_workers()
+	t = mini(t, 1 + _cache_workers.size())
 	_cache_job = job
 	_cache_ctx = ctx
 	_cache_n = n
@@ -149,8 +150,11 @@ func _start_workers() -> void:
 	for w in threads() - 1: _cache_start.append(Semaphore.new())
 	for w in threads() - 1:
 		var th := Thread.new()
+		if th.start(_work.bind(w + 1, _cache_start[w])) != OK:
+			_cache_threads = 1 + _cache_workers.size()
+			_cache_start.resize(_cache_workers.size())
+			break
 		_cache_workers.append(th)
-		th.start(_work.bind(w + 1, _cache_start[w]))
 
 func _work(w: int, sem: Semaphore) -> void:
 	while true:
