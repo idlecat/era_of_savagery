@@ -31,14 +31,23 @@ static func write(slot: String, sim, settings: Dictionary, extra := {}) -> Strin
 	var head := header(sim, settings)
 	head["slot"] = slot
 	var data := {"version": VERSION, "head": head, "settings": settings, "extra": extra, "sim": encode(sim)}
-	var f := FileAccess.open_compressed(path_of(slot), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	var path := path_of(slot)
+	var tmp := "%s.%d.tmp" % [path, OS.get_process_id()]
+	var f := FileAccess.open_compressed(tmp, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null: return "Could not write the save (%d)" % FileAccess.get_open_error()
+	f.store_var(head)
 	f.store_var(data)
 	f.close()
-	var jf := FileAccess.open("%s/%s.json" % [DIR, slot], FileAccess.WRITE)
-	if jf:
-		jf.store_string(JSON.stringify(head))
-		jf.close()
+	var verify := FileAccess.open_compressed(tmp, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var valid := false
+	if verify:
+		verify.get_var(false)
+		var restored = verify.get_var(false)
+		valid = restored is Dictionary and restored.has("sim") and verify.get_error() == OK
+		verify.close()
+	if not valid or DirAccess.rename_absolute(tmp, path) != OK:
+		DirAccess.remove_absolute(tmp)
+		return "Could not write the save"
 	return ""
 
 ## What the save list shows.
@@ -68,7 +77,8 @@ static func read(slot: String) -> Dictionary:
 	if not _slot_ok(slot) or not FileAccess.file_exists(path_of(slot)): return {}
 	var f := FileAccess.open_compressed(path_of(slot), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null: return {}
-	var data = f.get_var(false) # (never objects from a file)
+	var data = f.get_var(false)
+	if data is Dictionary and not data.has("sim") and data.has("slot"): data = f.get_var(false)
 	f.close()
 	if not data is Dictionary or int(data.get("version", 0)) != VERSION or not data.get("settings") is Dictionary: return {}
 	return data
@@ -79,9 +89,14 @@ static func slots() -> Array:
 	var d := DirAccess.open(DIR)
 	if d == null: return out
 	for fn in d.get_files():
-		if not fn.ends_with(".json"): continue
-		var h = JSON.parse_string(FileAccess.get_file_as_string("%s/%s" % [DIR, fn]))
-		if h is Dictionary and FileAccess.file_exists(path_of(fn.get_basename())):
+		if not fn.ends_with(".sav"): continue
+		var f := FileAccess.open_compressed(path_of(fn.get_basename()), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		if f == null: continue
+		var first = f.get_var(false)
+		f.close()
+		if not first is Dictionary: continue
+		var h = first.get("head", first) # Legacy saves start with the whole payload.
+		if h is Dictionary and h.has("day"):
 			h["slot"] = fn.get_basename()
 			out.append(h)
 	out.sort_custom(func(a, b): return float(a.get("unix", 0)) > float(b.get("unix", 0)))
