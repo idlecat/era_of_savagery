@@ -3451,6 +3451,7 @@ func vice_slots() -> int: return mini(vice.size(), 1 + roundi(inv.add("offices")
 ## Why u can't take this Vice-Chieftain role right now ("" = they can). Any free slot
 ## works for either role; a person moving between roles frees their old slot.
 func appoint_block(u: E.Unit, role: String) -> String:
+	if u == null or u.dead or u.gone or u.role == "leaving" or not vice.has(role): return "unavailable"
 	if u.role == "child": return "child"
 	if vice[role] == u.id: return "already"
 	if role == "warchief" and not ranks.may(u, "war_chief"): return "rank"
