@@ -31,6 +31,13 @@ const MATCHUPS := {
 	"reserve_now": {"ours": 6, "theirs": 9, "their_leader": false, "chief": true, "reserve": 3, "reserve_now": true},
 	"weak_chief": {"ours": 5, "theirs": 8, "their_leader": false, "chief": true},
 	"m_cmd": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "chief": true, "formation": {"ours": "swarm", "clan": "swarm"}},
+	# phase 4: the charge, the set spear, the rear guard, duels, last stands (mirror: the rules alone)
+	"m_braced": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "our_weapon": "spear", "a_hold": true, "formation": {"ours": "line", "clan": "swarm"}},
+	"m_spears_move": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "our_weapon": "spear", "formation": {"ours": "line", "clan": "swarm"}},
+	"m_clubs_hold": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "a_hold": true, "formation": {"ours": "line", "clan": "swarm"}},
+	"m_leave": {"mirror": true, "ours": 8, "theirs": 6, "their_leader": false, "leave_at": 5.0},
+	"m_leave_norear": {"mirror": true, "ours": 8, "theirs": 6, "their_leader": false, "leave_at": 5.0, "no_rear": true},
+	"m_duel": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "era": 2, "formation": {"ours": "swarm", "clan": "swarm"}},
 	# mirror fights: two clans' bands alike, through the same code: the battle rules alone (docs/battle.md §7.2)
 	"m_even": {"mirror": true, "ours": 6, "theirs": 6, "their_leader": false},
 	"m_even_last": {"mirror": true, "a_last": true, "ours": 6, "theirs": 6, "their_leader": false},
@@ -75,9 +82,12 @@ func _initialize() -> void:
 ## Plays `runs` fights of options `o` from seeds s0.. and returns the summary line.
 static func row(nm: String, o: Dictionary, runs: int, s0: int) -> String:
 	var st := stats(o, runs, s0)
-	return "%-10s dt=%.3f  won %3d%%  lost %3d%%  none %3d%%  secs %5.1f  dead us %.1f them %.1f  breaks %.1f (ours %.1f)  rallies %.2f  held-while-broke %d%%  why %s  errors %d" % [
+	var line := "%-10s dt=%.3f  won %3d%%  lost %3d%%  none %3d%%  secs %5.1f  dead us %.1f them %.1f  breaks %.1f (ours %.1f)  rallies %.2f  held-while-broke %d%%  why %s  errors %d" % [
 		nm, float(o.get("dt", 0.05)), st["won"], st["lost"], st["none"], st["secs"], st["ours_dead"], st["theirs_dead"],
 		st["breaks"], st["our_breaks"], st["rallies"], st["held"], st["why"], st["errors"]]
+	if not st["kinds"].is_empty(): line += "  moments %s" % [st["kinds"]]
+	if int(st["duels"]) > 0: line += "  duel winner's side won the battle %d of %d" % [st["duel_then_won"], st["duels"]]
+	return line
 
 ## The distribution over `runs` fights (percentages and means).
 static func stats(o: Dictionary, runs: int, s0: int) -> Dictionary:
@@ -90,6 +100,8 @@ static func stats(o: Dictionary, runs: int, s0: int) -> Dictionary:
 	var ra := 0.0
 	var held := 0
 	var why := {}
+	var kinds := {}
+	var duel_fights: Array = [] # [our champion won, the battle's winner] for every fight with a duel won
 	var errors := 0
 	var unended := 0
 	for i in runs:
@@ -105,9 +117,14 @@ static func stats(o: Dictionary, runs: int, s0: int) -> Dictionary:
 		ra += r["rallies"]
 		if r["held_while_broke"]: held += 1
 		for w in r["broke_why"]: why[w] = int(why.get(w, 0)) + 1
+		for kk in r["kinds"]:
+			for want in ["challenge", "refused", "duel_won", "spears_hold", "last_stand", "rear_guard"]:
+				if String(kk).begins_with(want): kinds[kk] = int(kinds.get(kk, 0)) + int(r["kinds"][kk])
+		if r["kinds"].has("duel_won"): duel_fights.append([r["kinds"].has("duel_won:ours"), r["winner"]])
 		errors += r["errors"].size()
 		if not r["ended"]: unended += 1
 	var k := 100.0 / float(runs)
 	return {"won": roundi(n["ours"] * k), "lost": roundi(n["theirs"] * k), "none": roundi(n["none"] * k), "secs": secs / runs,
 		"ours_dead": od / runs, "theirs_dead": td / runs, "breaks": br / runs, "our_breaks": obr / runs, "rallies": ra / runs, "held": roundi(held * k),
-		"why": why, "errors": errors, "unended": unended}
+		"why": why, "errors": errors, "unended": unended, "kinds": kinds,
+		"duel_then_won": duel_fights.filter(func(x): return (x[0] and x[1] == "ours") or (not x[0] and x[1] == "theirs")).size(), "duels": duel_fights.size()}

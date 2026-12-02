@@ -3171,5 +3171,13 @@ const STRINGS := {
 	"%s hold back from the fight.": "%s暂避战斗。",
 	"%s go round to strike their flank!": "%s绕道袭击敌人侧翼！",
 	"War Chief %s holds the ford against the %s.": "战争首领%s据守渡口，迎击%s。",
+	"%s set their spears: the charge breaks on them!": "%s架起长矛：冲锋在矛阵前粉碎！",
+	"%s leave %d behind to hold them off.": "%s留下%d人断后。",
+	"%s steps out for %s and calls for a champion!": "%s代表%s挺身而出，向对方勇士挑战！",
+	"Nobody of %s answers the challenge.": "%s无人应战。",
+	"%s wins the duel for %s!": "%s为%s赢得了决斗！",
+	"The lines close: the duel is over.": "两军合拢：决斗结束。",
+	"%s stands alone and will not yield!": "%s孤身奋战，誓不退让！",
+	"Watching the duel": "观战决斗",
 	"War Chief %s will not meet the %s in the open: everyone to the fire!": "战争首领%s不愿在旷野迎战%s：所有人回到火堆旁！",
 }

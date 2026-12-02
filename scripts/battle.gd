@@ -215,18 +215,70 @@ func _drive(e, dt: float, spd: float) -> bool:
 			var arrived := _go(e, _anchor(g, e), dt, spd * float(C["pursuit"]["rout_speed"]))
 			if e is E.Unit: e.act = tx["act_rally"] if arrived else tx["act_rout"]
 			return true
-	var ranged: bool = e is E.Unit and not sim.arms.ranged(e).is_empty() # (slings and bows shoot through the attack job, hunt.gd: the screen is phase 4)
+	var ranged: bool = e is E.Unit and not sim.arms.ranged(e).is_empty() # (slings and bows: the screen, _missile)
 	if g["state"] == "withdrawing":
 		if _foe_within(e, int(f["b"]), float(C["reach"])) != null: # (caught: it fights where it stands)
-			if ranged: return false
-			_fight(e, f, g, dt, spd)
+			if ranged: _missile(e, f, g, dt, spd)
+			else: _fight(e, f, g, dt, spd)
 			return true
 		_go(e, _anchor(g, e), dt, spd * float(C["withdraw"]["speed"]))
 		if e is E.Unit: e.act = tx["act_leave"]
 		return true
-	if ranged: return false
+	var duel: Dictionary = _battle(int(f["b"])).get("duel", {})
+	if not duel.is_empty() and duel.get("side_a", "") != "": # (the lines stand and watch two champions)
+		if e.id == int(duel["a"]) or e.id == int(duel["b"]):
+			f["tgt"] = int(duel["b"]) if e.id == int(duel["a"]) else int(duel["a"])
+			f["place"] = 0
+		elif f["side"] == duel["side_a"] or f["side"] == duel["side_b"]:
+			f["tgt"] = -1
+			f["place"] = -1
+			if e is E.Unit:
+				e.act = tx["act_watch"]
+				e.doing = ""
+				e.face = _ent(int(duel["a"])).pos if _ent(int(duel["a"])) != null else null
+			return true
+	if ranged:
+		_missile(e, f, g, dt, spd)
+		return true
 	_fight(e, f, g, dt, spd)
 	return true
+
+## A sling or a bow in a battle (docs/battle.md §3.4, the screen): it stands missile_gap behind
+## its own group, shoots the nearest foe within its range that stands clear of everyone of its
+## own side (clear_r: no shots into a scrum), and steps back from anyone who comes within its keep
+## (hunt.gd's archery: the shot, its harm and its flight).
+func _missile(e, f: Dictionary, g: Dictionary, dt: float, spd: float) -> void:
+	var b := _battle(int(f["b"]))
+	var w: Dictionary = sim.arms.ranged(e)
+	var rng := float(w.get("range", 100.0))
+	var best = null
+	var bd := rng
+	for og in b["groups"]:
+		if not hostile(g["side"], og["side"]) or og["state"] == "broken": continue
+		for id in og["members"]:
+			var o = _ent(id)
+			if o == null or o.dead or not _target_ok(e, o, b): continue
+			var d: float = o.pos.distance_to(e.pos)
+			if d >= bd or _near_own(o.pos, g["side"], float(C["line"]["clear_r"])): continue
+			bd = d
+			best = o
+	f["tgt"] = best.id if best != null else -1
+	if best == null:
+		var back: Vector2 = (g["centre"] as Vector2) - (g["n"] as Vector2) * float(C["line"]["missile_gap"])
+		_go(e, back + Vector2.from_angle(float(e.id % 7) * 0.9) * 14.0, dt, spd)
+		e.act = "Fighting"
+		return
+	sim.hunt.shoot(e, best, dt)
+
+## Whether anyone of side `side` still in the fight stands within `r` of `at`.
+func _near_own(at: Vector2, side: String, r: float) -> bool:
+	for bt in battles:
+		for g in bt["groups"]:
+			if g["side"] != side or g["state"] == "broken": continue
+			for id in g["members"]:
+				var o = _ent(id)
+				if o != null and fighters[id]["st"] != "routed" and o.pos.distance_to(at) < r: return true
+	return false
 
 # ------------------------------------------------------------ the melee (docs/battle.md §3.3-3.4)
 ## A fighter in the fight, every tick: keep a foe (one with a place free for them; for one in a
@@ -235,8 +287,9 @@ func _drive(e, dt: float, spd: float) -> bool:
 func _fight(e, f: Dictionary, g: Dictionary, dt: float, spd: float) -> void:
 	var b := _battle(int(f["b"]))
 	var t = _ent(int(f.get("tgt", -1)))
-	if t != null and not _target_ok(e, t, b): t = null
-	if t == null or sim.time >= float(f.get("pick_t", 0.0)):
+	var dueling: bool = _duellists(b, e, t)
+	if t != null and not dueling and not _target_ok(e, t, b): t = null
+	if not dueling and (t == null or sim.time >= float(f.get("pick_t", 0.0))):
 		f["pick_t"] = sim.time + float(C["group_secs"])
 		var nt = _pick(e, f, g, b)
 		if nt != t:
@@ -253,10 +306,12 @@ func _fight(e, f: Dictionary, g: Dictionary, dt: float, spd: float) -> void:
 		f["place"] = -1
 		var tac: String = g.get("tactic", "fight")
 		if slot != null: _go(e, slot, dt, spd)
-		elif tac in ["hold", "reserve"]: _go(e, (g["post"] as Vector2) + Vector2.from_angle(float(e.id % 7) * 0.9) * 12.0, dt, spd * 0.8) # (at its post)
+		elif tac in ["hold", "reserve", "rear"]: _go(e, (g["post"] as Vector2) + Vector2.from_angle(float(e.id % 7) * 0.9) * 12.0, dt, spd * 0.8) # (at its post)
 		elif tac == "flank" and g.has("flank_at"): _go(e, g["flank_at"], dt, spd) # (round to the foe's side)
 		elif e.id == int(_side_of(b, g["side"]).get("commander", -1)) and e.pos.distance_to(g["centre"]) > float(C["line"]["file_w"]): _go(e, g["centre"], dt, spd * 0.8) # (the commander keeps among them)
 		elif e.pos.distance_to(b["at0"]) > float(C["hold_r"]): _go(e, b["at0"], dt, spd * 0.6) # (nobody to strike: back to hold the field)
+		f["run"] = false
+		_still(e, f)
 		if e is E.Unit:
 			e.face = null
 			if slot == null: e.doing = ""
@@ -267,9 +322,38 @@ func _fight(e, f: Dictionary, g: Dictionary, dt: float, spd: float) -> void:
 	if d <= reach - 2.0 and (int(f["place"]) < 0 or arc_off <= 1): spot = e.pos # (in reach, on its side of the foe: it stands and strikes)
 	elif int(f["place"]) >= 0: spot = t.pos + Vector2.from_angle(float(f["place"]) * TAU / float(_places())) * (reach - 4.0)
 	else: spot = t.pos + (e.pos - t.pos).normalized() * (reach - 4.0)
+	var from_pos: Vector2 = e.pos
 	_go(e, spot, dt, spd, 2.0) # (close: a melee place is a step, not a stroll)
+	_running(e, f, t, from_pos, dt, spd)
 	if e is E.Unit: e.face = t.pos
 	f["melee"] = true # (it strikes when battle.update resolves the tick's blows, all at once: _resolve_strikes)
+
+## The charge and the set spear's stillness (docs/battle.md §3.4): one who comes into the last
+## charge_r of its foe at charge_speed of its walk or more, and keeps that pace to the blow, is
+## charging; one who has moved less than set_still for set_secs is set.
+func _running(e, f: Dictionary, t, from_pos: Vector2, dt: float, spd: float) -> void:
+	var ch: Dictionary = C["charge"]
+	var fast: bool = dt > 0.0 and e.pos.distance_to(from_pos) / dt >= float(ch["charge_speed"]) * spd
+	var d: float = e.pos.distance_to(t.pos) if t != null else INF
+	if d > float(ch["charge_r"]): f["run"] = fast
+	elif d > reach_of(e): f["run"] = bool(f.get("run", false)) and fast
+	_still(e, f)
+
+func _still(e, f: Dictionary) -> void:
+	var ch: Dictionary = C["charge"]
+	if not f.has("still_at") or e.pos.distance_to(f["still_at"]) > float(ch["set_still"]):
+		f["still_at"] = e.pos
+		f["still_t"] = sim.time
+
+## Whether `t` stands set against a charge from `a`: a weapon that braces, in a line, still for
+## set_secs, and `a` in front of its group.
+func _set_against(t, a) -> bool:
+	if not fighters.has(t.id) or not bool(_weapon(t).get("brace", false)): return false
+	var tf: Dictionary = fighters[t.id]
+	var tg := _group(int(tf["b"]), int(tf["g"]))
+	if tg.is_empty() or not bool(_formation(tg).get("slots", false)): return false
+	if sim.time - float(tf.get("still_t", sim.time)) < float(C["charge"]["set_secs"]): return false
+	return (a.pos - t.pos).normalized().dot(tg["n"]) > cos(deg_to_rad(float(C["charge"]["front_deg"])))
 
 func _target_ok(e, t, b: Dictionary) -> bool:
 	if t.dead or not fighters.has(t.id) or int(fighters[t.id]["b"]) != int(b["id"]): return false
@@ -283,7 +367,7 @@ func _pick(e, f: Dictionary, g: Dictionary, b: Dictionary):
 	var from: Vector2 = slot if slot != null else e.pos
 	var lim: float = reach_of(e) + float(C["line"]["slack"]) if slot != null else float(C["engage_r"])
 	var tac: String = g.get("tactic", "fight")
-	if tac in ["hold", "reserve"] and slot == null: # (a group holding its post fights only what comes to it)
+	if tac in ["hold", "reserve", "rear"] and slot == null: # (a group holding its post fights only what comes to it)
 		from = g["post"]
 		lim = reach_of(e) + float(C["line"]["slack"]) + float(C["hold_r"])
 	elif slot == null and e.id == int(_side_of(b, g["side"]).get("commander", -1)): # (a commander in a crowd keeps to the middle of it and fights what comes at them)
@@ -312,24 +396,35 @@ func _pick(e, f: Dictionary, g: Dictionary, b: Dictionary):
 ## consequences are the game's own (sim.blow_on_pred / blow_on_unit / blow_clan_on_clan), then
 ## the blow time, stamina, the stagger and the flanking blow's cost in morale.
 func _resolve_strikes() -> void:
-	var plan: Array = []
+	var plan: Array = [] # [attacker, target, harm, crit, flank, out_of_turn, charging]
+	var staggers: Array = []
+	var ch: Dictionary = C["charge"]
 	for b in battles:
 		for g in b["groups"]:
-			if g["state"] == "broken": continue
 			for id in g["members"]:
 				var f: Dictionary = fighters[id]
 				if f["st"] != "in" or not f.get("melee", false): continue
 				f["melee"] = false
+				if g["state"] == "broken" and not f.get("last", false): continue # (a broken group strikes no more, but one making a last stand does)
 				var a = _ent(id)
 				var t = _ent(int(f.get("tgt", -1)))
 				if a == null or a.dead or t == null or t.dead or not fighters.has(t.id) or a.cd > 0.0: continue
-				if a.pos.distance_to(t.pos) > reach_of(a) or not (int(f["place"]) >= 0 or _past_friend(a, t)): continue
+				if a.pos.distance_to(t.pos) > reach_of(a) or not (int(f["place"]) >= 0 or _past_friend(a, t) or _duellists(b, a, t)): continue
+				var charging: bool = bool(f.get("run", false)) and float(g["cohesion"]) >= float(ch["charge_min"])
+				f["run"] = false
+				if charging and _set_against(t, a): # (the charge turned round: the spear strikes first, out of turn, and the charger reels)
+					var dmg_t := harm(t, a, sim.blow_roll(), false, false) * float(ch["set_mult"])
+					var crit_t: bool = t is E.Unit and randf() < 0.05 * t.lv("forage") + sim.arms.crit(t)
+					plan.append([t, a, dmg_t, crit_t, false, true, false])
+					staggers.append([a, float(ch["stagger_secs"])])
+					_moment(b, "spears_hold", {"who": _group_name(b, _group(int(fighters[t.id]["b"]), int(fighters[t.id]["g"]))), "side": fighters[t.id]["side"]}, t)
+					continue
 				var flank := _flanking(a, t)
 				var dmg := harm(a, t, sim.blow_roll(), flank, _in_crush(a, t))
+				if charging: dmg *= float(ch["mult"])
 				var crit: bool = a is E.Unit and randf() < 0.05 * a.lv("forage") + sim.arms.crit(a)
-				plan.append([a, t, dmg, crit, flank])
+				plan.append([a, t, dmg, crit, flank, false, charging])
 	var st: Dictionary = C["stamina"]
-	var staggers: Array = []
 	for p in plan:
 		var a = p[0]
 		var t = p[1]
@@ -338,6 +433,7 @@ func _resolve_strikes() -> void:
 		if p[4] and fighters.has(t.id):
 			var tg := _group(int(fighters[t.id]["b"]), int(fighters[t.id]["g"]))
 			if not tg.is_empty(): _loss(tg, "flanked", float(C["morale"]["flanked"]))
+		var cd0: float = a.cd
 		if a is E.Unit:
 			sim.blow_on_pred(a, t, dmg, p[3])
 			a.cd = sim.arms.cd(a)
@@ -347,8 +443,10 @@ func _resolve_strikes() -> void:
 			a.cd = float(a.blow_secs)
 		var fa: Dictionary = fighters.get(a.id, {})
 		if float(fa.get("stamina", 1.0)) < float(st["slow_below"]): a.cd *= float(st["slow_cd"])
+		if p[5]: a.cd = cd0 # (out of turn: its own next blow keeps its time)
 		if not fa.is_empty(): fa["stamina"] = maxf(0.0, float(fa["stamina"]) - float(st["per_blow"]))
 		var sg := float(_weapon(a).get("stagger", 0.0))
+		if p[6]: sg = maxf(sg, float(C["charge"]["stagger_secs"])) # (a charge's first blow rocks the foe)
 		if sg > 0.0: staggers.append([t, sg])
 	for s in staggers: # (after every blow time is set: a stagger holds back the next blow, whoever struck first)
 		var t = s[0]
@@ -380,6 +478,7 @@ func harm(a, t, roll: float, flank := false, press := false) -> float:
 		var coh: float = float(tg["cohesion"]) if not tg.is_empty() else 0.0
 		var fr: float = float(_formation(tg).get("flank_resist", 0.0)) if not tg.is_empty() else 0.0
 		h *= 1.0 + float(C["line"]["flank"]) * (1.0 - coh * fr)
+	if fighters.has(a.id) and fighters[a.id].get("last", false): h *= float(C["last_stand"]["atk"]) # (one making a last stand)
 	return h * blow_mult(a, t)
 
 ## Whether a blow of `a` comes from behind `t`'s side (docs/battle.md §3.4): the direction it
@@ -471,6 +570,7 @@ func update(dt: float) -> void:
 				_end(b)
 				continue
 		_membership(b, geo)
+		_duel_update(b)
 		_stamina(b, dt)
 		for g in b["groups"]: _cohesion(b, g, dt, geo)
 		for g in b["groups"]: _morale(b, g, dt)
@@ -650,7 +750,7 @@ func _membership(b: Dictionary, geo: bool) -> void:
 	for sd in b["sides"]: _command(b, sd)
 	if geo:
 		for g in b["groups"]: # (one left alone joins the nearest formed group of its side)
-			if g["state"] != "formed" or g["members"].size() >= int(C["min_group"]) or g["members"].is_empty(): continue
+			if g["state"] != "formed" or g["tactic"] == "rear" or g["members"].size() >= int(C["min_group"]) or g["members"].is_empty(): continue
 			var into := {}
 			var best := float(C["join_r"])
 			for o in b["groups"]:
@@ -745,7 +845,7 @@ func _tactics(b: Dictionary, sd: Dictionary) -> void:
 	sd["think_t"] = sim.time + lerpf(float(cc["think_secs"][1]), float(cc["think_secs"][0]), q)
 	var score := command_score(cmd)
 	for g in b["groups"]:
-		if g["side"] != sd["key"] or g["state"] != "formed" or g["members"].is_empty(): continue
+		if g["side"] != sd["key"] or g["state"] != "formed" or g["members"].is_empty() or g["tactic"] == "rear": continue
 		var tac := _rule_for(b, sd, g, score)
 		if tac == "" or tac == "keep" or tac == _tactic_name(g) or String(g["order"].get("tactic", "")) == tac: continue
 		var d: float = cmd.pos.distance_to(g["centre"])
@@ -878,9 +978,16 @@ func _set_tactic(b: Dictionary, g: Dictionary, tac: String) -> void:
 ## commander's order would (immediately: it is the commander's own voice). Returns false when
 ## there is no such battle, side or tactic.
 func order(battle_id: int, side: String, tac: String, group_id := -1) -> bool:
-	if not tac in ["fight", "commit", "hold", "stand_off", "flank"]: return false
+	if not tac in ["fight", "commit", "hold", "stand_off", "flank", "leave"]: return false
 	var b := _battle(battle_id)
 	if b.is_empty() or _side_of(b, side).is_empty(): return false
+	if not b.get("duel", {}).is_empty(): # (an order ends a duel: the lines close)
+		b["duel"] = {}
+		_moment(b, "duel_ends", {})
+	if tac == "leave": # (the whole side leaves the field in order, its rear guards behind it)
+		if _side_of(b, side)["leaving"]: return false
+		_leave(b, _side_of(b, side))
+		return true
 	var any := false
 	for g in b["groups"]:
 		if g["side"] != side or g["state"] != "formed" or (group_id >= 0 and int(g["id"]) != group_id): continue
@@ -1121,7 +1228,7 @@ func _line(b: Dictionary, g: Dictionary, foe: Dictionary, walk: float, gs: float
 	var at: Vector2 = g["front"]
 	if float(g["cohesion"]) < float(C["cohesion"]["hold_min"]) and not g["hits"].is_empty():
 		at -= n * float(lc["give_ground"]) * gs # (ragged and pressed: it gives ground)
-	elif String(g.get("tactic", "fight")) in ["hold", "reserve"]:
+	elif String(g.get("tactic", "fight")) in ["hold", "reserve", "rear"]:
 		at = at.move_toward(g["post"], walk * float(lc["advance"]) * gs) # (it holds its post: the foe comes to it)
 	elif String(g.get("tactic", "fight")) == "flank" and g.has("flank_at") and at.distance_to(g["flank_at"]) > float(C["command"]["flank_d"]):
 		at = at.move_toward(g["flank_at"], walk * float(lc["advance"]) * 1.5 * gs) # (round to the foe's side)
@@ -1283,16 +1390,17 @@ func _pay(g: Dictionary, cause: String, amount: float) -> void:
 
 ## Step 5c: each fighter's nerve: step back when it fails or they are badly hurt, come back
 ## when both are a margin above.
-func _nerve(_b: Dictionary, g: Dictionary) -> void:
-	if g["state"] == "broken": return
+func _nerve(b: Dictionary, g: Dictionary) -> void:
 	var fc: Dictionary = C["fighter"]
 	var wb := float(C["morale"]["waver_below"])
 	var fb := float(fc["fall_back_below"])
 	var gap := float(fc["back_gap"])
 	for id in g["members"]:
 		var f: Dictionary = fighters[id]
-		if f["st"] == "routed": continue
 		var e = _ent(id)
+		if e == null: continue
+		if f["st"] != "routed" or f.get("last", false): _last_stand(b, g, id, e, f)
+		if g["state"] == "broken" or f["st"] == "routed" or f.get("last", false): continue # (one making a last stand neither steps back nor runs)
 		var hp: float = e.hp / maxf(1.0, e.max_hp)
 		var nerve := float(g["morale"]) - float(C["morale"]["hurt_nerve"]) * (1.0 - hp) + float(f.get("grit", 0.0)) # (each their own: some hold longer than others)
 		if e is E.Unit:
@@ -1319,6 +1427,10 @@ func _group_state(b: Dictionary, g: Dictionary, dt: float) -> void:
 			var pressed: bool = not g["hits"].is_empty()
 			if float(g["morale"]) < float(m["break_at"]) or (g["state"] == "withdrawing" and float(g["cohesion"]) < float(C["cohesion"]["hold_min"]) and pressed):
 				_break(b, g)
+			elif g["tactic"] == "rear" and sim.time >= float(g.get("rear_until", 0.0)) and g["state"] == "formed": # (the rear guard has held its time: it follows the rest)
+				g["state"] = "withdrawing"
+				g["objective"] = "leave"
+				g["clear_t"] = 0.0
 			elif g["state"] == "withdrawing":
 				if _foe_near_group(b, g, float(C["leave_r"])): g["clear_t"] = 0.0
 				else:
@@ -1372,6 +1484,7 @@ func _break(b: Dictionary, g: Dictionary) -> void:
 	g["safe_t"] = 0.0
 	for id in g["members"]:
 		var rf: Dictionary = fighters[id]
+		if rf.get("last", false): continue # (one making a last stand stays)
 		rf["st"] = "routed"
 		rf["tgt"] = -1
 		rf["place"] = -1
@@ -1430,13 +1543,152 @@ func _out(id: int, guarded: bool) -> void:
 func _side(b: Dictionary, sd: Dictionary) -> void:
 	if sd["leaving"] or int(sd["commander"]) < 0: return
 	if resolve(sd) >= float(C["resolve"]["give_up"]): return
+	_leave(b, sd)
+
+## Side sd leaves the field in order (docs/battle.md §3.5): every formed group withdraws home; a
+## group of withdraw.rear_min or more leaves its hardiest rear_share (at least 2) behind as a rear
+## guard, a group of its own that holds where it stands for rear_secs, then follows.
+func _leave(b: Dictionary, sd: Dictionary) -> void:
 	sd["leaving"] = true
-	for g in b["groups"]:
-		if g["side"] == sd["key"] and g["state"] == "formed":
-			g["state"] = "withdrawing"
-			g["objective"] = "leave"
-			g["clear_t"] = 0.0
+	var wc: Dictionary = C["withdraw"]
+	for g in b["groups"].duplicate():
+		if g["side"] != sd["key"] or g["state"] != "formed": continue
+		if rear_guard and g["members"].size() >= int(wc["rear_min"]):
+			var ids: Array = g["members"].filter(func(id): return fighters[id]["st"] == "in")
+			var score := {}
+			for id in ids:
+				var e = _ent(id)
+				score[id] = e.hp * (sim.unit_atk(e) if e is E.Unit else float(e.atk))
+			ids.sort_custom(func(x, y): return float(score[x]) > float(score[y]) or (float(score[x]) == float(score[y]) and x < y))
+			var n := mini(ids.size() - 1, maxi(2, roundi(float(g["members"].size()) * float(wc["rear_share"]))))
+			if n >= 2:
+				var rg: Dictionary = g.duplicate(true) # (the same values: a piece of the group is at its morale and cohesion)
+				rg["id"] = next_group
+				next_group += 1
+				rg["members"] = []
+				rg["tactic"] = "rear"
+				rg["post"] = g["centre"]
+				rg["rear_until"] = sim.time + float(wc["rear_secs"])
+				rg["parent"] = g["id"]
+				rg["order"] = {}
+				rg["reslot"] = true
+				for id in ids.slice(0, n):
+					g["members"].erase(id)
+					rg["members"].append(id)
+					fighters[id]["g"] = rg["id"]
+				rg["size"] = rg["members"].size()
+				b["groups"].append(rg)
+				_lead(b, rg)
+				_lead(b, g)
+				_moment(b, "rear_guard", {"who": _side_name(sd), "n": n, "side": sd["key"]}, null, g["centre"])
+		g["state"] = "withdrawing"
+		g["objective"] = "leave"
+		g["clear_t"] = 0.0
 	_moment(b, "leaves", {"who": _side_name(sd)}, null, _side_centre(b, sd))
+
+var rear_guard := true # (false: no rear guard when a side leaves: the lab's control)
+
+# ------------------------------------------------------------ duels and last stands (docs/battle.md §3.8)
+## Whether a and t are the two fighting a duel in battle b.
+func _duellists(b: Dictionary, a, t) -> bool:
+	if a == null or t == null: return false
+	var d: Dictionary = b.get("duel", {})
+	if d.is_empty(): return false
+	return (a.id == int(d["a"]) and t.id == int(d["b"])) or (a.id == int(d["b"]) and t.id == int(d["a"]))
+
+## At a battle's start (from duel.when), a side's best may step out and call a challenge
+## (duel.chance, more with a belligerent champion); the other side's best answers it
+## (duel.answer) and the lines stand and watch, or the side that would not answer loses heart.
+func _challenge(b: Dictionary) -> void:
+	var dc: Dictionary = C["duel"]
+	if not sim.story.holds(dc["when"]) or b["sides"].size() != 2: return
+	var sa: Dictionary = b["sides"][0]
+	var sb: Dictionary = b["sides"][1]
+	if not hostile(sa["key"], sb["key"]): return
+	var ca = _champion(b, sa["key"])
+	var cb = _champion(b, sb["key"])
+	if ca == null or cb == null: return
+	var p := float(dc["chance"])
+	for c in [ca, cb]:
+		if c is E.Unit and c.has_trait("belligerent"): p += float(dc["belligerent"])
+	if randf() >= p: return
+	var first = ca if randf() < 0.5 else cb
+	var other = cb if first == ca else ca
+	var s_first: String = fighters[first.id]["side"]
+	var s_other: String = fighters[other.id]["side"]
+	_moment(b, "challenge", {"name": _name(first), "who": _side_name(_side_of(b, s_first)), "side": s_first}, first)
+	if randf() >= float(dc["answer"]):
+		for g in b["groups"]:
+			if g["side"] == s_other: _loss(g, "duel", float(dc["refused"]))
+		_moment(b, "refused", {"who": _side_name(_side_of(b, s_other)), "side": s_other}, other)
+		return
+	b["duel"] = {"a": first.id, "b": other.id, "side_a": s_first, "side_b": s_other, "t0": sim.time}
+
+## A side's champion: its fighter in the fight with the most health x attack (ties by id).
+func _champion(b: Dictionary, key: String):
+	var best = null
+	var bs := -1.0
+	for g in b["groups"]:
+		if g["side"] != key: continue
+		for id in g["members"]:
+			if fighters[id]["st"] != "in": continue
+			var e = _ent(id)
+			if e == null: continue
+			var s: float = e.hp * (sim.unit_atk(e) if e is E.Unit else float(e.atk))
+			if s > bs or (s == bs and e.id < best.id):
+				bs = s
+				best = e
+	return best
+
+## A duel ends when one of the two falls or steps back (the other's side takes heart, the
+## loser's loses it: a shock), after duel.max_secs, or when anyone else comes into it (a third
+## side in the battle, a duellist struck by another, an order given).
+func _duel_update(b: Dictionary) -> void:
+	var d: Dictionary = b.get("duel", {})
+	if d.is_empty(): return
+	var a = _ent(int(d["a"]))
+	var c = _ent(int(d["b"]))
+	var a_out: bool = a == null or a.dead or not fighters.has(a.id) or fighters[a.id]["st"] != "in"
+	var c_out: bool = c == null or c.dead or not fighters.has(c.id) or fighters[c.id]["st"] != "in"
+	var dc: Dictionary = C["duel"]
+	if a_out or c_out:
+		b["duel"] = {}
+		if a_out and c_out: return
+		var win_side: String = d["side_b"] if a_out else d["side_a"]
+		var lose_side: String = d["side_a"] if a_out else d["side_b"]
+		for g in b["groups"]:
+			if g["side"] == win_side and g["state"] != "broken": g["morale"] = minf(1.0, float(g["morale"]) + float(dc["win"]))
+			elif g["side"] == lose_side: _loss(g, "duel", float(dc["win"]))
+		var w = c if a_out else a
+		_moment(b, "duel_won", {"name": _name(w), "who": _side_name(_side_of(b, win_side)), "side": win_side}, w)
+		return
+	if sim.time - float(d["t0"]) > float(dc["max_secs"]) or b["sides"].size() > 2:
+		b["duel"] = {}
+		_moment(b, "duel_ends", {})
+
+## A last stand (docs/battle.md §3.8): one with no friend still standing within last_stand.alone_r
+## and at least last_stand.foes foes there fights at x last_stand.atk and neither steps back nor
+## runs, until no foe is near; then, if their group has broken, they run after it.
+func _last_stand(b: Dictionary, g: Dictionary, id: int, e, f: Dictionary) -> void:
+	var lc: Dictionary = C["last_stand"]
+	var r := float(lc["alone_r"])
+	var friends := 0
+	var foes := 0
+	for og in b["groups"]:
+		for oid in og["members"]:
+			if oid == id: continue
+			var o = _ent(oid)
+			if o == null or o.pos.distance_to(e.pos) > r or fighters[oid]["st"] == "routed": continue
+			if og["side"] == g["side"]: friends += 1
+			elif hostile(og["side"], g["side"]): foes += 1
+	if not f.get("last", false):
+		if friends == 0 and foes >= int(lc["foes"]) and f["st"] != "routed":
+			f["last"] = true
+			f["st"] = "in"
+			_moment(b, "last_stand", {"name": _name(e), "side": g["side"]}, e)
+	elif foes == 0:
+		f["last"] = false
+		if g["state"] == "broken": f["st"] = "routed"
 
 ## A side's resolve in a battle (docs/battle.md §3.2): worked out from its counters, never stored.
 func resolve(sd: Dictionary) -> float:
@@ -1547,6 +1799,7 @@ func _begins(b: Dictionary) -> void:
 	var at: Vector2 = b["at"]
 	_moment(b, "begins", {"ours": names[0], "them": names[1] if names.size() > 1 else ""}, null, at)
 	sim.battle_started.emit({"id": b["id"], "at": [roundi(at.x), roundi(at.y)]})
+	_challenge(b)
 
 func _moment(b: Dictionary, kind: String, vars: Dictionary, who = null, at = null) -> void:
 	var where: Vector2 = at if at != null else (who.pos if who != null else b["at"])

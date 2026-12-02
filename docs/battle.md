@@ -1,6 +1,6 @@
 # Battle: dynamic, watchable, tunable
 
-Status: phases 1-3 built (`scripts/battle.gd`, `config/battle.json`, `tools/battle_lab.gd`); §12-§14 record
+Status: phases 1-4 built (`scripts/battle.gd`, `config/battle.json`, `tools/battle_lab.gd`); §12-§15 record
 what the build changed from this design and what the lab measured. §11 records what each review
 changed. Builds on `warfare.gd` (the operation before contact:
 muster, scout, feint, strike), `hunt.gd` (band tactics against beasts), `threat.gd` (who is
@@ -1294,3 +1294,44 @@ ally, splitting, orders, screening, water).
   missiles).
 - *Fights between crowds are fast and bloody for the side that breaks*: the pursuit and the
   rear guard (phase 4).
+
+## 15. Build notes: phase 4
+
+What was built: **the charge** (one who covers the last `charge_r` to its foe at speed, in a group
+of `charge_min` cohesion: first blow ×`mult`, the foe rocked `stagger_secs`) and **the set spear**
+(a bracing weapon in a line, still for `set_secs`, the charger in front: the charge is turned
+round, the spear strikes first and out of turn ×`set_mult`, the charger reels; the moment
+"spears_hold"). **Missiles in a battle** (`_missile`: a sling or bow stands `missile_gap` behind
+its group, shoots the nearest foe within range that stands clear of everyone of its own side,
+`clear_r`, through hunt.gd's archery). **The rear guard** (a side leaving in order leaves the
+hardiest `rear_share` of each group of `rear_min` or more behind, a group of its own holding for
+`rear_secs` and then following; `battle.order(…, "leave")`). **Duels** (from `duel.when`: a
+champion's challenge, answered or refused; the lines of both sides stand and watch; the winner's
+side takes heart and the loser's loses it as a shock; ended by time, a third side or an order).
+**Last stands** (alone among `last_stand.foes` foes: ×`atk`, never stepping back or running while
+foes are near). `test_battle_dynamics`.
+
+Not built from the phase: the era-3 ambush at the staging point, the volley on command, missiles'
+`cover` among trees, the "let them go" order (pursuit is still limited only by `pursue_r`), and
+the `hedge` formation (a line of spears braces as it stands).
+
+**The lab** (40 seeds, mirror fights, dt 0.05):
+
+| Matchup | Won / lost / neither | Dead ours / theirs | Reads |
+|---|---|---|---|
+| A's spears in a line, holding, v B's clubs in a crowd | 52 / 32 / 16 % | 0.85 / 1.15 | |
+| A's clubs in a line, holding, v the same | 40 / 50 / 10 % | 1.4 / 0.95 | the spear (reach, pierce) is worth it |
+| A's spears in a line, advancing, v the same | 67 / 25 / 8 % | 0.65 / 1.4 | better than holding: the crowd seldom charges, so bracing seldom comes into it (8 set-spear moments in 40 fights) |
+| A (8) ordered to leave at 5 s, with rear guards | 35 / 50 / 15 % | 0.6 / 1.8 | the rear guard kills more and loses more than leaving without one (0.3 / 1.05): it is a sacrifice, as it should be, not a free escape |
+| duels (era 2, 6 v 6 crowds) | | | a challenge in 2 fights of 5, two in five refused; the duel's winner's side won the battle in every fight seen |
+
+**Findings:**
+
+- *Charges are rare between crowds*, because a crowd that runs loses cohesion below `charge_min`
+  (the `moving` pressure). Only a line, in good order, charges as one. That is the design's own
+  logic; the set spear's worth will show against a charging line (an era-2 band in line: phase 5's
+  lab, with the player's orders to charge).
+- *Last stands were more than one a fight* when we were outnumbered (alone among two foes is
+  common); `last_stand.foes` is 3 so that it stays a named, rare moment.
+- *A duel decides the battle it opens* (the morale it swings is a shock). Whether that is too
+  strong is a tuning question for phase 5's dials (`duel.win`).

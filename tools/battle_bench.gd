@@ -35,6 +35,8 @@ static func fight(opts: Dictionary = {}) -> Dictionary:
 	sim.scripted_ambush = false
 	sim.battle.on = bool(opts.get("battle", true))
 	sim.time = D.DAY_LEN * 0.22 # (a morning: a long day ahead)
+	if opts.has("era"): sim.evo.era = int(opts["era"])
+	sim.battle.rear_guard = not bool(opts.get("no_rear", false))
 	var res := _play(sim, opts)
 	sim.dispose()
 	return res
@@ -77,7 +79,7 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 			a.hp = 46.0
 			a.def = 2.5
 			a.atk = 6.0
-			a.weapon = "club"
+			a.weapon = String(opts.get("our_weapon", "club"))
 			a.blow_secs = 1.0
 			ours.append(a)
 			a_sum += a.atk
@@ -186,6 +188,10 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 					sim.battle.fighters[w.id]["stamina"] = their_stamina # (they come to blows worn out)
 					tired_set[w.id] = true
 		if not sim.battle.battles.is_empty(): started = true
+		if started and not sim.battle.battles.is_empty():
+			var bid0 := int(sim.battle.battles[0]["id"])
+			if bool(opts.get("a_hold", false)) and not opts.get("_held", false): opts["_held"] = sim.battle.order(bid0, key_ours, "hold")
+			if opts.has("leave_at") and t >= float(opts["leave_at"]) and not opts.get("_left", false): opts["_left"] = sim.battle.order(bid0, key_ours, "leave")
 		for ru in reserves.duplicate():
 			if sim.battle.add_reserve(ru): reserves.erase(ru)
 		var dbg := float(opts.get("debug_every", 0.0))
@@ -233,7 +239,17 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 		"ours_n": n_ours, "theirs_n": n_theirs, "breaks": breaks, "our_breaks": our_breaks, "rallies": rallies, "broke_why": rep.get("broke_why", []),
 		"moments": moments.size(), "groups_ours": max_groups_ours, "held_while_broke": held_while_broke,
 		"ended": started and not rep.is_empty(), "errors": errors,
-		"events": moments.map(func(m): return "%s@%.2f" % [m["kind"], float(m["t"])])}
+		"events": moments.map(func(m): return "%s@%.2f" % [m["kind"], float(m["t"])]),
+		"kinds": _kinds(moments, key_ours)}
+
+## How many of each kind of moment, and whether ours (`kind:ours`) where the moment names a side.
+static func _kinds(moments: Array, key_ours: String) -> Dictionary:
+	var out := {}
+	for m in moments:
+		var k: String = m["kind"]
+		out[k] = int(out.get(k, 0)) + 1
+		if m.get("side", "") == key_ours: out[k + ":ours"] = int(out.get(k + ":ours", 0)) + 1
+	return out
 
 ## Correctness invariants (docs/battle.md §7.1) that must hold at every tick.
 static func _invariants(sim, b: Dictionary) -> Array:
