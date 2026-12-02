@@ -3722,6 +3722,8 @@ func _update_vice(dt: float) -> void:
 ## its radius); a wall of any shape is a line: walls.line_block().
 func can_place(type: String, p: Vector2, size := 0.0) -> String:
 	var sd: Dictionary = D.STRUCTURES[type]
+	var radius := size if size > 0.0 else float(sd["r"])
+	if p.x < radius or p.y < radius or p.x > D.W - radius or p.y > D.H - radius: return "Off the map"
 	var cost := place_cost(type, TAU * size if sd.get("wall", false) and size > 0.0 else 0.0)
 	if struct_block(type) != "": return struct_block(type)
 	if stock["wood"] < cost["wood"]: return "Not enough wood"
