@@ -105,6 +105,7 @@ func _ready() -> void:
 		sim.walls.migrate() # (an older save's ring walls become walls of pieces)
 		sim.paused = true
 	autosave_day = sim.day()
+	autosave_enabled = _load_autosave_pref()
 	randomize()
 	llm = LLM.new()
 	llm.sim = sim
@@ -350,7 +351,11 @@ func quit_game(save_first := false) -> String:
 	get_tree().quit()
 	return ""
 
-func autosave_on() -> bool:
+var autosave_enabled := true
+
+func autosave_on() -> bool: return autosave_enabled
+
+func _load_autosave_pref() -> bool:
 	var cf := ConfigFile.new()
 	if cf.load("user://settings.cfg") == OK: return bool(cf.get_value("save", "autosave", true))
 	return true

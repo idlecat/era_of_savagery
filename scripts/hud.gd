@@ -2358,6 +2358,7 @@ func open_saves() -> void:
 	auto.toggled.connect(func(b):
 		var cf := ConfigFile.new()
 		cf.load(SETTINGS_CFG)
+		game.autosave_enabled = b
 		cf.set_value("save", "autosave", b)
 		cf.save(SETTINGS_CFG))
 	v.add_child(auto)
