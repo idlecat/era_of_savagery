@@ -41,7 +41,6 @@ func load_settings() -> void:
 	if not PRESETS.has(provider): provider = "offline"
 	if base_url == "": base_url = PRESETS[provider]["base_url"]
 	if model == "": model = PRESETS[provider]["model"]
-	if api_key == "": api_key = env_key()
 
 func save_settings() -> void:
 	var cf := ConfigFile.new()
@@ -343,7 +342,8 @@ Reply with ONLY one JSON object: {"saga": "<the saga>"}""" % [st.get("name", "an
 
 # ------------------------------------------------------------ transport
 func chat_json(system: String, user: String, json_mode := true) -> Dictionary:
-	if api_key == "" and provider != "ollama":
+	var credential := api_key if api_key != "" else ("" if provider == "ollama" else env_key())
+	if credential == "" and provider != "ollama":
 		return {"ok": false, "error": "No API key set (Settings, or env %s)" % PRESETS[provider]["env"]}
 	var url := base_url.rstrip("/") + "/chat/completions"
 	var body := {
@@ -355,7 +355,7 @@ func chat_json(system: String, user: String, json_mode := true) -> Dictionary:
 	# in-character replies, so switch thinking off (~2 s) on Zhipu / Z.ai endpoints.
 	if "z.ai" in base_url or "bigmodel.cn" in base_url: body["thinking"] = {"type": "disabled"}
 	var headers := PackedStringArray(["Content-Type: application/json"])
-	if api_key != "": headers.append("Authorization: Bearer " + api_key)
+	if credential != "": headers.append("Authorization: Bearer " + credential)
 	var http := HTTPRequest.new()
 	http.timeout = timeout_sec
 	add_child(http)
