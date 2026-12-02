@@ -81,6 +81,11 @@ static func read(slot: String) -> Dictionary:
 	if data is Dictionary and not data.has("sim") and data.has("slot"): data = f.get_var(false)
 	f.close()
 	if not data is Dictionary or int(data.get("version", 0)) != VERSION or not data.get("settings") is Dictionary: return {}
+	var settings: Dictionary = data["settings"]
+	if not settings.get("map") is String or not settings.get("tribes") is int or not settings.get("seed") is int: return {}
+	var graph = data.get("sim")
+	if not graph is Dictionary or graph.get("__cls") != "res://scripts/sim.gd" or graph.get("__id") != 0: return {}
+	if not graph.get("units") is Array or not graph.get("structures") is Array or not data.get("extra", {}) is Dictionary: return {}
 	return data
 
 ## The saves there are, newest first: [{slot, day, pop, era, map, saved, unix}].
