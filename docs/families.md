@@ -11,7 +11,8 @@ inherit or end. It only has the one life. After the change, the person is the ag
 walks, works, fights and talks. The family is what owns, inherits and is remembered.
 
 What stays as it is:
-- **No ageing, no old age, no couples.** A person grows up from a child (`folk.CHILD_DAYS`)
+- **No ageing, no old age, no household of two.** (Marriage is a bond between two people of
+  different families, each staying in their own: §4.8.) A person grows up from a child (`folk.CHILD_DAYS`)
   and then lives until they die by violence, sickness, cold, famine or a disaster, or until
   they leave. So nothing depends on how long a game year is (vision_plan D1 stays open and
   separate).
@@ -66,6 +67,8 @@ What stays as it is:
 | `founder_id`, `head_id` | the person who founded it; the person who speaks for it now (§4.4) |
 | `members` | ids of the living members, in the order they joined |
 | `purse`, `goods` | moved from the person |
+| `brought` | the ledger: member id → what they have brought into the purse (§4.5) |
+| `ties` | family id → the tie between the two families: marriages between them and an alliance's strength (§4.8) |
 | `origin` | `"founder"`, `"born"` (a branch split off), `"newcomer"`, `"clan:<id>"` |
 | `parent_family` | the family it split from (-1 none): kin between branches |
 | `founded_t`, `ended_t`, `end_cause` | when it began; when and why it ended (`""` while it lives) |
@@ -89,10 +92,19 @@ What stays as it is:
 
 ### 4.3 How families begin, grow and end
 
-- **Begin.** The founders each found a family of one. So do newcomers: `add_family(n,
-  from)` becomes *n* families of one, or one family of *n* (`config/families.json`; I
-  propose one family each for wanderers and clan migrants, as now, and a whole family for
-  an absorbed clan's household). A split founds a branch (below).
+- **Begin.** The founders each found a family of one. Newcomers come in three ways (§9):
+  - **A wanderer** arrives alone and founds a family of one.
+  - **Clan migrants** (`folk._clan_families()`, from an ally or a vassal) come alone or a few
+    at a time, each a family of their own unless they arrive as kin: `add_family(n, from,
+    together)`, where `together` makes them one family.
+  - **An absorbed clan** (`rivals.absorb()`) keeps its own families: its people join as a
+    few families (`families.json absorb`: size, number), each with its origin
+    `"clan:<id>"` and a first history line naming the clan.
+
+  Nobody joins an existing family just by arriving. Membership comes only by birth, or by
+  an explicit act (`join_family`: adoption, a game master's verb).
+
+  A split founds a branch (below).
 - **Grow.** **A child is born into a family**: the parent is still a grown person where
   there is a bed, but chosen first from families whose own home has room. So families with
   homes grow, families without wait for space in a common hut, and growth follows wealth (a
@@ -100,7 +112,8 @@ What stays as it is:
 - **Split.** Without splits a few families would end up holding everyone. A grown member
   founds a branch when their family's home is full and none is coming. The chance rises
   with crowding and with a bad bond to the head; a strong bond holds them back. The branch
-  takes a share of the purse (`split.share`) and no home: it buys one like any family
+  takes a share of the purse (what the ledger says they brought, at most `split.most`) and
+  no home: it buys one like any family
   (stage 3). It is a chronicle line, and at some sizes a dilemma ("Toma wants a hearth of
   their own"), but the rule runs without the player. Conditions and numbers live in
   `families.json`.
@@ -125,8 +138,16 @@ founding a venture, answering a split. Everyone else still chooses their own wor
 
 ### 4.5 Money, homes and goods: the households stages, per family
 
-- **Pay.** `_pay` puts each member's kept share into the family purse. The share kept (`keep`)
-  and civic are unchanged.
+- **One purse, with a ledger of who brought what.** Everything a family owns is shared:
+  its purse, goods, homes and ventures. A person owns nothing of their own beyond what they
+  carry. `_pay` puts each member's kept share into the family purse and adds it to their line
+  in the family's ledger (`E.Family.brought`: member id → what they have brought in, less
+  what was spent on them alone). The ledger buys nothing. It is what a split takes its
+  share by ("what you brought", not an equal cut), what a dispute is about (a hard worker
+  in a family of idlers), and what the sheet shows. Owning things personally would add
+  conflict inside a family at the cost of a second economy beside the family's. The
+  ledger gives the conflict without that economy; personal ownership can come later if
+  the stories need it. The share kept (`keep`) and civic are unchanged.
 - **Choice.** A person's payoff (`society.md` §15.3) is unchanged: price × their
   productivity × (keep + (1 − keep) × civic) − risk. What changes is who gains from it: the
   family. Nothing in the formula reads the purse, so with families of one the game is the
@@ -152,6 +173,67 @@ family line going. Now a family leaves when its head is in despair, or when most
 members are. That's a bigger loss and a sharper dilemma. A single member in despair founds
 a branch instead (§4.3) if there's room, or leaves alone.
 
+### 4.8 Marriage: a bond between two people that ties two families
+
+Three kinds of tie, kept apart:
+
+| Tie | Between | What it is |
+|---|---|---|
+| **Friendship, rivalry** | two people | today's `u.bonds`, −100..100 |
+| **Marriage** | two people of different families | a personal bond that lasts (`u.spouse`), with consequences for both families |
+| **Alliance** | two families | `E.Family.ties`: made by marriages, gifts or a game master; worn down by quarrels, a death one caused the other, a betrayal |
+
+- **No merger, no move.** Each spouse stays in their own family, with its purse and
+  history. Two families with different wealth, standing and interests stay two families.
+- **How it comes about.** Two grown people of different families, unmarried, whose bond
+  stays above `marriage.bond` for `marriage.days`. Both family heads must not be hostile:
+  the alliance between the families is above `marriage.ally_min`. A chance per day, from
+  `families.json`. With the storyteller on, a match that crosses a feud is a dilemma.
+- **What it does.**
+  - The spouses count as kin for each other: grief, defending them, working together.
+  - The alliance between the two families gains `marriage.ally`.
+  - When one spouse dies, the other grieves as for kin, and the alliance fades slowly.
+- **What an alliance does.**
+  - Its families' members bond faster with each other.
+  - They come to each other's defence like kin, at a lower weight (`threat.gd score`).
+  - The allied family is the heir of last resort when a family ends, after its own
+    branches.
+  - The households' trade and civic choices could later read it (a family helping its
+    allies before strangers), but not in the first cut.
+- **Not in the first cut:** children of a marriage (a child is still born into one parent's
+  family), divorce, and inheritance between spouses.
+- **This reverses the 2026-11-18 decision "no mates, no couples"** for a bond between two
+  people. It has no romance, no courtship scenes and no household of two. It is your
+  decision to keep or drop (§9).
+
+### 4.9 Skills fade when they go unused
+
+Nobody ages, so in an old town everyone would end at the top level of everything
+(`rules.json skills.max_lv` 10). Unused skills fade slowly, and mastery lasts:
+
+- **Proficiency fades; knowledge and rank stay.** A skill's level (`skills[s].lv`, and a
+  weapon's `arms[w].lv`) is proficiency. It is what the rate of work, the blows and the
+  Steward read. A rank won by a trial (`ranks.gd`: knowledge, a title) is never lost, and the
+  tribe's methods (`evo`) are the tribe's, not the person's.
+- **The rule** (`rules.json skills.fade`): each skill records when it was last practised
+  (`skills[s].t`, set by `gain_xp`). After `grace` days unused, its XP falls by `rate`
+  per day, divided by (1 + `hold` × level), so a high level fades slower. When the XP is
+  gone, the level drops by one, with its XP full.
+- **The floor.** A level never drops below `max(the floor of the person's rank band
+  (ranks.cap's band), floor(peak × retain))`, where `peak` is the highest level the skill
+  has reached (`skills[s].peak`). A master who turns to the guard for years keeps most of
+  their craft: with `retain` 0.8, a level-10 smith settles at 8, never at 1.
+- **Per skill.** `fade` can be set per skill (`forage`, `craft`, `combat`, `lore`) and for
+  weapons, so lore can fade slower than combat. These are starting numbers to tune, not
+  claims about realism.
+- **When it runs.** Once a game day per person, the same pass as the split check (§7).
+  Losing a level never makes anyone hold a rank, so `ranks.levelled()` isn't needed. The
+  work rates read the level at the moment, as they do now.
+- **What it should produce.** Specialists: a person who settles into a trade keeps rising
+  in it while their other skills settle at their floors. Measured as the spread of the
+  levels (how many people hold top levels in 1, 2 or 3+ skills) in a 120-day city game,
+  with fading on and off.
+
 ## 5. What it changes elsewhere
 
 - **The society model** (`society.md` §15.1: "one person is one household, no separate
@@ -168,8 +250,8 @@ a branch instead (§4.3) if there's room, or leaves alone.
   per person, with the person's purse, goods and homes.
 - **For a game master:**
   - `families.summary()`: families, size, purse, standing, head, branches, ended;
-  - story actions: `found_family`, `join_family` (adoption, a marriage between two
-    families later), `family_split`;
+  - story actions: `found_family`, `join_family` (adoption), `marry` and `ally` (§4.8), the
+    split `family_split`;
   - a condition: `family` (size, standing, ended);
   - all with types in `story.ACTION_TYPES` / `COND_TYPES`.
 - **The HUD:** the person's sheet names their family, its head and its members. A families
@@ -200,24 +282,39 @@ unchanged) and the metrics (where it should move).
    colours.
 5. **Docs.** VISION.md §3, vision_plan D2, `society.md` §15.1, CLAUDE.md's `life` and
    `folk` descriptions.
+6. **Skills fade** (§4.9): independent of steps 1–5 and can come at any point. Metrics: the
+   spread of levels in a 120-day city game, on and off; the balance canary (a band's
+   12-day games should barely move: little goes unused for long).
+7. **Marriage and alliances** (§4.8), after step 3. Metrics: how many families are allied,
+   and whether allied families end less often.
 
 ## 7. Cost
 
 At 5,000 people, families stay few: most have several members, and splits keep their
 number at a few hundred to a couple of thousand. Family work is rare: a pay round per
-member (as now), a split check once a game day, succession at a death, inheritance at an
+member (as now), a split, marriage and skill-fading check once a game day, succession at a death, inheritance at an
 end. No family rule runs per tick per person. `family_by_id()` is a table.
 
-## 8. Open questions
+## 8. Still open
 
-1. **Newcomers:** one family each, or whole families? (Proposed: wanderers and clan
-   migrants one each, as now; an absorbed clan's people in a few families.)
-2. **Marriage** between two families, as an alliance with no couples: joining two families
-   into one (`merged`), or only a strong bond between them? Not in the steps above.
-3. **Skills without end.** Nobody ages, so in a long game everyone can reach the top level.
-   That is true today too (`sim.MAX_LV` caps it), so this isn't new, but larger, older towns
-   make it show. Skill fading from disuse is an option, measured before it is decided.
-4. **Branch feuds:** a family's quarrel with another as its own state, or only the members'
-   bonds summed? (Proposed: the sum at first. A feud state only if the stories need it.)
-5. **Should children's names carry the family name** ("Toma of Aru's kin") in the sheet and
+1. **Branch feuds:** a family's quarrel with another as its own state, or only the members'
+   bonds summed? (Proposed: the sum at first, and alliances (§4.8) going below zero. A feud
+   state only if the stories need it.)
+2. **Should children's names carry the family name** ("Toma of Aru's kin") in the sheet and
    chronicle? It's presentation only, and the translation checks apply.
+3. **Owning things personally** within a family (§4.5): not in this design; the ledger
+   stands in for it. Revisit if splits and disputes need more than "what you brought".
+
+## 9. Settled (2026-12-01, after a review)
+
+| Question | Decision |
+|---|---|
+| Ageing, natural death | None; death only by harm, sickness, cold, famine, disaster, or leaving |
+| Wanderers | Each founds a family of one |
+| Clan migrants | Separate families of one, unless they arrive as kin (one family) |
+| An absorbed clan | Keeps its own families (a few, with their clan origin) |
+| Joining an existing family | Only by birth or an explicit act (adoption, a game master) |
+| What a family owns | Everything (purse, goods, homes, ventures), shared; a ledger of who brought what (§4.5) |
+| Marriage | A lasting bond between two people of different families that makes or strengthens an alliance between the families; no merger, nobody moves (§4.8). **Reverses "no mates" of 2026-11-18: yours to confirm** |
+| Friendship / marriage / alliance | Kept apart: people, people with family consequences, families |
+| Skills | Fade slowly when unused, slower at high levels, never below a floor set by rank and peak; ranks and methods never fade (§4.9) |
