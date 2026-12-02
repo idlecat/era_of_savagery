@@ -132,6 +132,7 @@ func lay_cells(cells: Array, lv: int, helpers: Array = []) -> String:
 	sim.spend(c)
 	var mid: Vector2 = cell_pos(cells[cells.size() / 2])
 	var s: E.Structure = sim.add_structure("roadworks", mid, false, "village", true)
+	s.paid_cost = c
 	s.cells = cells.map(func(k): return [k, lv])
 	s.work = float(def_of(lv).get("work", 2.5)) * cells.size()
 	for u in helpers: sim.assign_build(u, s)
