@@ -84,7 +84,7 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
 | Actor | What it is |
 |---|---|
 | **A person** | one human life: walks, works, fights, talks, feels. The only agent that acts in the world (§4) |
-| **A family** | owns the purse, goods and homes; is born into, splits, leaves together, wears one colour (built: `families.gd`, §5) |
+| **A family** | owns the purse, goods and homes; is born into, splits, leaves together, wears one colour, and is the unit that knows (built: §5, §14.9) |
 | **The tribe** | everyone of ours: its stores, its prices, its methods, its culture, its Council (§8, §11, §17) |
 | **A settlement** | the village and each outpost: its homes, fire, beds and people (§13) |
 | **A rival clan** | a society beyond the river, living by the same model at a coarser grain (§16) |
@@ -101,19 +101,23 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
   after a fever.
 - **Mind (built):** traits (temperament: cautious, belligerent, devout, gluttonous, lazy...),
   morale (0 to 100), grief, cheer from their own deeds, memories (the weightiest events of
-  their life).
+  their life: a dozen or so are kept, the most moving first, and only a few of any one kind,
+  so a run of the same happening, a raid's deaths or the winters, doesn't wash out the rest
+  of a life; a witness remembers a killing once, and the same memory is kept once).
 - **Abilities (built):** five skills (foraging and hunting, crafting, combat and leadership,
   lore, trade), each with a level of 0 to 10; ranks won by trials (§11.5); a mastery level
   in each weapon and a knack for each weapon fixed from birth; a **calling** (points toward
   each trade from the work they have done) and perhaps a **career** (a trade they live by).
 - **Ties (built):** a bond with each person they know (−100 to 100: friends above, rivals
-  below), and kinship through parentage. The proposed family membership is described in §5.
+  below, §6.3), kinship through parentage, and a family (§5), whose knowledge they share
+  (§14.9).
 - **No ageing (built, kept).** A person is a child for 3 days, then grown, and stays grown.
   Nobody dies of age.
 
 ### 4.2 Childhood (built)
 
-- A child is born into the tribe at a parent's settlement (§10). For 3 days they play
+- A child is born into the tribe at a parent's settlement (§10) and named from the names of
+  the tribe's people (its culture's, if it has one). For 3 days they play
   (chase, play at hunters, watch a grown-up work, which slowly teaches that skill), eat 0.6
   of a grown-up's hunger, sleep indoors, run from danger, and take no work or orders.
 - Then they **come of age** before the tribe: full strength, a memory, and the skills
@@ -162,6 +166,9 @@ After a day they are counted lost and remembered by a name-stone.
   last. It reverses the earlier "no couples" decision.
 - **A trade in the blood.** A child who comes of age starts with a share of their parent's
   calling, so a potter's child leans to pottery but chooses by price like anyone else.
+- **What a family knows (built).** A family is the unit that knows: what one member saw or
+  heard, all of it knows. News reaches other families by gossip (§14.9), and a branch takes
+  what its house knew. Each family fears the places it has heard were deadly (§14.8).
 
 **Built (steps 1 to 4 of families.md §6):**
 - the family as an entity (`E.Family`, `sim.fam`) that owns the purse, the goods and the homes, with a ledger of what each member brought in, and old saves converted;
@@ -174,7 +181,8 @@ After a day they are counted lost and remembered by a name-stone.
 - despair: one member alone in despair founds a branch, while a family whose head or most of whose grown-ups are in despair asks to leave, and leaves together;
 - the chieftain's questions: a big house's split (four or more) and an unclear heir (two claims within a margin) are dilemmas, routine matters a Steward decides by the rule;
 - a family's colour on its members' clothes and by its door, a branch a shade of its parent's; the sheet names a person's house, its head and the house it branched from, a Families panel lists the houses, and the chronicle names the house a child is born into;
-- for a game master: the story actions `family_split`, `found_family`, `join_family`, `family_head` and the condition `family`.
+- for a game master: the story actions `family_split`, `found_family`, `join_family`, `family_head` and the condition `family`;
+- what a family knows: news and remembered danger held per family and passed by gossip (§14.9).
 
 Still designed: newcomers arriving as kin, absorbed clans keeping their families, and marriage. The end of a family passes its homes by the inheritance rule that already existed (kin of its last head, else a family living there, else the commons), not to an allied family, since alliances are not built.
 
@@ -215,6 +223,22 @@ Still designed: newcomers arriving as kin, absorbed clans keeping their families
 - **Walls block everyone.** People go round them and through gates, and a gate opens only
   for its owner's people (and the clans' traders). Raiders with no way in hack at the wall.
 - **While a river is in flood nobody crosses it.**
+
+### 6.3 Bonds between people (built)
+
+- **At the start** each family has a friend in another, and perhaps a rival. A child starts
+  as kin to its parent's family.
+- **Bonds grow** from time spent together: a little each second working within call of
+  each other (each counts only the few nearest, so a crowd is not everyone's friend), more
+  fighting the same foe, dancing at a festival, eating at the same fire, and each chat. A chat
+  can turn into a quarrel instead, which costs the bond and spirits; quarrels are likelier
+  for the belligerent, for those in low spirits and between rivals.
+- **What bonds do:** friends and kin working near each other work a little faster (a few
+  per cent each, up to a cap), and rivals nearby slower. A death grieves those bonded to the
+  dead, kin always, the closer the deeper. Bonds carry news: kin and close friends tell each
+  other almost everything, rivals nothing (§14.9).
+- **Speech:** people say short things as they live (over a meal, at work, in a chat, in
+  grief, wary of a feared place), heard over their heads.
 
 ---
 
@@ -302,9 +326,11 @@ A second of work yields
 ### 8.2 The kinds of work (built)
 
 - **Gathering:** chop wood, pick berries, hunt deer (then butcher the carcass, which keeps
-  a day and then rots), fish, dig tubers, quarry stone and ores, gather finds. A
+  a day and then rots; a hunter who hauls a load home goes back for the rest), fish, dig
+  tubers, quarry stone and ores, gather finds. A
   gatherer carries a load (10, more with a carrying frame or a pack ox) to the nearest
-  drop-off of ours (food also to a granary), then chooses again from where they are.
+  drop-off of ours (food also to a granary), then chooses again from where they are. Many at
+  one spot spread out along it (a crowd at a shoal stands along the bank).
 - **Fields and docks:** a worked field or dock yields far more than one left alone. Three
   hands a field and two a dock. Nothing grows in winter. Silt after a flood and ash after
   an eruption make fields richer for a while.
@@ -313,7 +339,10 @@ A second of work yields
 - **Making:** tools, cloth, pots (made indoors at home, wearing out with use), art (carved
   figurines, beads, painted homes), and rarely a named **treasure** that lifts the mood
   for good.
-- **Services:** healing, keeping order, teaching, the rites, guarding.
+- **Services:** healing (a healer with the lore tends a few of the sick near them at once),
+  keeping order (§9.1), teaching, the rites, guarding, training (sparring at the weapon rack
+  while the tribe is weaker than the biggest band a clan could send), and cooking (cooks at
+  a cookhouse feed a number of people each, and those fed eat less for the same fill).
 - **Tending oxen:** pens hold a small herd. An ox goes with a gatherer (+50% load) and
   gives milk while cared for. Neglected oxen won't carry and eventually break out. A herd
   left without fodder loses an ox to the pot.
@@ -390,7 +419,9 @@ Once appointed, the Steward places a share of the idle equal to civic (everyone 
 few in a town), one after another, each placement counted before the next. Each goes to
 the work where price × their productivity is greatest. The rest choose for themselves. The
 Steward hands out no work in the night hours, decides routine matters if allowed, and lays
-out improvements (§13.3).
+out improvements (§13.3). Chores that need someone now (herding the oxen, a burial) go to
+whoever is idle or at an idle act before anyone at work. **The offices:** the Steward and the
+War Chief share one slot at first; the Tribal Code or the Council of Elders opens a second.
 
 ### 9.5 Careers (built)
 
@@ -407,6 +438,10 @@ Every errand that takes someone away is weighed before they go and while it last
   beasts and dens known near the place.
 - **Outcome:** what it is for. Need raises the risk people accept: with the food stores
   nearly empty they go further for food.
+
+- **Remembered danger:** the danger their family remembers of the place, much less where
+  others are working (§14.8). An errand that can wait is not run alone into a place feared
+  enough; needed gathering is only made dearer.
 
 Rules that follow from it:
 - Places a person can't come back from are left out.
@@ -440,8 +475,10 @@ Rules that follow from it:
 
 ### 10.3 Departures (built)
 
-A family (today a person) whose spirits stay very low for days may want to leave; the
-chieftain is asked. A faithful group may leave in a schism (§17.2).
+A family whose head or most of whose grown-ups are in despair asks to leave, and leaves
+together; one member alone in despair founds a branch instead if there is room (§5). The
+chieftain is asked. A faithful group may leave in a schism, and a big tribe in low spirits
+for long may rise against its leaders (strife) (§17.2).
 
 ### 10.4 Moving between our settlements (built)
 
@@ -462,8 +499,11 @@ still has room.
   the tribe come faster.
 - Landmarks and finds can seed an idea. Lore can finish one early. A neighbour clan can
   teach one. The person who practised most is its **inventor**.
-- **Knowledge lives in people.** It spreads to those nearby, and children learn it at the
-  fire. Someone who doesn't know a method works it at half rate.
+- **Knowledge lives in people.** A method found is known at first by those near its
+  inventor (a method taught by a clan, by those at home). It spreads like news (§14.9): from
+  those who know it to those near them, readily between kin and friends, slowly between
+  strangers, never from a rival. Children learn it at the fire. Someone who doesn't know a
+  method works it at half rate.
 - **Oral loss:** a method dies with its last keeper, unless it has been codified
   (megalithic totems, the Tribal Code).
 - **Eras:** the methods known set the tribe's age (three, and the ladder past bronze).
@@ -533,8 +573,8 @@ A rank once won is kept.
 Each work round, a hand's work is valued at what it brings in at the trade prices. The
 worker's household keeps a share, **keep**, and the rest goes as tribute to the **public
 purse**. Keep is set by level (a band 0, a camp 0.1, a village 0.3, a town and city 0.6)
-and moved by the Council's tribute policy. **Designed:** the household is the family, and
-its purse is shared (§5).
+and moved by the Council's tribute policy. The household is the family, and its purse is
+shared by its members (§5).
 
 ### 12.2 What a purse buys (built)
 
@@ -559,10 +599,25 @@ price as the town spreads, so walls and roads come when they pay.
 
 ### 12.5 Inequality (built)
 
-- Purses spread apart with keep. The Gini of purses is measured (designed: over families
-  and per member).
-- A rich family may fund a shrine with its name on it (a dilemma).
+- Purses spread apart with keep. The Gini of purses is measured over families, and per
+  member.
+- **Envy:** once households keep a share, a grown-up's spirits fall the further their
+  family's purse is below the mean, the tribe's mood falls with the Gini, and order is
+  needed more (watched work matters more where some have much). Envy is what makes a poor
+  family despair and leave (§10.3).
+- A rich family may fund a shrine with its name on it (a dilemma), and a large tribe whose
+  purses are far apart grumbles to the Council (a dispute).
 - Disputes over land arise once the plough is known and purses have grown apart.
+
+### 12.6 Wealth and the standard of living (built)
+
+- **Wealth** is what the tribe has: its stores and goods at the trade prices, its buildings
+  at their cost, its treasures, and its knowledge (each method's worth times the share of
+  the people who know it). **Output** is what comes in a day at the same prices, per head.
+- **Comfort's good** is made by crafts. Each level wants more of it per head, and it is used
+  up day by day.
+- **The standard of living** is how well the everyday needs are covered on average (food
+  today, beds, comfort, spirit, health, order). It sways the tribe's mood.
 
 ---
 
@@ -610,7 +665,7 @@ haven, sleep), and rules ask for the role, never for a building type.
   laid out by price: what the need least covered calls for, while it pays. One site at a
   time, paid from the stores, keeping some wood back.
 - **Placement:** zones (homes, fields, the plaza) on rings round the fire or a grid of
-  streets, with fields toward open land.
+  streets, with fields toward open land. Homes are laid out clear of the spring flood.
 - **Outdated kinds** are no longer raised and are put out once others serve what they
   served.
 - **The player** may also place buildings, walls and roads; renovate (the new age's
@@ -623,6 +678,19 @@ haven, sleep), and rules ask for the role, never for a building type.
 
 A home holds as many sleepers as it houses. Those who don't fit sleep by the fire on a
 bedroll. Those under a longhouse's roof grow closer night by night.
+
+### 13.5 Outposts (built)
+
+- **Founding:** an outpost is founded on the frontier by a settle Task Contract: the
+  chieftain picks a leader, who plans the crew, the march and the building (§18), and the
+  crew raises the first fire and homes. The overpopulation dilemma offers one. No new
+  outpost is founded while one of ours still has beds to spare.
+- **Life there:** an outpost's people live, eat, sleep and work there, around its own fire. People move across when one settlement is crowded and another has room
+  (§10.4). News crosses only with someone passing (§14.9).
+- **Merging:** two of our settlements on the same land that come close, or whose built-up
+  ground meets, become one. The village always stays; of two outposts, the one with more
+  people. The other's families make the one that stays their home, and its buildings count
+  toward it.
 
 ---
 
@@ -697,6 +765,8 @@ Against a sabre-tooth:
   between it and the village, with a reserve at the stores from the second age.
 - **Countering:** chasing down its scout makes the band come blind. Killing a raider who
   carries food takes the food back.
+- **What raiders go for:** what lies outside the wall first (fields, pens, outlying
+  buildings), before they break in.
 - **The end of the fight:** a band leaves together, beaten or with its spoils.
 
 ### 14.7 Battle (built)
@@ -873,7 +943,18 @@ starve. Famine becomes possible once food's coverage now is below its floor.
 - With the director on, each hardship raises a tension that eases day by day. A new
   hardship waits while the tribe is still reeling.
 - A tribe in distress gets a breath, and sometimes a gift.
+- **Too quiet:** when tension stays low for days and the tribe is not in distress, something
+  stirs (the clan that hates us most sends its war band, or a hungry wolf pack comes down
+  from the hills), then nothing more for a while.
+- **A breath between dilemmas:** after one pauses the game, the next waits some game hours,
+  unless it is urgent (waiting would change its options). Day one is exempt.
 - With the director off, every hardship comes at its own chance.
+
+### 15.6 The opening (built; storyteller layer)
+
+A new game starts with an elder who remembers a remedy from long ago, and on the first day
+someone falls ill with a fever: one early pause that teaches a tradeoff. Searching for the
+remembered remedy is one answer.
 
 ---
 
@@ -943,12 +1024,17 @@ They arise from conditions, not from a timer or a size:
 - **Overpopulation:** the stores run short.
 - **The autumn council:** how to meet the coming winter.
 - **The festivals:** a great feast, a small gathering or none.
-- **An eclipse.**
+- **An eclipse**, and **a spring flood** coming.
 - **An era's dawn:** naming what the tribe lacks most.
+- **The chosen:** a child born with the totem's mark once devotion runs high; the chieftain
+  picks which mythic bloodline wakes.
 - **Discontent:** a family that wants to leave.
 - **Newcomers:** asking to stay.
-
-**Designed:** a family split and a disputed heir (§5).
+- **A family's split** (a big house) and **a disputed heir** (two claims close together),
+  routine matters a Steward settles by the rule (§5).
+- **The clans:** first contact, a demand for food, an ally's call to war, a beaten clan's
+  submission (§16).
+- **The first day's fever** (§15.6) and **the last stand** (§18).
 
 ### 17.3 Direct orders (built)
 
@@ -964,7 +1050,8 @@ An order lasts until changed and overrides the person's own choice.
 
 Everything the player can do is a named operation with plain arguments: story actions,
 reactions, dilemmas, policies, orders and spawns. Everything a game master needs to read
-is a plain summary: the society, the families, the clans, the hazards and the culture.
+is a plain summary: the society, the families, the clans, the hazards, the culture, the
+remembered danger and who has heard what.
 Input from outside is checked: unknown ids are refused, numbers are clamped, and nothing
 bypasses the rules.
 
@@ -979,7 +1066,20 @@ Systems kept for drama, all off together with one switch:
 - **The director's pacing and gifts.**
 - **The council's challenges.**
 - **The rank trials.**
-- **Victory paths:** conquest, unity, wisdom, the City.
+- **Victory paths:** each a set of conditions, all to be met.
+  - **Conquest:** every neighbouring clan made a vassal.
+  - **Unity:** alliance with every clan, and a Council Ring.
+  - **Wisdom:** every method known, and a Grand Altar.
+  - **The City:** a settlement grown into a city, a thousand kept alive through a whole
+    winter, a Grand Altar, and most of the way to every settlement paved.
+- **The end of the chronicle:** the defeat when the last person falls; and the last stand,
+  when only a few are left, a dilemma: fight on, join a clan that would take us in (the
+  merged ending, not a defeat; "we join our friends"), or bow to our enemy. A saga tells the chronicle's story.
+- **Heritage:** the next game remembers the last chronicle that ended: a landmark at the
+  old camp named for its most renowned person, the elders' words, and a clan the old tribe
+  joined starting friendlier.
+- **Achievements:** the tribe's firsts (a method, a tier, a treasure, a feat of arms) are
+  recorded with their story and celebrated.
 - **The scenario's scripted events.**
 
 The society's core rules never depend on them. With them off, every hardship comes at its
