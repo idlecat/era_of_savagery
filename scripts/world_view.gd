@@ -86,6 +86,7 @@ var ghost_why := ""
 var decor_root: Node2D
 var ground: Node2D
 var ground_fx: Node2D
+var ground_objects: Node2D # cached ground details sit below the depth-sorted objects
 var objects: Node2D # y-sorted container: iso y == depth (x + y)
 var overlay: Node2D
 var ghost: Node2D # the building being placed, drawn as itself (green: it fits, red: it doesn't)
@@ -188,6 +189,9 @@ func setup(s) -> void:
 	add_child(ground_fx)
 	decor_root = Node2D.new()
 	add_child(decor_root)
+	ground_objects = GroundObjects.new()
+	ground_objects.wv = self
+	add_child(ground_objects)
 	objects = Node2D.new()
 	objects.y_sort_enabled = true
 	add_child(objects)
@@ -447,6 +451,7 @@ func _process(delta: float) -> void:
 	sim.release_lists()
 	_pm("sync items")
 	ground_fx.queue_redraw()
+	ground_objects.queue_redraw()
 	glow.queue_redraw()
 	overlay.queue_redraw()
 	ghost.queue_redraw()
@@ -1006,6 +1011,21 @@ func draw_ground_fx() -> void:
 	_draw_puddles()
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
+## Surfaces above ground decor and below the depth-sorted objects.
+func draw_ground_surfaces() -> void:
+	var gview := view.grow(260.0)
+	for lm in sim.landmarks:
+		if lm["kind"] == "spring" and gview.has_point(iso(lm["pos"])) and sim.is_explored(lm["pos"]):
+			_draw_spring_pool(iso(lm["pos"]))
+	for s in sim.structures:
+		if not gview.has_point(iso(s.pos)) or not sim.is_explored(s.pos): continue
+		var b := iso(s.pos)
+		if s.built and _look(s) == "fishing_dock":
+			_draw_dock_deck(s, b)
+		elif not s.built and s.paid:
+			var model := _site_model(s)
+			if model != "": _sprite(model + "_floor", b, 1.0, _pick_glow(s))
+
 ## Fire glow: additive warm halos, stronger at night (bonfires, council fire, smelter, torches).
 func draw_glow() -> void:
 	var night: float = sim.night_amt
@@ -1088,6 +1108,7 @@ func draw_ghost() -> void:
 	g.progress = g.work
 	g.style = clampi(sim.evo.era, 1, 3)
 	ghost.modulate = Color(0.7, 1.0, 0.7, 0.62) if ghost_why == "" else Color(1.0, 0.45, 0.4, 0.62)
+	if _look(g) == "fishing_dock": _draw_dock_deck(g, iso(g.pos))
 	_draw_structure(g)
 
 func draw_overlay() -> void:
@@ -1547,11 +1568,6 @@ func _set_clean(v: bool) -> void:
 
 func _draw_landmark(lm: Dictionary) -> void:
 	var b := iso(lm["pos"])
-	if lm["kind"] == "spring" and _sprite("spring" + _snowy(), b):
-		for i in 4:
-			var k := fmod(t * 0.5 + i * 0.25, 1.0)
-			ci.draw_circle(b + Vector2(-20 + i * 13 + sin(t + i) * 4, -10 - 40 * k), 4 + 6 * k, Color(1, 1, 1, 0.35 * (1 - k)))
-		return
 	if lm["kind"] in ["bones", "flint"] and _sprite(lm["kind"] + _snowy(), b): return
 	if lm["kind"] in ["den", "cave", "stones", "peak"] and _sprite(lm["kind"] + _snowy(), b):
 		if lm["kind"] == "den":
@@ -1636,12 +1652,15 @@ func _draw_landmark(lm: Dictionary) -> void:
 				var kk := fmod(t * 0.12 + k / 7.0, 1.0)
 				ci.draw_circle(b + Vector2(-10 + 70 * kk + sin(t * 0.5 + k) * 8, -160 - 220 * kk), (12 + 40 * kk) * plume, Color(0.25, 0.23, 0.22, 0.55 * (1.0 - kk) * plume))
 		"spring":
-			_ell(b, 46, 20, Color("#b5a88a"))
-			_ell(b, 38, 15, Color("#4fb0b8"))
-			_ell(b + Vector2(-8, -3), 18, 6, Color("#8fdce0"))
 			for i in 4:
 				var k := fmod(t * 0.5 + i * 0.25, 1.0)
 				ci.draw_circle(b + Vector2(-20 + i * 13 + sin(t + i) * 4, -10 - 40 * k), 4 + 6 * k, Color(1, 1, 1, 0.35 * (1 - k)))
+
+func _draw_spring_pool(b: Vector2) -> void:
+	if _sprite("spring" + _snowy(), b): return
+	_ell(b, 46, 20, Color("#b5a88a"))
+	_ell(b, 38, 15, Color("#4fb0b8"))
+	_ell(b + Vector2(-8, -3), 18, 6, Color("#8fdce0"))
 
 func _slab(q: Vector2) -> void:
 	_ell(q + Vector2(4, 1), 7, 3, SHADOW)
@@ -2008,7 +2027,7 @@ func _draw_ground_part(s) -> void:
 		return
 	var p: Vector2 = s.pos
 	var a := 1.0 if s.built else 0.5
-	if s.built and art != null and ((s.type == "farm_plot" and art.has("farm_spring")) or (s.type == "fishing_dock" and art.has("dock"))): return
+	if s.built and art != null and ((s.type == "farm_plot" and art.has("farm_spring")) or (s.type == "fishing_dock" and art.has(_dock_key(s) + _snowy()))): return
 	match s.type:
 		"farm_plot":
 			ci.draw_rect(Rect2(p.x - 30, p.y - 20, 60, 40), Color(0.42, 0.3, 0.17, a))
@@ -2137,20 +2156,35 @@ const SITE_SHAPES := {
 	"weapon_rack": ["round", 14], "aurochs_pen": ["round", 26], "bonfire": ["round", 14], "lookout_tower": ["round", 14], "smokehouse": ["round", 18], "longhouse": ["rect", 30], "temple": ["round", 18], "trading_post": ["round", 20],
 	"cookhouse": ["rect", 20], "warehouse": ["rect", 30], "tavern": ["rect", 20], "potters_yard": ["round", 20], "weavers_hall": ["rect", 30],
 }
+func _site_model(s) -> String:
+	var look := _look(s)
+	if not SITE_SHAPES.has(look): return ""
+	var shape: String = SITE_SHAPES[look][0]
+	if look in ["hut", "large_hut"] and sim.evo.era >= 3: shape = "rect"
+	return "site_%s_%d" % [shape, SITE_SHAPES[look][1]]
+
 func _draw_site_stage(s, b: Vector2) -> bool:
-	if not SITE_SHAPES.has(_look(s)): return false
-	var shape: String = SITE_SHAPES[_look(s)][0]
-	var size: int = SITE_SHAPES[_look(s)][1]
-	if _look(s) in ["hut", "large_hut"] and sim.evo.era >= 3: shape = "rect"
+	var model := _site_model(s)
+	if model == "": return false
 	var frac: float = s.progress / s.work
 	var stage := 0
 	if s.paid: stage = 1 if frac < 0.2 else (2 if frac < 0.5 else 3)
-	return _sprite("site_%s_%d_%d" % [shape, size, stage], b, 1.0, Color(1, 1, 1, 0.75) if not s.paid else Color.WHITE)
+	return _sprite("%s_%d" % [model, stage], b, 1.0, Color(1, 1, 1, 0.75) if not s.paid else Color.WHITE)
 
 ## What a building is drawn as: its own model, or another's (structures.json `look`: a new
 ## kind of building that has no model of its own yet).
 func _look(s) -> String:
 	return str(D.STRUCTURES[s.type].get("look", s.type))
+
+func _dock_key(s) -> String:
+	return "dock_w" if D.river_info(s.pos)["n"].x < 0.0 else "dock"
+
+func _draw_dock_deck(s, b: Vector2) -> void:
+	var key := _dock_key(s) + _snowy()
+	if art == null or not art.has(key): return
+	var tint := _pick_glow(s)
+	_ell(b, 46, 14, SHADOW * 0.6)
+	_sprite(key, b, 1.0, tint)
 
 func _draw_structure(s) -> void:
 	var b := iso(s.pos)
@@ -2166,11 +2200,10 @@ func _draw_structure(s) -> void:
 	if s.built and _look(s) == "farm_plot":
 		var season: String = ["spring", "summer", "autumn", "winter"][sim.hz.season_idx()] if sim.hz.on() else "summer"
 		if _sprite("farm_" + season, b): return
-	var west_dock: bool = _look(s) == "fishing_dock" and D.river_info(s.pos)["n"].x < 0.0 # on the river's west side
 	if s.built and _look(s) == "fishing_dock":
-		var dk := ("dock_w" if west_dock else "dock") + _snowy()
-		if art != null and art.has(dk): _ell(b, 46, 14, SHADOW * 0.6)
-		if _sprite(dk, b):
+		var key := _dock_key(s)
+		if _sprite(key + "_props" + _snowy(), b):
+			var west_dock := key == "dock_w"
 			var rod := iso(s.pos + Vector2(60 if west_dock else -60, -4 if west_dock else 4))
 			ci.draw_line(rod + Vector2(0, -20), rod + Vector2(-4, 6 + sin(t * 2) * 2), Color(1, 1, 1, 0.45), 1)
 			return
@@ -2190,7 +2223,7 @@ func _draw_structure(s) -> void:
 			_era_dressing(s, b) # the tribe's growing pride shows at the great places
 			return
 	match _look(s):
-		"burial_ground": _burial_ground(s, b)
+		"burial_ground": _burial_stone(_burial_stone_pos(s))
 		"hut", "large_hut":
 			var big: bool = _look(s) == "large_hut"
 			var r := 27.0 if big else 20.0
@@ -2327,25 +2360,28 @@ func _decor(s, b: Vector2, r: float) -> void:
 			ci.draw_circle(top + Vector2(0, 4), 1.5, Color("#e6c46a"))
 			ci.draw_circle(top + Vector2(0, 8), 1.5, Color("#4fb0b8"))
 
-## Earth mounds in rows, each with a marker stone; a tall standing stone watches over them.
-## A name-stone alone (no mound) for those whose bodies were never found.
-func _burial_ground(s, b: Vector2) -> void:
-	var back := iso(s.pos + Vector2(-34, -34))
+## The standing stone and each grave marker are sorted from their own feet.
+func _burial_stone_pos(s) -> Vector2:
+	return iso(s.pos + Vector2(-34, -34))
+
+func _burial_stone(back: Vector2) -> void:
 	_ell(back + Vector2(5, 2), 9, 4, SHADOW)
 	ci.draw_colored_polygon(PackedVector2Array([back + Vector2(-6, 0), back + Vector2(-4, -30), back + Vector2(1, -36), back + Vector2(5, -29), back + Vector2(6, 0)]), Color("#8c877c"))
 	ci.draw_line(back + Vector2(-4, -30), back + Vector2(1, -36), Color("#a9a497"), 2)
-	var graves: Array = s.graves.duplicate()
-	graves.sort_custom(func(x, y): return (x["pos"] as Vector2).x + (x["pos"] as Vector2).y < (y["pos"] as Vector2).x + (y["pos"] as Vector2).y)
-	for g in graves:
-		var q := iso(g["pos"])
-		if not g["lost"]: # an earth mound, long side along the row
-			_ell(q + Vector2(2, 2), 13, 5.5, SHADOW)
-			_ell(q, 12, 5.5, Color("#4a3a26"))
-			_ell(q - Vector2(0, 2.5), 10, 4.2, Color("#7a6545") if sim.hz.snow < 0.5 else Color("#e8ecf2"))
-			for k in 3: ci.draw_circle(q + Vector2(-6 + k * 6, -1 + (k % 2)), 1.6, Color("#8f8a7e"))
-		var m := q + Vector2(-11, -2)
-		ci.draw_colored_polygon(PackedVector2Array([m + Vector2(-3.5, 0), m + Vector2(-3, -12), m + Vector2(0, -15), m + Vector2(3, -12), m + Vector2(3.5, 0)]), Color("#a29d92") if not g["lost"] else Color("#c2b896"))
-		ci.draw_line(m + Vector2(-3, -12), m + Vector2(0, -15), Color("#c8c3b6"), 1.5)
+
+func _draw_grave_mound(q: Vector2) -> void:
+	_ell(q + Vector2(2, 2), 13, 5.5, SHADOW)
+	_ell(q, 12, 5.5, Color("#4a3a26"))
+	_ell(q - Vector2(0, 2.5), 10, 4.2, Color("#7a6545") if sim.hz.snow < 0.5 else Color("#e8ecf2"))
+	for k in 3: ci.draw_circle(q + Vector2(-6 + k * 6, -1 + (k % 2)), 1.6, Color("#8f8a7e"))
+
+func _grave_marker_pos(g: Dictionary) -> Vector2:
+	return iso(g["pos"]) + Vector2(-11, -2)
+
+func _draw_grave_marker(g: Dictionary) -> void:
+	var m := _grave_marker_pos(g)
+	ci.draw_colored_polygon(PackedVector2Array([m + Vector2(-3.5, 0), m + Vector2(-3, -12), m + Vector2(0, -15), m + Vector2(3, -12), m + Vector2(3.5, 0)]), Color("#a29d92") if not g["lost"] else Color("#c2b896"))
+	ci.draw_line(m + Vector2(-3, -12), m + Vector2(0, -15), Color("#c8c3b6"), 1.5)
 
 # ---- era styles & new buildings
 ## Era 1 home: a hide tent on leaning poles.
@@ -3676,6 +3712,13 @@ class GroundFX extends Node2D:
 		wv.ci = wv
 		if wv.perf: wv.draw_us["draw_ground_fx"] = int(wv.draw_us.get("draw_ground_fx", 0)) + Time.get_ticks_usec() - t0
 
+class GroundObjects extends Node2D:
+	var wv
+	func _draw() -> void:
+		wv.ci = self
+		wv.draw_ground_surfaces()
+		wv.ci = wv
+
 class Glow extends Node2D:
 	var wv
 	func _draw() -> void:
@@ -3727,6 +3770,8 @@ func draw_item(kind: int, obj) -> void:
 		8:
 			_sprite("outcrop_%d%s" % [obj["v"], _snowy()], iso(obj["p"]))
 		9: _draw_lintel(obj)
+		10: _draw_grave_marker(obj)
+		11: _draw_grave_mound(iso(obj["pos"]))
 
 func _item(key: String, kind: int, obj, pos: Vector2, dynamic: bool, parent: Node2D = null) -> Item:
 	var it: Item = items.get(key)
@@ -3891,12 +3936,30 @@ func _sync_items() -> void:
 				or (st.type in ["hut", "large_hut"] and sim.has_tech("fire")) \
 				or (st.type in ["totem_shrine", "temple", "grand_altar"] and sim.evo.era >= 3) # (era pennants flutter)
 			var sp := iso(st.pos)
+			if st.type == "burial_ground":
+				var tint := _pick_glow(st)
+				for i in st.graves.size():
+					var g: Dictionary = st.graves[i]
+					var grave_key := "s%d_grave%d" % [st.id, i]
+					seen[grave_key] = true
+					var marker := _item(grave_key, 10, g, _grave_marker_pos(g), false)
+					marker.visible = exp
+					marker.modulate = tint
+					_touch(marker, 1 if g["lost"] else 0)
+					if not g["lost"]:
+						var mound_key := grave_key + "_mound"
+						seen[mound_key] = true
+						var mound := _item(mound_key, 11, g, iso(g["pos"]), false, ground_objects)
+						mound.visible = exp
+						mound.modulate = tint
+						_touch(mound, snow1000)
 			if not bview.has_point(sp): # (out of sight: judged again when it comes back, as people are)
 				var off: Item = items.get(key)
 				if off:
 					off.stale = true
 					continue
-			var it := _item(key, 1, st, sp, anim)
+			var anchor := _burial_stone_pos(st) if st.type == "burial_ground" else sp
+			var it := _item(key, 1, st, anchor, anim, ground_objects if st.type == "farm_plot" else objects)
 			if it.dynamic != anim: it.dynamic = anim
 			if it.stale:
 				it.stale = false

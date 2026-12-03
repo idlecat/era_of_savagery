@@ -14,7 +14,7 @@ signal progress(done: int, total: int)
 const ArtHomes = preload("res://scripts/art_homes.gd")
 const ArtCivic = preload("res://scripts/art_civic.gd")
 
-const ART_VERSION := 31
+const ART_VERSION := 32
 const BAKE_SCALE := 2.0
 const PPU := 1.06066 * BAKE_SCALE
 const CACHE_DIR := "user://art_cache_v%d" % ART_VERSION
@@ -566,8 +566,10 @@ func _jobs() -> Array:
 		jobs.append({"key": "farm_" + season, "size": 192, "lift": 4.0, "build": _farm.bind(season)})
 	for snowy in [false, true]:
 		var sfx := "_snow" if snowy else ""
-		jobs.append({"key": "dock" + sfx, "size": 192, "lift": 4.0, "build": _dock.bind(snowy, false)})
-		jobs.append({"key": "dock_w" + sfx, "size": 192, "lift": 4.0, "build": _dock.bind(snowy, true)})
+		for west_bank in [false, true]:
+			var key := "dock_w" if west_bank else "dock"
+			jobs.append({"key": key + sfx, "size": 192, "lift": 4.0, "build": _dock.bind(snowy, west_bank, false)})
+			jobs.append({"key": key + "_props" + sfx, "size": 192, "lift": 4.0, "build": _dock.bind(snowy, west_bank, true)})
 		jobs.append({"key": "spring" + sfx, "size": 192, "lift": 4.0, "build": _hot_spring.bind(snowy)})
 		jobs.append({"key": "bones" + sfx, "size": 192, "lift": 8.0, "build": _bones.bind(snowy)})
 		jobs.append({"key": "flint" + sfx, "size": 160, "lift": 8.0, "build": _flint.bind(snowy)})
@@ -586,6 +588,7 @@ func _jobs() -> Array:
 	# construction sites: round / rectangular footprints, 3 sizes, 4 stages
 	for shape in ["round", "rect"]:
 		for size in SITE_SIZES:
+			jobs.append({"key": "site_%s_%d_floor" % [shape, size], "size": 224, "lift": 14.0, "build": _site_floor.bind(shape, float(size))})
 			for stage in 4:
 				jobs.append({"key": "site_%s_%d_%d" % [shape, size, stage], "size": 224, "lift": 14.0, "build": _site.bind(shape, float(size), stage)})
 	# animals: 8 directions x (idle + walk)
@@ -831,14 +834,16 @@ func _farm(season: String) -> Node3D:
 	return root
 
 ## Pier on posts running out over the water from the anchor point (towards -x).
-func _dock(snowy: bool, west_bank: bool) -> Node3D:
+func _dock(snowy: bool, west_bank: bool, props: bool) -> Node3D:
 	var root := Node3D.new()
 	if west_bank: root.rotation_degrees.y = 180.0 # pier runs east into the river
-	var plank := mat(Color("#9a7448"), "streak", 0.2, Vector3(1, 1, 5), 0.5, 0.6 if snowy else 0.0)
-	var post := mat(Color("#5a3e24"), "streak", 0.2, Vector3(1, 4, 1), 0.5)
-	for i in 9: mi(root, box(Vector3(5.6, 0.8, 14)), plank, Vector3(-46 + i * 6, 3, 0), Vector3(0, 0, randf_range(-1.5, 1.5)))
-	for x in [-48, -32, -16, 0]:
-		for z in [-7, 7]: mi(root, cyl(0.9, 1.0, 9, 6), post, Vector3(x, 0.5, z))
+	if not props:
+		var plank := mat(Color("#9a7448"), "streak", 0.2, Vector3(1, 1, 5), 0.5, 0.6 if snowy else 0.0)
+		var post := mat(Color("#5a3e24"), "streak", 0.2, Vector3(1, 4, 1), 0.5)
+		for i in 9: mi(root, box(Vector3(5.6, 0.8, 14)), plank, Vector3(-46 + i * 6, 3, 0), Vector3(0, 0, randf_range(-1.5, 1.5)))
+		for x in [-48, -32, -16, 0]:
+			for z in [-7, 7]: mi(root, cyl(0.9, 1.0, 9, 6), post, Vector3(x, 0.5, z))
+		return root
 	mi(root, cyl(0.25, 0.3, 24, 4), mat(Color("#c8b48a"), "streak", 0.3, Vector3(1, 4, 1)), Vector3(-50, 12, 4), Vector3(0, 0, 55))
 	mi(root, cyl(3.0, 2.4, 4, 9), mat(Color("#a8864e"), "streak", 0.3, Vector3(1, 3, 1), 0.5), Vector3(-6, 5.4, -4)) # fish basket
 	for i in 3: mi(root, cap(0.8, 4.0), mat(Color("#9ab0b8"), "fine", 0.4, Vector3.ONE, 0.3), Vector3(-7 + i * 1.2, 7.2, -4), Vector3(0, i * 50, 90))
@@ -1004,6 +1009,13 @@ func _outcrop(v: int, snowy: bool) -> Node3D:
 # ---- construction sites
 ## Stage 0: staked plan; 1: foundation and materials on site; 2: frame (posts, beams,
 ## rafters); 3: lower walls going up, scaffold and ladder.
+func _site_floor(shape: String, r: float) -> Node3D:
+	var root := Node3D.new()
+	var floor_m := mat(Color("#8c7650"), "coarse", 0.15, Vector3.ONE, 0.5)
+	if shape == "round": mi(root, cyl(r * 0.95, r, 0.8, 16), floor_m, Vector3(0, 0.4, 0))
+	else: mi(root, box(Vector3(r * 2.4, 0.8, r * 1.3)), floor_m, Vector3(0, 0.4, 0))
+	return root
+
 func _site(shape: String, r: float, stage: int) -> Node3D:
 	var root := Node3D.new()
 	var stake := mat(Color("#c8a46a"), "streak", 0.3, Vector3(1, 4, 1), 0.4)
@@ -1028,9 +1040,6 @@ func _site(shape: String, r: float, stage: int) -> Node3D:
 		mi(root, cyl(0.5, 0.6, 5, 5), stake, c + Vector3(0, 2.5, 0))
 		segment(root, c + Vector3(0, 2.6, 0), corners[(i + 1) % corners.size()] + Vector3(0, 2.6, 0), 0.2, string_m)
 	if stage >= 1: # levelled ground, timber and stone delivered
-		var floor_m := mat(Color("#8c7650"), "coarse", 0.15, Vector3.ONE, 0.5)
-		if shape == "round": mi(root, cyl(r * 0.95, r, 0.8, 16), floor_m, Vector3(0, 0.4, 0))
-		else: mi(root, box(Vector3(r * 2.4, 0.8, r * 1.3)), floor_m, Vector3(0, 0.4, 0))
 		_woodpile(root, Vector3(r + 7, 0, r * 0.4), 80)
 		var stone := mat(Color("#8b877d"), "coarse", 0.25, Vector3.ONE, 0.5)
 		for i in 6: mi(root, sph(1.8, 6, 4), stone, Vector3(-r * 0.3 + (i % 3) * 3.2, 1.2 + (i / 3) * 2.2, r + 6), Vector3.ZERO, Vector3(1, 0.7, 1))
