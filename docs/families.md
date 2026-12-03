@@ -169,6 +169,19 @@ When a child comes of age, they take a share of their parent's `calling` (`famil
 calling_share`). A potter's child leans toward pottery but still chooses by price. This is
 the "masters and apprentices" item of vision_plan phase 1, with no new rule for one case.
 
+### 4.6a What a family knows (built: gossip.gd, docs/simulation.md §14.9)
+
+The family is the unit that knows. What one member saw or heard, the whole family knows,
+since they share a hearth; people of different families must meet to share it. News is an
+id with the families that know it (`sim.gossip`): witnesses' families know at once, and the
+others hear it when their members meet someone whose family knows (a chat most, a meal, work
+side by side, camp talk at home), at a chance scaled by the trust between the two (kin
+wholly, else their bond; rivals never). A branch takes what its house knew
+(`gossip.inherit()` in `split()`). What the tribe decides together reads common talk: news
+the families of half the grown-ups of the settlement concerned know. The first kind of
+news is remembered danger (§14.8): each family fears the places it has heard of. Methods
+the tribe has learned spread from person to person by the same meeting-and-trust rule.
+
 ### 4.7 Leaving
 
 Today one person in despair can leave the tribe (`life.gd discontent`), and that is a whole

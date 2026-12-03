@@ -124,7 +124,10 @@ nobody goes back to a carcass beside a hunting tiger.
 
 6. **Remembered danger** (`danger.gd`, docs/simulation.md §14.8). Where beasts and raiders struck
    ours is remembered, fading by half every few days, and out in the wild a saturating share of
-   it counts everywhere. `plan()` puts it in the context (`ctx["danger"]`, only what could be
+   it counts everywhere. The memory is each family's (gossip.gd, docs/simulation.md §14.9): a
+   person weighs only the marks their family has heard of (`felt_at(p, who)` reads
+   `risk_at(p, family)`), so a family that hasn't heard of an attack doesn't shy from the place
+   until the news reaches it. `plan()` puts it in the context (`ctx["danger"]`, only what could be
    known: a stalker creeping up unseen is left out of `beasts` too), `penalty()` adds
    `weigh.penalty` x the danger felt at the place (risk / (1 + `company_k` x the grown-ups within
    `company_r`), x `keep_mult`: temperament, and need takes more risk), and for an errand that
