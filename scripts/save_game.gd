@@ -5,9 +5,9 @@
 ## names: they are loaded fresh, so a tuned config applies to old saves). Objects are kept as a graph, so
 ## an entity referenced from two places is still one entity after loading.
 ##
-## Files: user://saves/<slot>.sav (zstd-compressed Variant, no objects inside) and
-## <slot>.json (a small header for the save list). For a game master: write(), read(),
-## slots().
+## user://saves/<slot>.sav holds two zstd-compressed Variant records, the list
+## header followed by the world. Legacy slots keep their header in <slot>.json
+## until the next successful overwrite.
 extends RefCounted
 
 const E = preload("res://scripts/entities.gd")
@@ -49,6 +49,8 @@ static func write(slot: String, sim, settings: Dictionary, extra := {}) -> Strin
 	if not valid or DirAccess.rename_absolute(tmp, path) != OK:
 		DirAccess.remove_absolute(tmp)
 		return "Could not write the save"
+	var sidecar := DIR.path_join(slot + ".json")
+	if FileAccess.file_exists(sidecar): DirAccess.remove_absolute(sidecar)
 	return ""
 
 ## What the save list shows.
