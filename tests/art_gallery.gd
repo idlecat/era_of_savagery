@@ -1,6 +1,8 @@
 ## Contact sheet of baked sprites, for iterating on the 3D models without rebaking the
 ## whole cache: godot --path . --script res://tests/art_gallery.gd -- --out=/path.png
 ##   [--keys=man_walk_1_0,deer_idle_1_0,...] [--match=pine_] [--scale=1.0] [--cols=8]
+##   [--imports[=ad_celt_hut,ad_gaul_range]] (also every model from outside, config/art_models.json,
+##   in every look: art_import.gd jobs(); --keys/--match pick among them too)
 extends SceneTree
 
 const ArtBaker = preload("res://scripts/art_baker.gd")
@@ -19,11 +21,20 @@ func _run() -> void:
 	var want: PackedStringArray = args.get("keys", "").split(",", false)
 	var pat: String = args.get("match", "")
 	var jobs: Array = []
-	for j in art._jobs():
+	var all: Array = art._jobs()
+	var imp = null
+	if args.has("imports"):
+		imp = art.imports # (made by _jobs())
+		var ids: PackedStringArray = [] if args["imports"] == "1" else args["imports"].split(",", false)
+		for j in imp.jobs(ids):
+			if want.is_empty() and pat == "": jobs.append(j) # (all of them, unless picked)
+			else: all.append(j)
+	for j in all:
 		if j["key"] in want or (pat != "" and j["key"].match(pat)): jobs.append(j)
 	if want.size() > 0: # keep the requested order
 		jobs.sort_custom(func(a, b): return want.find(a["key"]) < want.find(b["key"]))
 	for j in jobs: await art._bake(j)
+	if art.imports != null: art.imports.dispose()
 	var sc := float(args.get("scale", "1.0"))
 	var cols := int(args.get("cols", "8"))
 	var cell := 0

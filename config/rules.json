@@ -338,7 +338,7 @@
     "homes": {"pitch": 74, "lot": 30, "gap": 14, "block": 2, "street": 36},
     "fields": {"pitch": 62, "lot": 28, "gap": 4, "block": 3, "street": 22}
    },
-   "zones": {"farm_plot": "fields", "aurochs_pen": "fields", "totem_shrine": "plaza", "temple": "plaza", "council_ring": "plaza", "grand_altar": "plaza"},
+   "zones": {"farm_plot": "fields", "aurochs_pen": "fields", "mill": "fields", "totem_shrine": "plaza", "temple": "plaza", "council_ring": "plaza", "grand_altar": "plaza"},
    "fields": {"half_angle": 55, "look": [250, 650], "clear": 70}
   },
   "ask": true,
@@ -466,6 +466,13 @@
     "near": "farm_plot",
     "reason": "oxen would carry our loads."
    },
+   {"structure": "healers_house", "when": {"pop": 12}, "reason": "the hurt and the sick would mend faster in a healer's house."},
+   {"structure": "bakery", "when": {"pop": 12}, "reason": "bread would keep the people fed for longer."},
+   {"structure": "mill", "when": {"built": "farm_plot"}, "near": "farm_plot", "reason": "the fields' grain would go further ground at a mill."},
+   {"structure": "barracks", "when": {"pop": 15}, "reason": "those who fight should drill together."},
+   {"structure": "archery_range", "when": {"invention": "sling", "pop": 12}, "reason": "the slingers and archers need a place to practise."},
+   {"structure": "scribes_house", "when": {"pop": 20}, "reason": "what we know should be written down and taught."},
+   {"structure": "bathhouse", "when": {"pop": 25}, "reason": "a bathhouse would lift the people's spirits."},
    {
     "road": "packed",
     "structure": "roadworks",

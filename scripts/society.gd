@@ -1976,7 +1976,49 @@ func build_price(r: Dictionary, site: E.Structure = null) -> float:
 		return value("food_now") * (1.0 - float(S["work"]["cook"]["hunger"])) * (1.0 - M.benefit(fed / n))
 	if sd.has("ritual_mult") or sd.has("lore"): return value("spirit") * (1.0 - M.benefit(spirit_coverage()))
 	if sd.has("wall") or sd.has("inside_def") or sd.get("lookout", false) or t == "weapon_rack": return value("safety") * (1.0 - M.benefit(safety_coverage()))
+	if sd.has("effects"): # (a building that only lends an effect: the need each effect serves, by how much and how short it is)
+		var ep := effect_price(sd["effects"])
+		if ep >= 0.0: return ep
 	return float(b["other"])
+
+## The price of the effects a building lends while it stands (structures.json effects): over
+## each effect whose stat serves a need (society.json build.effects.needs), the need's value
+## times the effect's size (a mul's distance from 1; an add times add_gain of its stat) times how
+## short the need is, 1 - B(need_coverage()). -1 when none of its stats serves a need.
+func effect_price(effects: Array) -> float:
+	var bx: Dictionary = S["build"]["effects"]
+	var total := 0.0
+	var any := false
+	for e in effects:
+		if not (e is Dictionary): continue
+		var stat := str(e.get("stat", ""))
+		if not bx["needs"].has(stat): continue
+		any = true
+		var need := str(bx["needs"][stat])
+		var size := absf(float(e["mul"]) - 1.0) if e.has("mul") else absf(float(e.get("add", 0.0))) * float(bx["add_gain"].get(stat, 0.0))
+		total += value(need) * size * (1.0 - M.benefit(need_coverage(need)))
+	return total if any else -1.0
+
+## How well a need (society.json impact) is covered now, 0..1: food today by the stores against
+## a day's eating, food ahead by food security (the stores' look-ahead), health by the share of
+## the people neither sick nor hurt, knowledge by the share of the methods known, and comfort,
+## spirit, order and safety by their own coverage; any other need counts as half covered.
+func need_coverage(need: String) -> float:
+	var n: float = maxf(1.0, sim.living().size())
+	match need:
+		"food_now": return clampf(float(sim.stock["food"]) / maxf(1.0, food_demand(sim.hz.season_idx())), 0.0, 1.0)
+		"food_horizon": return clampf(food_security(), 0.0, 1.0)
+		"health":
+			var ill := 0.0
+			for u in sim.living():
+				if u.sick > 0.0 or u.hp < u.max_hp: ill += 1.0
+			return 1.0 - ill / n
+		"knowledge": return clampf(float(sim.techs.size()) / maxf(1.0, D.TECHS.size()), 0.0, 1.0)
+		"comfort": return comfort_coverage()
+		"spirit": return spirit_coverage()
+		"order": return order_coverage()
+		"safety": return safety_coverage()
+	return 0.5
 
 # ------------------------------------------------------------------ wealth (model §10)
 ## The price of one unit of res now: a traded good's market price (households stage 4,

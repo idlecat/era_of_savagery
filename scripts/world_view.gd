@@ -10,6 +10,8 @@ const E = preload("res://scripts/entities.gd")
 const I = preload("res://scripts/i18n.gd")
 const ArtBaker = preload("res://scripts/art_baker.gd") # (its WALL_DIRS and YARD_PROPS)
 const ArtCivic = preload("res://scripts/art_civic.gd") # (the buildings baked by standing)
+const ArtImport = preload("res://scripts/art_import.gd") # (models from outside: more homes, and buildings of their own)
+const Config = preload("res://scripts/config.gd")
 
 signal selection_changed()
 signal structure_clicked(s) # a click on a building with something to show (the burial ground)
@@ -2164,10 +2166,28 @@ const SITE_SHAPES := {
 }
 func _site_model(s) -> String:
 	var look := _look(s)
-	if not SITE_SHAPES.has(look): return ""
+	if not SITE_SHAPES.has(look): # (a building drawn by a model from outside: a timber frame of its size)
+		if not _imported(look): return ""
+		return "site_rect_%d" % (26 if float(D.STRUCTURES[s.type].get("r", 20.0)) >= 24.0 else 20)
 	var shape: String = SITE_SHAPES[look][0]
 	if look in ["hut", "large_hut"] and sim.evo.era >= 3: shape = "rect"
 	return "site_%s_%d" % [shape, SITE_SHAPES[look][1]]
+
+## Whether a type is drawn by a model from outside (config/art_models.json buildings).
+func _imported(look: String) -> bool:
+	return Config.load_cfg("art_models").get("buildings", {}).has(look)
+
+## A home's sprite: the one built in code for its era style and size, or one of the homes from
+## outside for them (config/art_models.json homes), picked once per building by its id, so a
+## village is not one house stamped over and over.
+func _home_key(s, big: bool) -> String:
+	var style := clampi(s.style, 1, 3)
+	var n := ArtImport.home_variants(Config.load_cfg("art_models"), style, big)
+	var v: int = 0 if n == 0 else int(posmod(s.id * 2654435761 + style * 40503, n + 1))
+	var key := "%shome%d%s_w%d%s" % ["large_" if big else "", style, ("_v%d" % v) if v > 0 else "", _standing(s), _snowy()]
+	if v > 0 and (art == null or not art.has(key)): # (not baked: the one built in code)
+		key = "%shome%d_w%d%s" % ["large_" if big else "", style, _standing(s), _snowy()]
+	return key
 
 func _draw_site_stage(s, b: Vector2) -> bool:
 	var model := _site_model(s)
@@ -2213,7 +2233,7 @@ func _draw_structure(s) -> void:
 			var rod := iso(s.pos + Vector2(60 if west_dock else -60, -4 if west_dock else 4))
 			ci.draw_line(rod + Vector2(0, -20), rod + Vector2(-4, 6 + sin(t * 2) * 2), Color(1, 1, 1, 0.45), 1)
 			return
-	if s.built and (ArtCivic.BUILDINGS.has(_look(s)) or _look(s) == "longhouse"):
+	if s.built and (ArtCivic.BUILDINGS.has(_look(s)) or _look(s) == "longhouse" or _imported(_look(s))):
 		var key := "%s_w%d%s" % [_look(s), _standing(s), _snowy()] # (each at its standing: its family's, or the commons')
 		if spr_shadow.call(key, float(sim.struct_r(s))):
 			if _sprite(key, b):
@@ -2233,7 +2253,7 @@ func _draw_structure(s) -> void:
 		"hut", "large_hut":
 			var big: bool = _look(s) == "large_hut"
 			var r := 27.0 if big else 20.0
-			var home_key := "%shome%d_w%d%s" % ["large_" if big else "", clampi(s.style, 1, 3), _standing(s), _snowy()]
+			var home_key := _home_key(s, big)
 			if s.built and spr_shadow.call(home_key, r) and _sprite(home_key, b):
 				if s.decor > 0: _decor(s, b, r)
 				_yard_props(s, r, clampi(s.style, 1, 3))

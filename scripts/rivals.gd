@@ -1151,7 +1151,7 @@ func _traders(c: Dictionary, dt: float) -> void:
 	if sim.predators.any(func(p): return p.clan == c["id"] and p.kind == "trader" and not p.dead and not p.fled): return
 	c["trade_t"] -= dt
 	if c["trade_t"] > 0: return
-	c["trade_t"] = D.DAY_LEN * float(ctr["every_days"] if c["relation"] < float(ctr["trusted_at"]) else ctr["every_days_trusted"]) * Config.rand_in(ctr["jitter"]) * sim.struct_mul("trade_every") # (how often they look: a trading post brings them sooner)
+	c["trade_t"] = D.DAY_LEN * float(ctr["every_days"] if c["relation"] < float(ctr["trusted_at"]) else ctr["every_days_trusted"]) * Config.rand_in(ctr["jitter"]) * sim.inv.mul("trade_every") # (how often they look: a trading post brings them sooner)
 	var g := trade_gain(c)
 	c["soc"]["trade"] = {"gain": snappedf(g, 0.01), "day": sim.day()} # (why they came or didn't: for a game master)
 	if g < 1.0 + float(ctr["margin"]): return # (our prices and theirs too alike: nothing worth the walk)
@@ -1179,7 +1179,7 @@ func trade_gain(c: Dictionary) -> float:
 func trader_arrived(p: E.Predator) -> void:
 	var c: Dictionary = clans[p.clan]
 	var ctr: Dictionary = C["traders"]
-	var rate: float = (1.0 + (float(ctr["trusted_bonus"]) if c["relation"] >= float(ctr["trusted_at"]) else 0.0)) * sim.folk.haggle(home_trader()) * sim.struct_mul("trade_rate") * sim.inv.mul("trade") \
+	var rate: float = (1.0 + (float(ctr["trusted_bonus"]) if c["relation"] >= float(ctr["trusted_at"]) else 0.0)) * sim.folk.haggle(home_trader()) * sim.inv.mul("trade_rate") * sim.inv.mul("trade") \
 		* clampf(sqrt(trade_gain(c)), float(ctr["gain_clamp"][0]), float(ctr["gain_clamp"][1])) # our best trader bargains; a trading post pays; money; and they meet us halfway between our prices and theirs
 	var sells: String = c["sells"]
 	var wants: String = c["wants"]

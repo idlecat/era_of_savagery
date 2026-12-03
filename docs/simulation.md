@@ -665,6 +665,16 @@ haven, sleep), and rules ask for the role, never for a building type.
 - **Improvements** (homes, granaries, fields, shrines, pens, warehouses, a smokehouse) are
   laid out by price: what the need least covered calls for, while it pays. One site at a
   time, paid from the stores, keeping some wood back.
+- **Buildings that lend an effect** while one of ours stands (a healer's house: the hurt and
+  the sick mend faster; a bathhouse: mood; a scribes' house: insight and lore; a mill: the
+  fields' yield; a bakery: hunger grows slower; barracks: defence; an archery range: attack and
+  the hunt; a smokehouse, a trading post) count once per kind, and are lost with the building.
+  The planner prices one by the need each effect serves, the effect's size and how short that
+  need is (health: the share of the people sick or hurt; food ahead: food security; knowledge:
+  the methods not yet known); one standing, a second is worth nothing.
+- **Workshops** (potters' yard, weavers' hall, carpenter's shop and smithy for tools, tannery
+  for clothes) are a household's venture: raised when the makers at their good would pay it
+  back, the makers working there faster and paying the family a share.
 - **Placement:** zones (homes, fields, the plaza) on rings round the fire or a grid of
   streets, with fields toward open land. Homes are laid out clear of the spring flood.
 - **Outdated kinds** are no longer raised and are put out once others serve what they

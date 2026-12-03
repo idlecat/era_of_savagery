@@ -1,0 +1,61 @@
+{
+  "_doc": "3D models from outside (glTF), baked into sprites by scripts/art_import.gd with the same camera, sun and shadow catcher as the models built in code. models: id -> file (res:// path to a .gltf/.glb; the 0 A.D. ones are brought in by tools/import_0ad.sh), yaw (degrees, turns its front toward the viewer), sunk (true: the file's own y = 0 is the ground, for models whose foundations go below it, like 0 A.D.'s; else its lowest point is). A model is scaled so its widest horizontal reach is the r it is baked at. homes: per era style (1 tent, 2 round hut, 3 longhouse; art_homes.gd) and size, the models baked as more homes of that style beside the one built in code: variant v (1..n) is keyed [large_]home<style>_v<v>_w<standing>[_snow], and world_view picks one per building (the one built in code among them), so a village is not one house stamped over and over; r, size, lift: the radius they are baked at and the bake viewport (as in art_baker._jobs()). buildings: a type of structures.json drawn by a model from outside, keyed <type>_w<standing>[_snow] like art_civic.gd's, with its r, size and lift. standing: how each standing (society.gd building_look: 0 poor, 1 middling, 2 well-off) weathers the model in the baker's shader (grime, moss) and whether a banner stands by it. bake: the shader's detail (contrast, scale) and the snow on the snowy sprites. looks: for tests/art_gallery.gd --imports, every model in each look, keyed <model>_<look>: own keeps the file's own materials; any other redraws its colours with the baker's shader.",
+  "models": {
+    "ad_celt_hut": {"file": "res://assets/models/0ad/celt_hut.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_celt_house_a": {"file": "res://assets/models/0ad/celt_house_a.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_celt_house_b": {"file": "res://assets/models/0ad/celt_house_b.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_celt_house_c": {"file": "res://assets/models/0ad/celt_house_c.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_celt_house_d": {"file": "res://assets/models/0ad/celt_house_d.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_gaul_house_a": {"file": "res://assets/models/0ad/gaul_house_a.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_gaul_house_b": {"file": "res://assets/models/0ad/gaul_house_b.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_brit_house_01": {"file": "res://assets/models/0ad/brit_house_01.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_brit_house_02": {"file": "res://assets/models/0ad/brit_house_02.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_brit_house_03": {"file": "res://assets/models/0ad/brit_house_03.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_iber_house_1": {"file": "res://assets/models/0ad/iber_house_1.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_iber_house_2": {"file": "res://assets/models/0ad/iber_house_2.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_iber_house_3": {"file": "res://assets/models/0ad/iber_house_3.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_han_house_a": {"file": "res://assets/models/0ad/han_house_a.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_hele_house_a": {"file": "res://assets/models/0ad/hele_house_a.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_gaul_blacksmith": {"file": "res://assets/models/0ad/gaul_blacksmith.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_gaul_workshop": {"file": "res://assets/models/0ad/gaul_workshop.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_brit_workshop": {"file": "res://assets/models/0ad/brit_workshop.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_gaul_barracks": {"file": "res://assets/models/0ad/gaul_barracks.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_gaul_range": {"file": "res://assets/models/0ad/gaul_range.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_gaul_farmstead": {"file": "res://assets/models/0ad/gaul_farmstead_struct.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_celt_tavern": {"file": "res://assets/models/0ad/celt_tavern.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_brit_storehouse": {"file": "res://assets/models/0ad/brit_storehouse.gltf.json", "yaw": 0.0, "sunk": true},
+    "ad_mace_library": {"file": "res://assets/models/0ad/mace_library_struct.gltf.json", "yaw": 0.0, "sunk": true}
+  },
+  "homes": {
+    "2": {
+      "small": {"r": 24.0, "size": 256, "lift": 18.0, "models": ["ad_celt_hut", "ad_celt_house_b", "ad_celt_house_c", "ad_brit_house_02"]},
+      "large": {"r": 31.0, "size": 288, "lift": 18.0, "models": ["ad_celt_house_a", "ad_brit_house_01", "ad_brit_house_03"]}
+    },
+    "3": {
+      "small": {"r": 28.0, "size": 320, "lift": 18.0, "models": ["ad_gaul_house_a", "ad_gaul_house_b", "ad_iber_house_1", "ad_iber_house_2", "ad_iber_house_3"]},
+      "large": {"r": 34.0, "size": 352, "lift": 18.0, "models": ["ad_celt_house_d", "ad_hele_house_a", "ad_han_house_a"]}
+    }
+  },
+  "buildings": {
+    "smithy": {"model": "ad_gaul_blacksmith", "r": 26.0, "size": 288, "lift": 18.0},
+    "carpenters_shop": {"model": "ad_gaul_workshop", "r": 32.0, "size": 320, "lift": 18.0},
+    "tannery": {"model": "ad_brit_workshop", "r": 28.0, "size": 288, "lift": 18.0},
+    "healers_house": {"model": "ad_celt_house_d", "r": 26.0, "size": 288, "lift": 18.0},
+    "bathhouse": {"model": "ad_celt_tavern", "r": 28.0, "size": 288, "lift": 18.0},
+    "scribes_house": {"model": "ad_mace_library", "r": 32.0, "size": 320, "lift": 20.0},
+    "mill": {"model": "ad_gaul_farmstead", "r": 30.0, "size": 320, "lift": 18.0},
+    "bakery": {"model": "ad_brit_storehouse", "r": 24.0, "size": 256, "lift": 18.0},
+    "barracks": {"model": "ad_gaul_barracks", "r": 32.0, "size": 320, "lift": 18.0},
+    "archery_range": {"model": "ad_gaul_range", "r": 34.0, "size": 352, "lift": 18.0}
+  },
+  "standing": {
+    "0": {"grime": 0.4, "moss": 0.3},
+    "1": {"grime": 0.18, "moss": 0.08},
+    "2": {"grime": 0.05, "moss": 0.0, "banner": true}
+  },
+  "bake": {"contrast": 0.35, "scale": 0.08, "snow": 0.7},
+  "looks": {
+    "own": {"own": true},
+    "baked": {"contrast": 0.35, "scale": 0.08, "grime": 0.15}
+  }
+}

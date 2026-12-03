@@ -13,8 +13,9 @@ signal progress(done: int, total: int)
 
 const ArtHomes = preload("res://scripts/art_homes.gd")
 const ArtCivic = preload("res://scripts/art_civic.gd")
+const ArtImport = preload("res://scripts/art_import.gd")
 
-const ART_VERSION := 32
+const ART_VERSION := 33
 const BAKE_SCALE := 2.0
 const PPU := 1.06066 * BAKE_SCALE
 const CACHE_DIR := "user://art_cache_v%d" % ART_VERSION
@@ -52,6 +53,7 @@ var noise := {}
 var bake_shader: Shader
 var homes # ArtHomes, kept while baking (the bound build callables do not hold it)
 var civic # ArtCivic, likewise
+var imports # ArtImport (models from outside, config/art_models.json), likewise
 
 # ------------------------------------------------------------ public
 func has(key: String) -> bool: return sprites.has(key)
@@ -72,6 +74,7 @@ func prepare() -> void:
 		if i % 6 == 0: progress.emit(i, jobs.size())
 	DisplayServer.window_set_vsync_mode(vs)
 	_save_cache()
+	if imports != null: imports.dispose()
 	vp.queue_free()
 
 # ------------------------------------------------------------ cache
@@ -549,6 +552,8 @@ func _jobs() -> Array:
 	jobs.append_array(homes.jobs()) # homes by style, size and standing; the things of each trade
 	civic = ArtCivic.new(self, homes)
 	jobs.append_array(civic.jobs()) # the public works and workshops, by standing
+	imports = ArtImport.new(self)
+	jobs.append_array(imports.game_jobs()) # more homes per era style, and the buildings drawn by a model from outside (0 A.D.'s)
 	for snowy in [false, true]:
 		var sfx := "_snow" if snowy else ""
 		for w in ArtHomes.STANDINGS: # (a home: it shows its family's standing like the others)

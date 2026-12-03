@@ -798,7 +798,7 @@ func _debug_shot(args: Dictionary) -> void:
 				if sim.pending_event != "": sim.resolve_event(sim.pending_event, 0)
 				sim.paused = false
 			if args.has("works"): # (--works: one of each public work and workshop, where the planner would put them)
-				for want in ["cookhouse", "smokehouse", "temple", "trading_post", "warehouse", "lookout_tower", "weapon_rack", "smelter", "aurochs_pen", "tavern", "potters_yard", "weavers_hall"]:
+				for want in ["cookhouse", "smokehouse", "temple", "trading_post", "warehouse", "lookout_tower", "weapon_rack", "smelter", "aurochs_pen", "tavern", "potters_yard", "weavers_hall", "smithy", "carpenters_shop", "tannery", "healers_house", "bathhouse", "scribes_house", "mill", "bakery", "barracks", "archery_range"]:
 					var p: Vector2 = sim.improve.spot(want, "village")
 					if p == Vector2.INF: continue
 					var st = sim.add_structure(want, p)

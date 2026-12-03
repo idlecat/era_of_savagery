@@ -6,6 +6,9 @@ shader_type spatial;
 render_mode diffuse_lambert_wrap, specular_disabled;
 
 uniform vec3 base_color : source_color = vec3(0.6);
+// a model from outside (art_import.gd) keeps its own colours: base_color times this texture at its UVs
+uniform bool use_albedo = false;
+uniform sampler2D albedo_tex : source_color, filter_linear, hint_default_white;
 uniform sampler2D detail : repeat_enable, filter_linear_mipmap;
 uniform vec3 stretch = vec3(1.0);   // >1 along an axis = streaks (thatch, bark)
 uniform float scale = 0.08;
@@ -46,6 +49,7 @@ void fragment() {
 	float n = texture(detail, p.yz).r * w.x + texture(detail, p.xz).r * w.y + texture(detail, p.xy).r * w.z;
 	float shade = 1.0 - contrast * 0.5 + contrast * n;
 	vec3 col = base_color * shade;
+	if (use_albedo) col *= texture(albedo_tex, UV).rgb;
 	if (under_amt > 0.0) {
 		float u = under_amt * (1.0 - smoothstep(under_y - under_soft, under_y + under_soft, opos.y + (n - 0.5) * under_soft));
 		col = mix(col, under_color * shade, u);

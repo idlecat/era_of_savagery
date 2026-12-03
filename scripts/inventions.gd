@@ -144,12 +144,14 @@ func feat(kind: String, text: String, who: E.Unit = null, info := {}) -> void:
 
 # ------------------------------------------------------------ effects
 ## Effects are data ({"stat", "mul"|"add", "of"}, see D.EFFECT_STATS) on inventions, on
-## culture finds (while known) and on the culture's event/tale boons (sim.cult.boons).
+## culture finds (while known), on the culture's event/tale boons (sim.cult.boons), on the
+## Council's policies and on the buildings of ours that stand (structures.json effects).
 ## mul() multiplies them up and add() sums them; both cache until something is learned.
 ## The folds made so far (stat -> of -> {mul, add}), emptied when the sources change: a memo
 ## that rebuilds itself, so a _cache (not saved: the first question after loading makes it again).
 var _cache_fx := {}
 var _cache_fx_sig = null # (_fold(): the sources' counts when the folds were made)
+var _cache_fx_rev := -1 # (and the buildings' counter, sim.structures_rev())
 
 func _sources() -> Array:
 	var out: Array = []
@@ -161,6 +163,12 @@ func _sources() -> Array:
 		out.append_array(D.FINDS.get(f, {}).get("effects", []))
 	out.append_array(sim.cult.boons)
 	if sim.policy: out.append_array(sim.policy.effects()) # the Council's ways
+	var seen := {}
+	for st in sim.our_built(): # the buildings that stand (structures.json effects): one of a type counts once
+		if seen.has(st.type): continue
+		seen[st.type] = true
+		for e in D.STRUCTURES[st.type].get("effects", []):
+			if e is Dictionary: out.append(e)
 	return out
 
 func _fold(stat: String, of: String) -> Dictionary:
@@ -172,9 +180,10 @@ func _fold(stat: String, of: String) -> Dictionary:
 	var s4: int = sim.policy.rev if sim.policy else 0
 	var s5: int = sim.techs.size()
 	var sig = (s1 | (s2 << 12) | (s3 << 24) | (s4 << 36) | (s5 << 48)) if maxi(maxi(s1, s2), maxi(maxi(s3, s4), s5)) < 4096 and s4 >= 0 else [s1, s2, s3, s4, s5]
-	if typeof(sig) != typeof(_cache_fx_sig) or sig != _cache_fx_sig:
+	if typeof(sig) != typeof(_cache_fx_sig) or sig != _cache_fx_sig or sim.structures_rev() != _cache_fx_rev:
 		_cache_fx = {}
 		_cache_fx_sig = sig
+		_cache_fx_rev = sim.structures_rev() # (a building finished or lost: its effects come or go)
 	var by_of: Dictionary = _cache_fx.get(stat, {})
 	if not _cache_fx.has(stat): _cache_fx[stat] = by_of
 	if not by_of.has(of):

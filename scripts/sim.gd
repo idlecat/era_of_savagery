@@ -1067,7 +1067,7 @@ func work_mul(u: E.Unit) -> float: return (0.9 if u.has_trait("lazy") else 1.0) 
 ## The share of the stores above the first 30 food that spoils a second (pottery, salt, the
 ## season, inventions and buildings lower it).
 func spoil_rate() -> float:
-	return 0.0025 * soc.spoil_mult() * (0.5 if knows_find("salt") else 1.0) * hz.spoil_mult() * inv.spoil_mult() * struct_mul("spoil")
+	return 0.0025 * soc.spoil_mult() * (0.5 if knows_find("salt") else 1.0) * hz.spoil_mult() * inv.spoil_mult()
 
 ## How much faster a person works at a skill's level (config/society.json work.skill_curve:
 ## one concave curve for every kind of work, docs/society.md §3).
@@ -4453,18 +4453,6 @@ func _hearths(dt: float) -> void:
 		for i in sleepers.size():
 			for j in range(i + 1, sleepers.size()):
 				life.add_bond(sleepers[i], sleepers[j], hb * 2.0) # (both ways at once: hb a second, every 2 s)
-
-## A building's effects (structures.json "effects", the effect-stat format): the product of
-## the "mul" on `stat` over each type of ours that stands (one of a type counts once).
-func struct_mul(stat: String) -> float:
-	var m := 1.0
-	var seen := {}
-	for s in our_built():
-		if seen.has(s.type): continue
-		seen[s.type] = true
-		for e in D.STRUCTURES[s.type].get("effects", []):
-			if e is Dictionary and e.get("stat", "") == stat and e.has("mul"): m *= float(e["mul"])
-	return m
 
 ## Lookout towers (structures.json "lookout") call out what comes into their sight: a war
 ## band on the march (once per clan per band) or a wolf pack (once per pack), before anyone else
