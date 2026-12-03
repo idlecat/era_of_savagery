@@ -140,7 +140,7 @@ func plan(u: E.Unit, res := "", kind := "gather") -> Dictionary:
 		var side: int = D.region_at(u.pos)
 		ctx["flood_side"] = side if side >= 0 else D.region_at(u.home)
 	var bc: Dictionary = C["beasts"]
-	var hunting: Array = sim.predators.filter(func(p): return not p.dead and not p.fled and not p.fleeing and p.clan == "" and sim.is_explored(p.pos))
+	var hunting: Array = sim.predators.filter(func(p): return not p.dead and not p.fled and not p.fleeing and p.clan == "" and sim.is_explored(p.pos) and not sim.hunt.hidden(p)) # (what they could know: not a stalker creeping up unseen)
 	var beasts: Array = hunting.map(func(p): return p.pos)
 	var dens: Array = sim.landmarks.filter(func(l): return l["found"] and l["kind"] == "den").map(func(l): return l["pos"])
 	if not beasts.is_empty() or not dens.is_empty():
@@ -153,6 +153,10 @@ func plan(u: E.Unit, res := "", kind := "gather") -> Dictionary:
 	if not deadly.is_empty():
 		ctx["avoid"] = deadly
 		ctx["avoid_r"] = float(bc["avoid_reach"])
+	if sim.danger.on() and sim.danger.any(): # (remembered danger: where people were struck, company counted: danger.gd)
+		ctx["danger"] = u
+		ctx["danger_keep"] = keep_mult(u, res) # (temperament; need takes more risk)
+		ctx["danger_refuse"] = kind in ["explore", "seek"] # (an errand that can wait is not run there alone; needed work, and a hunt, only find it dearer)
 	return ctx
 
 ## The cold health a trip to p (and `work` seconds there, -1 = the plan's) costs, and its seconds.
@@ -167,7 +171,9 @@ func fits(ctx: Dictionary, p: Vector2, work := -1.0) -> bool:
 	return why_not(ctx, p, work) == ""
 
 ## Why a trip to p doesn't fit the plan: "flood" (across the river in flood, or in it),
-## "beast" (within `avoid_reach` of a hunting beast nobody faces alone), "cold" (the way
+## "beast" (within `avoid_reach` of a hunting beast nobody faces alone), "danger" (for an
+## errand that can wait, not gathering: a place where people were struck, felt at danger.json
+## weigh.refuse_at or more, company counted: danger.gd felt_at), "cold" (the way
 ## back to a fire costs more than they can spare), or "" when it fits.
 func why_not(ctx: Dictionary, p: Vector2, work := -1.0) -> String:
 	if ctx.has("flood_side") and (D.in_river(p) or D.region_at(p) != int(ctx["flood_side"])): return "flood"
@@ -175,6 +181,7 @@ func why_not(ctx: Dictionary, p: Vector2, work := -1.0) -> String:
 		var r: float = ctx["avoid_r"]
 		for b in ctx["avoid"]:
 			if p.distance_to(b) < r: return "beast"
+	if ctx.get("danger_refuse", false) and sim.danger.felt_at(p, ctx["danger"], float(ctx["danger_keep"])) >= float(sim.danger.C["weigh"]["refuse_at"]): return "danger"
 	if ctx.has("segs") and cost(ctx, p, work).x > float(ctx["budget"]): return "cold"
 	return ""
 
@@ -192,7 +199,12 @@ func refusal(why: String) -> Dictionary: return C["refuse"].get(why, C["refuse"]
 
 ## The extra score of p in a choice of where to go (as if that much further): beasts, dens.
 func penalty(ctx: Dictionary, p: Vector2) -> float:
-	if not ctx.has("beasts"): return 0.0
+	var extra := 0.0
+	if ctx.has("danger"): extra = float(sim.danger.C["weigh"]["penalty"]) * sim.danger.felt_at(p, ctx["danger"], float(ctx["danger_keep"])) # (as if that much further)
+	if not ctx.has("beasts"): return extra
+	return extra + _beast_penalty(ctx, p)
+
+func _beast_penalty(ctx: Dictionary, p: Vector2) -> float:
 	var r: float = ctx["reach"]
 	for b in ctx["beasts"]:
 		if p.distance_to(b) < r: return float(ctx["penalty"])

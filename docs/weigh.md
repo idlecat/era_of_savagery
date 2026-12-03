@@ -122,6 +122,17 @@ A review of everything else that sends people somewhere found the same fault in 
 off, 1.8 / 1.2 with it on. Kills left unbutchered rose for the steward (0.25 -> 1.0 a game):
 nobody goes back to a carcass beside a hunting tiger.
 
+6. **Remembered danger** (`danger.gd`, docs/simulation.md §14.8). Where beasts and raiders struck
+   ours is remembered, fading by half every few days, and out in the wild a saturating share of
+   it counts everywhere. `plan()` puts it in the context (`ctx["danger"]`, only what could be
+   known: a stalker creeping up unseen is left out of `beasts` too), `penalty()` adds
+   `weigh.penalty` x the danger felt at the place (risk / (1 + `company_k` x the grown-ups within
+   `company_r`), x `keep_mult`: temperament, and need takes more risk), and for an errand that
+   can wait (scouting, seeking) `why_not()` is "danger" at `refuse_at` or more. Gathering is
+   never refused for it, only dearer: a first version refused it too, and in one game of 20
+   every wood patch was near an attack, nobody fetched wood, the fire went out and six people
+   froze by it.
+
 Not done (next): a freezing person could shelter in a nearer hut rather than only at a fire; a
 crew far out could light a camp fire; contracts could pause their gathering in a blizzard rather
 than just stop for want of a safe place to gather; an envoy still walks into a blood feud (the

@@ -26,6 +26,7 @@ const Inventions = preload("res://scripts/inventions.gd")
 const Culture = preload("res://scripts/culture.gd")
 const Reactions = preload("res://scripts/reactions.gd")
 const Hunt = preload("res://scripts/hunt.gd")
+const Danger = preload("res://scripts/danger.gd")
 const Threat = preload("res://scripts/threat.gd")
 const Warfare = preload("res://scripts/warfare.gd")
 const Battle = preload("res://scripts/battle.gd")
@@ -141,6 +142,7 @@ var inv: Inventions # everyday inventions and the tribe's achievements
 var cult: Culture # the culture's events, tales and legendary people (culture.gd)
 var react: Reactions # how people respond to quakes, fires, the hurt... (reactions.gd)
 var hunt: Hunt # how a band fights a dangerous beast: muster, charge together, ring it (hunt.gd)
+var danger: Danger # remembered danger: where beasts and raiders struck, weighed, priced and hunted down (danger.gd)
 var threat: Threat # how many hands a threat needs and which ones meet it (threat.gd)
 var war: Warfare # how a raid is fought on both sides: the war band's operation and our muster (warfare.gd)
 var battle: Battle # how a fight goes once the sides meet: sides, groups, cohesion, morale, rout and rally (battle.gd)
@@ -205,6 +207,7 @@ func _init() -> void:
 	cult = Culture.new(self)
 	react = Reactions.new(self)
 	hunt = Hunt.new(self)
+	danger = Danger.new(self)
 	threat = Threat.new(self)
 	war = Warfare.new(self)
 	battle = Battle.new(self)
@@ -1044,6 +1047,7 @@ func blow_clan_on_clan(a: E.Predator, t: E.Predator, dmg: float) -> void:
 func blow_on_unit(p: E.Predator, prey: E.Unit, dmg: float) -> void:
 	p.struck_t = time
 	hurt_unit(prey, dmg, p)
+	danger.note("struck", prey.pos, p) # (the tribe remembers where: danger.gd)
 	react.trigger("attacked", {"victim": prey, "attacker": p, "at": prey.pos})
 	popup(prey.pos + Vector2(0, -20), tr("-%d") % roundi(dmg), Color("#ff8080"))
 
@@ -1487,7 +1491,8 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 						break
 		"attack":
 			var p := pred_by_id(j["target_id"])
-			if p == null or p.dead or p.fled or p.fleeing or not battle.may_strike(u, p): # (the routed past the pursuit's reach: let go)
+			var tracking: bool = time < float(j.get("hunt_until", -1.0)) # (a hunting party after a man-eater follows it as it flees: danger.gd)
+			if p == null or p.dead or p.fled or (p.fleeing and not tracking) or not battle.may_strike(u, p): # (the routed past the pursuit's reach: let go)
 				if not u.resume_job.is_empty():
 					var rj := u.resume_job
 					u.resume_job = {}
@@ -2940,6 +2945,7 @@ func note_gone() -> void:
 
 func kill_unit(u: E.Unit, killer) -> void:
 	director.note("death")
+	danger.note("killed", u.pos, killer)
 	battle.on_fall(u, killer)
 	u.dead = true
 	note_gone() # (living() makes its list again)
@@ -3727,6 +3733,7 @@ func _update_vice(dt: float) -> void:
 				evo.practice(steward, "lead", float(sw["practice"]))
 		if not idle.is_empty():
 			add_log(tr("Steward %s put %d idle hands to work (%s).") % [tr(steward.name), idle.size(), tr(steward_policy)], "vice", [steward])
+	danger.cull() # (a man-eater is hunted down when the lives at stake outweigh the hands' time, War Chief or none: danger.gd)
 	var chief := unit_by_id(vice["warchief"])
 	if chief and not chief.dead: # (how many the threat needs and who is best for it: threat.gd)
 		var sent: Array = threat.dispatch(D.VILLAGE, float(vc["warchief_range"]), float(vc["reach"]), float(vc["min_hp"]), int(vc["fighters"]))

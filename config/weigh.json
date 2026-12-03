@@ -18,6 +18,7 @@
  "refuse": {
   "cold": {"act": "Too cold to go so far", "popup": "Too cold to go so far", "talk_as": "too_far_cold", "reason": "Too far in this cold"},
   "flood": {"act": "Waiting for the flood to pass", "popup": "Waits for the flood to pass", "talk_as": "flood_wait", "reason": "The river is in flood"},
-  "beast": {"act": "Keeping clear of the beast", "popup": "Keeps clear of the beast", "talk_as": "beast_clear", "reason": "A dangerous beast is there"}
+  "beast": {"act": "Keeping clear of the beast", "popup": "Keeps clear of the beast", "talk_as": "beast_clear", "reason": "A dangerous beast is there"},
+  "danger": {"act": "Wary of where people were taken", "popup": "Not there, not alone", "talk_as": "danger_wary", "reason": "People were attacked there"}
  }
 }

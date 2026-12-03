@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -708,7 +708,7 @@ func test_translations() -> void:
 	# culture packs carry their own Chinese (zh.json)
 	for id in Cultures.ids():
 		for k in Cultures.missing_zh(Cultures.by_id(id)): missing.append("[%s] %s" % [id, k])
-	for cfg in ["events", "reactions", "dilemmas", "rivals", "rules", "legacy", "policies", "emergency", "director", "lands", "roads", "discovery", "life", "structures", "ranks", "contract_log", "hunt", "weapons", "challenges", "careers", "weigh", "society", "techs", "warfare", "battle"]: # the rule configs' texts
+	for cfg in ["events", "reactions", "dilemmas", "rivals", "rules", "legacy", "policies", "emergency", "director", "lands", "roads", "discovery", "life", "structures", "ranks", "contract_log", "hunt", "weapons", "challenges", "careers", "weigh", "society", "techs", "warfare", "battle", "danger"]: # the rule configs' texts
 		for k in preload("res://scripts/config.gd").texts(preload("res://scripts/config.gd").load_cfg(cfg)):
 			if not ZH.STRINGS.has(k) or ZH.STRINGS[k] == "": missing.append("[config/%s] %s" % [cfg, k])
 			elif ZH.STRINGS[k].count("%") != k.count("%"): missing.append("[config/%s] placeholders: %s" % [cfg, k])
@@ -6004,6 +6004,86 @@ func test_tiger_stalks() -> void:
 	tiger.stalk_id = three[0].id
 	tiger.spotted = true
 	check(not sim.hunt.hidden(tiger), "a lookout's spotting gives it away")
+	sim.dispose()
+
+func test_danger_adapts() -> void:
+	print("\n== Remembered danger: the tribe marks where it was struck, weighs it, prices it, hunts the man-eater ==")
+	var sim = _new_sim()
+	sim.predators.clear()
+	var Dg = sim.danger
+	var folk: Array = sim.living().filter(func(u): return u.role == "")
+	for o in folk: sim.set_job(o, {"type": "move", "to": sim.dry_spot(D.VILLAGE), "hold": true})
+	var spot: Vector2 = sim.dry_spot(D.VILLAGE + Vector2(520, 260))
+	var tiger = sim.spawn_predator(sim.dry_spot(spot + Vector2(200, 0)))
+	var u = folk[0]
+	u.pos = spot
+	sim.blow_on_unit(tiger, u, 5.0)
+	check(Dg.marks.size() == 1 and Dg.marks[0]["kind"] == "beast:tiger" and int(Dg.marks[0]["beast"]) == tiger.id and is_equal_approx(Dg.weight(Dg.marks[0]), float(Dg.C["weights"]["struck"])), "a beast's blow marks the spot, of its kind and its beast")
+	sim.blow_on_unit(tiger, u, 5.0)
+	check(Dg.marks.size() == 1 and Dg.weight(Dg.marks[0]) > float(Dg.C["weights"]["struck"]) * 1.9, "a second blow nearby adds to the same mark")
+	var w0: float = Dg.weight(Dg.marks[0])
+	sim.time += float(Dg.C["half_days"]) * D.DAY_LEN
+	check(absf(Dg.weight(Dg.marks[0]) - w0 * 0.5) < 1e-4, "a mark fades by half every half_days")
+	Dg.clear()
+	Dg.note("killed", spot, tiger)
+	var far: Vector2 = spot + Vector2(2000, 0)
+	var near_home: Vector2 = D.VILLAGE + Vector2(60, 0)
+	check(Dg.risk_at(spot) >= float(Dg.C["weights"]["killed"]) - 1e-6 and Dg.risk_at(far) < Dg.risk_at(spot) * 0.5, "a death marks it more; the danger is mostly local")
+	check(absf(Dg.risk_at(far) - Dg.risk_at(spot + Vector2(2600, 300))) < 1e-6 and Dg.risk_at(far) > 0.0 and (near_home.distance_to(spot) < Dg._reach("beast") or Dg.risk_at(near_home) == 0.0), "out in the wild a share of it counts everywhere (the kind of danger is learned); by the village it does not")
+	# weighing: alone it is too dangerous; with company it is not
+	var w = folk[1]
+	w.pos = sim.dry_spot(D.VILLAGE)
+	w.traits = [] # (no temperament: the bold risk more)
+	u.pos = sim.dry_spot(D.VILLAGE + Vector2(-300, -300))
+	for o in folk.slice(2): o.pos = sim.dry_spot(D.VILLAGE + Vector2(-300, -300))
+	var ctx: Dictionary = sim.weigh.plan(w, "", "explore")
+	check(sim.weigh.why_not(ctx, spot) == "danger" and sim.weigh.penalty(ctx, spot) > 0.0, "alone, a scout won't go where someone was killed (%s: felt %.2f, keep %.2f, company %d, risk %.2f)" % [sim.weigh.why_not(ctx, spot), Dg.felt_at(spot, w, float(ctx.get("danger_keep", -1))), float(ctx.get("danger_keep", -1)), Dg.company(spot, w), Dg.risk_at(spot)])
+	var gctx: Dictionary = sim.weigh.plan(w, "wood")
+	check(sim.weigh.why_not(gctx, spot) == "" and sim.weigh.penalty(gctx, spot) > sim.weigh.penalty(gctx, sim.dry_spot(D.VILLAGE + Vector2(-500, 300))), "gathering the tribe needs is not refused there, only dearer")
+	for o in folk.slice(2, 4): o.pos = sim.dry_spot(spot + Vector2(20 * folk.find(o), 10))
+	check(sim.weigh.why_not(sim.weigh.plan(w, "", "explore"), spot) == "" and Dg.felt_at(spot, w) < Dg.risk_at(spot) * 0.5, "with others working there, it is gone to (company)")
+	check(sim.weigh.refusal("danger").has("act"), "the refusal has its texts")
+	# what is hidden is not known
+	tiger.stalk_id = folk[2].id
+	tiger.pounced = false
+	tiger.hit_t = -100.0
+	check(sim.hunt.hidden(tiger) and not sim.weigh.plan(w, "food").get("beasts", []).has(tiger.pos), "a stalker creeping up unseen is not in anyone's reckoning")
+	# safety's price
+	Dg.clear()
+	check(is_equal_approx(Dg.coverage(), 1.0), "nothing remembered: full coverage")
+	Dg.add("beast:tiger", D.VILLAGE + Vector2(200, 0), 2.0, tiger.id)
+	sim.soc._cache_safety_t = -1e9
+	check(Dg.coverage() < 1.0 and sim.soc.safety_coverage() <= Dg.coverage() + 1e-6, "danger round the village lowers safety coverage (%.2f)" % Dg.coverage())
+	# the hunt
+	tiger.stalk_id = -1
+	tiger.pos = sim.dry_spot(D.VILLAGE + Vector2(400, 0))
+	Dg.clear()
+	check(Dg.cull().is_empty(), "a beast that has hurt nobody is left alone")
+	Dg.add("beast:tiger", spot, float(Dg.C["max_w"]), tiger.id)
+	tiger.stalk_id = folk[2].id
+	check(Dg.cull().is_empty(), "nor is one creeping up unseen")
+	tiger.stalk_id = -1
+	var sent: Array = Dg.cull()
+	var h: Dictionary = Dg.hunts.back() if not Dg.hunts.is_empty() else {}
+	check(not sent.is_empty() and sent.all(func(o): return o.job.get("type", "") == "attack" and int(o.job.get("target_id", -1)) == tiger.id), "a man-eater is hunted down by a hunting party (%s)" % [h])
+	check(sent.size() >= int(Dg.C["hunt"]["min_hands"]), "at least min_hands go (%d)" % sent.size())
+	check(not h.is_empty() and float(h["worth"]) > float(h["cost"]) and sim.log_lines.any(func(l): return "man-eater" in String(l["text"])), "when the lives at stake outweigh the hands' time, and the chronicle tells it")
+	check(Dg.cull().is_empty(), "a beast being fought gets no second squad")
+	tiger.fleeing = true
+	sim.tick(0.05)
+	check(sent.all(func(o): return o.job.get("type", "") == "attack"), "the party follows it as it flees, rather than letting it go")
+	tiger.fleeing = false
+	check(Dg.summary()["marks"].size() == 1 and Dg.summary()["hunts"].size() == 1, "danger.summary() for a game master")
+	sim.dispose()
+	# raids leave marks of the clan
+	sim = _new_sim()
+	var cid: String = sim.rivals.clans.keys()[0]
+	var raider = sim.spawn_predator(D.VILLAGE + Vector2(300, 0))
+	raider.clan = cid
+	raider.kind = "warrior"
+	var v = sim.living().filter(func(o): return o.role == "")[0]
+	sim.blow_on_unit(raider, v, 3.0)
+	check(sim.danger.marks.size() == 1 and sim.danger.marks[0]["kind"] == "raid:" + cid and int(sim.danger.marks[0]["beast"]) == -1, "a raider's blow marks the clan's danger")
 	sim.dispose()
 
 func test_spare_hands() -> void:

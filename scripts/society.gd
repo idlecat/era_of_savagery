@@ -1707,7 +1707,8 @@ func do_heal(u: E.Unit, j: Dictionary, dt: float) -> void:
 ## Safety's coverage, a stock against a pressure: the standing strength of everyone able to
 ## fight (threat.gd's force: their health and blows, weapons and mastery folded in) against
 ## the force wanted for the biggest band a clan that may raid us could send now
-## (rivals.expected_band, threat.need). 1 with no such clan. Once a round of the Steward's
+## (rivals.expected_band, threat.need), 1 with no such clan; and at most the coverage against
+## the danger remembered round the village (danger.gd coverage()). Once a round of the Steward's
 ## placements (vice.every): the force walks everyone able, which is dear in a town.
 var _cache_safety := 1.0
 var _cache_safety_t := -1e9
@@ -1716,11 +1717,11 @@ func safety_coverage() -> float:
 	_cache_safety_t = sim.time
 	var band: Array = sim.rivals.expected_band()
 	if band.is_empty():
-		_cache_safety = 1.0
-		return 1.0
+		_cache_safety = sim.danger.coverage() # (danger remembered round the village: danger.gd)
+		return _cache_safety
 	var able: Array = sim.living().filter(func(u): return sim.threat.able(u) or u.job.get("type", "") == "train")
 	var want: float = sim.threat.need(band, sim.wall_def(D.VILLAGE)) # (a wall round the village: the raiders' blows land softer on those inside)
-	_cache_safety = 1.0 if want <= 0.0 else clampf(sim.threat.force(able, band) / want, 0.0, 1.0)
+	_cache_safety = minf(1.0 if want <= 0.0 else clampf(sim.threat.force(able, band) / want, 0.0, 1.0), sim.danger.coverage())
 	return _cache_safety
 
 ## Safety's demand in hands, for a game master: the squad threat.gd would send against that band.

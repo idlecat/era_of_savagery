@@ -1,0 +1,19 @@
+{
+ "_doc": "Remembered danger (danger.gd, sim.danger; docs/simulation.md §14.8): how the people adapt to what keeps striking them. Each blow of a beast or a clan's raider on one of ours marks the spot with `weights.struck` of danger, a death with `weights.killed`, of its kind (beast:<kind>, raid:<clan>) and its beast; a mark merges with one of the same kind and beast within merge_r (at most max_w), fades by half every half_days game days, and is forgotten below min_w (at most max_marks kept). A place's risk is every mark's weight falling to 0 at its kind's `reach`, and beyond wild_r of the village spread.max x (1 - e^(-the weight of all marks / spread.w)) wherever they were (the tribe learns what a kind of danger does: a saber-tooth takes those alone in the wild; below refuse_at, so it never alone keeps anyone from a place). Weighing an errand (weigh.gd) adds weigh.penalty x the risk felt there (risk / (1 + company_k x the grown-ups within company_r of it), x weigh.json keep_mult: temperament, and need, which takes more risk for what the tribe lacks) to its cost, as if that much further away, and, for an errand that can wait (scouting, seeking: not gathering, which the tribe needs and only finds dearer there), refuses a place felt at refuse_at or more. Safety coverage round the village is 1 / (1 + home_k x the danger remembered within home_r of it) (society.gd, at most the band's coverage). The hunt: a beast's own danger x loss_per_w lives at the tribe's value of a life (society.json values.mortality) against the squad's time (threat.gd squad of the able within from_r of the village with min_hp of their health, at least min_hands, x trip_days, at the best weight of the Steward's choices); worth more, they are sent after it (log; the War Chief's office or none) and follow it even as it flees for chase_secs, unless it creeps unseen, is already fought or was hunted within retry_secs; never at night, and only those whose trip weighs safe (weigh.gd: cold, flood).",
+ "on": true,
+ "weights": {"struck": 0.3, "killed": 1.0},
+ "half_days": 4.0,
+ "merge_r": 220,
+ "max_w": 5.0,
+ "min_w": 0.05,
+ "max_marks": 48,
+ "reach": {"beast": 380, "raid": 450},
+ "wild_r": 450,
+ "spread": {"max": 0.5, "w": 3.0},
+ "company_r": 100,
+ "company_k": 2.0,
+ "weigh": {"penalty": 500, "refuse_at": 0.8},
+ "home_r": 700,
+ "home_k": 0.5,
+ "hunt": {"min_hands": 3, "chase_secs": 45, "retry_secs": 90, "loss_per_w": 1.0, "trip_days": 0.25, "min_hp": 0.6, "from_r": 900, "log": "The tribe goes after the man-eater: the %s that has taken our people."}
+}
