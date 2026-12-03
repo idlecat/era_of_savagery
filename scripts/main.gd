@@ -35,6 +35,7 @@ var llm
 var art
 var audio
 var settings := {} # what this world was made from (saved with the game)
+var autosave_enabled := true
 var autosave_day := 0
 var ready_done := false
 var _acc := 0.0 # game time not yet ticked (less than a STEP): the fixed step's carry
@@ -350,8 +351,6 @@ func quit_game(save_first := false) -> String:
 		if err != "": return err
 	get_tree().quit()
 	return ""
-
-var autosave_enabled := true
 
 func autosave_on() -> bool: return autosave_enabled
 
