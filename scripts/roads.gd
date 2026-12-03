@@ -84,10 +84,20 @@ func best_buildable() -> int:
 		if build_block(i) == "": best = i
 	return best
 
+func _pending_levels() -> Dictionary:
+	var pending := {}
+	for site in sim.structures:
+		if site.type != "roadworks": continue
+		for cell_level in site.cells:
+			var k: int = cell_level[0]
+			pending[k] = maxi(int(pending.get(k, 0)), int(cell_level[1]))
+	return pending
+
 ## The cells a road of level `lv` from a to b would lay (along the route over the fords;
 ## cells under water and those already as good are left out), in order from a.
 func plan(a: Vector2, b: Vector2, lv: int) -> Array:
 	var out: Array = []
+	var pending := _pending_levels()
 	var seen := {}
 	var pts: Array = [a] + D.route(a, b)
 	for i in pts.size() - 1:
@@ -99,7 +109,7 @@ func plan(a: Vector2, b: Vector2, lv: int) -> Array:
 			var k := cell(p)
 			if seen.has(k): continue
 			seen[k] = true
-			if D.in_river(cell_pos(k)) or level[k] >= lv: continue
+			if D.in_river(cell_pos(k)) or level[k] >= lv or int(pending.get(k, 0)) >= lv: continue
 			out.append(k)
 	return out.slice(0, int(C.get("max_cells", 160)))
 
@@ -125,6 +135,8 @@ func lay(a: Vector2, b: Vector2, lv_id, helpers: Array = []) -> String:
 	return lay_cells(cells, lv, helpers)
 
 func lay_cells(cells: Array, lv: int, helpers: Array = []) -> String:
+	var pending := _pending_levels()
+	cells = cells.filter(func(k): return level[k] < lv and int(pending.get(k, 0)) < lv)
 	if cells.is_empty(): return "Nothing to build there"
 	var c := cost(cells, lv)
 	for r in c:
@@ -132,6 +144,7 @@ func lay_cells(cells: Array, lv: int, helpers: Array = []) -> String:
 	sim.spend(c)
 	var mid: Vector2 = cell_pos(cells[cells.size() / 2])
 	var s: E.Structure = sim.add_structure("roadworks", mid, false, "village", true)
+	s.paid_cost = c
 	s.cells = cells.map(func(k): return [k, lv])
 	s.work = float(def_of(lv).get("work", 2.5)) * cells.size()
 	for u in helpers: sim.assign_build(u, s)

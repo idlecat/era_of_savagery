@@ -41,7 +41,6 @@ func load_settings() -> void:
 	if not PRESETS.has(provider): provider = "offline"
 	if base_url == "": base_url = PRESETS[provider]["base_url"]
 	if model == "": model = PRESETS[provider]["model"]
-	if api_key == "": api_key = env_key()
 
 func save_settings() -> void:
 	var cf := ConfigFile.new()
@@ -343,7 +342,8 @@ Reply with ONLY one JSON object: {"saga": "<the saga>"}""" % [st.get("name", "an
 
 # ------------------------------------------------------------ transport
 func chat_json(system: String, user: String, json_mode := true) -> Dictionary:
-	if api_key == "" and provider != "ollama":
+	var credential := api_key if api_key != "" else ("" if provider == "ollama" else env_key())
+	if credential == "" and provider != "ollama":
 		return {"ok": false, "error": "No API key set (Settings, or env %s)" % PRESETS[provider]["env"]}
 	var url := base_url.rstrip("/") + "/chat/completions"
 	var body := {
@@ -355,7 +355,7 @@ func chat_json(system: String, user: String, json_mode := true) -> Dictionary:
 	# in-character replies, so switch thinking off (~2 s) on Zhipu / Z.ai endpoints.
 	if "z.ai" in base_url or "bigmodel.cn" in base_url: body["thinking"] = {"type": "disabled"}
 	var headers := PackedStringArray(["Content-Type: application/json"])
-	if api_key != "": headers.append("Authorization: Bearer " + api_key)
+	if credential != "": headers.append("Authorization: Bearer " + credential)
 	var http := HTTPRequest.new()
 	http.timeout = timeout_sec
 	add_child(http)
@@ -377,9 +377,12 @@ func chat_json(system: String, user: String, json_mode := true) -> Dictionary:
 		last_error = "HTTP %d: %s" % [code, text.left(200)]
 		return {"ok": false, "error": last_error}
 	var parsed = JSON.parse_string(text)
-	if not (parsed is Dictionary) or not parsed.has("choices") or parsed["choices"].is_empty():
+	if not (parsed is Dictionary) or not parsed.get("choices") is Array or parsed["choices"].is_empty():
 		return {"ok": false, "error": "unexpected response: " + text.left(200)}
-	var content: String = str(parsed["choices"][0].get("message", {}).get("content", ""))
+	var choice = parsed["choices"][0]
+	if not choice is Dictionary or not choice.get("message") is Dictionary or not choice["message"].get("content") is String:
+		return {"ok": false, "error": "unexpected response message"}
+	var content: String = choice["message"]["content"]
 	var data = extract_json(content)
 	if data == null:
 		last_error = "model did not return JSON: " + content.left(160)

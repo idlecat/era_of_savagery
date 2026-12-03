@@ -1233,6 +1233,7 @@ func jobs_changed(u: E.Unit) -> void:
 	E.Unit.touched(u)
 
 func set_job(u: E.Unit, job: Dictionary, key := "") -> void:
+	if u.role == "leaving" and job.get("type") != "depart": return
 	u.job = job
 	u.job_key = key
 	u.job_t = time
@@ -3458,6 +3459,7 @@ func vice_slots() -> int: return mini(vice.size(), 1 + roundi(inv.add("offices")
 ## Why u can't take this Vice-Chieftain role right now ("" = they can). Any free slot
 ## works for either role; a person moving between roles frees their old slot.
 func appoint_block(u: E.Unit, role: String) -> String:
+	if u == null or u.dead or u.gone or u.role == "leaving" or not vice.has(role): return "unavailable"
 	if u.role == "child": return "child"
 	if vice[role] == u.id: return "already"
 	if role == "warchief" and not ranks.may(u, "war_chief"): return "rank"
@@ -3728,6 +3730,8 @@ func _update_vice(dt: float) -> void:
 ## its radius); a wall of any shape is a line: walls.line_block().
 func can_place(type: String, p: Vector2, size := 0.0) -> String:
 	var sd: Dictionary = D.STRUCTURES[type]
+	var radius := size if size > 0.0 else float(sd["r"])
+	if p.x < radius or p.y < radius or p.x > D.W - radius or p.y > D.H - radius: return "Off the map"
 	var cost := place_cost(type, TAU * size if sd.get("wall", false) and size > 0.0 else 0.0)
 	if struct_block(type) != "": return struct_block(type)
 	if stock["wood"] < cost["wood"]: return "Not enough wood"
@@ -3782,6 +3786,7 @@ func place_structure(type: String, p: Vector2, size := 0.0) -> E.Structure:
 	if not spend({"wood": cost["wood"], "stone": cost["stone"]}): return null
 	if D.STRUCTURES[type].get("wall", false): # (a wall round a point: a ring of pieces, `size` its radius; walls.place_line for any shape)
 		var made: Array = walls.ring(type, p, size if size > 0.0 else float(D.STRUCTURES[type]["r"]), "village", false, true, 2)
+		walls.record_payment(made, cost)
 		for w in made: rivals.on_structure_placed(w)
 		add_log(tr("Construction site laid out: %s.") % tr(D.STRUCTURES[type]["name"]), "build")
 		return made[0] if not made.is_empty() else null
@@ -3884,9 +3889,9 @@ func demolish(id: int) -> String:
 	var sd: Dictionary = D.STRUCTURES[s.type]
 	var k := float(BLD["demolish"].get("refund", 0.5)) if s.built else (1.0 if s.paid and s.progress <= 0.0 else float(BLD["demolish"].get("refund", 0.5)))
 	if s.paid:
-		var pc := place_cost(s.type, s.size)
-		stock["wood"] += floorf(pc["wood"] * k)
-		stock["stone"] += floorf(pc["stone"] * k)
+		var pc: Dictionary = s.paid_cost if not s.paid_cost.is_empty() else place_cost(s.type, s.size)
+		stock["wood"] += floorf(pc.get("wood", 0) * k)
+		stock["stone"] += floorf(pc.get("stone", 0) * k)
 	for u in units:
 		if u.bed_id == s.id:
 			u.bed_id = -1

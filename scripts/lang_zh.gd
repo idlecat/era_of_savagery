@@ -1012,6 +1012,8 @@ const STRINGS := {
 	"[color=#ffd6f0]A child of the tribe: plays, watches and learns. Comes of age in %d days.[/color]\n": "[color=#ffd6f0]部落的孩子：玩耍、观察、学习。还有 %d 天成年。[/color]\n",
 	"[color=#ffd6f0]A child of the tribe: plays, watches and learns. Comes of age in %d days.[/color]": "[color=#ffd6f0]部落的孩子：玩耍、观察、学习。还有 %d 天成年。[/color]",
 	"Trade with %s…": "与%s交易…",
+	"They are leaving the tribe": "此人正在离开部落",
+	"Unavailable for office": "无法担任此职",
 	"Too young to lead": "年纪太小，不能领导",
 	"TREASURES OF THE TRIBE · %d": "部落珍宝 · %d",
 	"[color=#e6c46a]✦ The %s[/color], made by %s on Day %d": "[color=#e6c46a]✦ %s[/color]，%s制作于第 %d 天",

@@ -1516,6 +1516,9 @@ func _vice_button(b: Button, u, role: String) -> void:
 		"already":
 			b.text = tr("★ Steward") if steward else tr("★ War Chief")
 			b.tooltip_text = tr("%s holds this office. Click to relieve them and free the slot.") % tr(u.name)
+		"unavailable":
+			b.text = tr("Appoint Steward") if steward else tr("Appoint War Chief")
+			b.tooltip_text = tr("They are leaving the tribe") if u != null and u.role == "leaving" else tr("Unavailable for office")
 		"child":
 			b.text = tr("Appoint Steward") if steward else tr("Appoint War Chief")
 			b.tooltip_text = tr("Too young to lead")
@@ -2358,6 +2361,7 @@ func open_saves() -> void:
 	auto.toggled.connect(func(b):
 		var cf := ConfigFile.new()
 		cf.load(SETTINGS_CFG)
+		game.autosave_enabled = b
 		cf.set_value("save", "autosave", b)
 		cf.save(SETTINGS_CFG))
 	v.add_child(auto)
@@ -2438,6 +2442,7 @@ func _open_settings() -> void:
 	g.add_child(key)
 	prov.item_selected.connect(func(i):
 		var k: String = llm.PRESET_ORDER[i]
+		key.clear()
 		url.text = llm.PRESETS[k]["base_url"]
 		mdl.text = llm.PRESETS[k]["model"])
 	var amb := CheckBox.new()
@@ -2477,7 +2482,6 @@ func _open_settings() -> void:
 		llm.base_url = url.text.strip_edges()
 		llm.model = mdl.text.strip_edges()
 		llm.api_key = key.text.strip_edges()
-		if llm.api_key == "": llm.api_key = llm.env_key()
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(h)

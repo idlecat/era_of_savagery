@@ -968,6 +968,7 @@ func _depart_one(u: E.Unit, told: bool) -> void:
 func do_depart(u: E.Unit, j: Dictionary, dt: float) -> void:
 	u.act = C["leave"]["act"]
 	if not sim.approach(u, j["to"], 30, dt) and sim.time - u.job_t < float(C["leave"]["walk"]): return
+	sim.vacate(u)
 	u.gone = true
 	u.dead = true
 	sim.note_gone() # (the lists of the living are made again at once)

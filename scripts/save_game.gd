@@ -5,9 +5,9 @@
 ## names: they are loaded fresh, so a tuned config applies to old saves). Objects are kept as a graph, so
 ## an entity referenced from two places is still one entity after loading.
 ##
-## Files: user://saves/<slot>.sav (zstd-compressed Variant, no objects inside) and
-## <slot>.json (a small header for the save list). For a game master: write(), read(),
-## slots().
+## user://saves/<slot>.sav holds two zstd-compressed Variant records, the list
+## header followed by the world. Legacy slots keep their header in <slot>.json
+## until the next successful overwrite.
 extends RefCounted
 
 const E = preload("res://scripts/entities.gd")
@@ -31,14 +31,26 @@ static func write(slot: String, sim, settings: Dictionary, extra := {}) -> Strin
 	var head := header(sim, settings)
 	head["slot"] = slot
 	var data := {"version": VERSION, "head": head, "settings": settings, "extra": extra, "sim": encode(sim)}
-	var f := FileAccess.open_compressed(path_of(slot), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	var path := path_of(slot)
+	var tmp := "%s.%d.tmp" % [path, OS.get_process_id()]
+	var f := FileAccess.open_compressed(tmp, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null: return "Could not write the save (%d)" % FileAccess.get_open_error()
+	f.store_var(head)
+	var payload_start := f.get_position()
 	f.store_var(data)
+	var expected_size := f.get_position()
+	var wrote_payload := expected_size > payload_start and f.get_error() == OK
 	f.close()
-	var jf := FileAccess.open("%s/%s.json" % [DIR, slot], FileAccess.WRITE)
-	if jf:
-		jf.store_string(JSON.stringify(head))
-		jf.close()
+	var verify := FileAccess.open_compressed(tmp, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var valid := false
+	if verify:
+		valid = wrote_payload and verify.get_length() == expected_size and verify.get_var(false) == head and verify.get_error() == OK
+		verify.close()
+	if not valid or DirAccess.rename_absolute(tmp, path) != OK:
+		DirAccess.remove_absolute(tmp)
+		return "Could not write the save"
+	var sidecar := DIR.path_join(slot + ".json")
+	if FileAccess.file_exists(sidecar): DirAccess.remove_absolute(sidecar)
 	return ""
 
 ## What the save list shows.
@@ -68,9 +80,15 @@ static func read(slot: String) -> Dictionary:
 	if not _slot_ok(slot) or not FileAccess.file_exists(path_of(slot)): return {}
 	var f := FileAccess.open_compressed(path_of(slot), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	if f == null: return {}
-	var data = f.get_var(false) # (never objects from a file)
+	var data = f.get_var(false)
+	if data is Dictionary and not data.has("sim") and data.has("slot"): data = f.get_var(false)
 	f.close()
 	if not data is Dictionary or int(data.get("version", 0)) != VERSION or not data.get("settings") is Dictionary: return {}
+	var settings: Dictionary = data["settings"]
+	if not settings.get("map") is String or not settings.get("tribes") is int or not settings.get("seed") is int: return {}
+	var graph = data.get("sim")
+	if not graph is Dictionary or graph.get("__cls") != "res://scripts/sim.gd" or graph.get("__id") != 0: return {}
+	if not graph.get("units") is Array or not graph.get("structures") is Array or not data.get("extra", {}) is Dictionary: return {}
 	return data
 
 ## The saves there are, newest first: [{slot, day, pop, era, map, saved, unix}].
@@ -79,9 +97,27 @@ static func slots() -> Array:
 	var d := DirAccess.open(DIR)
 	if d == null: return out
 	for fn in d.get_files():
-		if not fn.ends_with(".json"): continue
-		var h = JSON.parse_string(FileAccess.get_file_as_string("%s/%s" % [DIR, fn]))
-		if h is Dictionary and FileAccess.file_exists(path_of(fn.get_basename())):
+		if not fn.ends_with(".sav"): continue
+		var f := FileAccess.open_compressed(path_of(fn.get_basename()), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		if f == null: continue
+		# A legacy file contains a single length-prefixed Variant. Its JSON
+		# header can be read without deserializing the simulation.
+		var legacy := f.get_length() >= 4 and f.get_32() + 4 == f.get_length()
+		var sidecar := DIR.path_join(fn.get_basename() + ".json")
+		var h: Variant = null
+		if legacy and FileAccess.file_exists(sidecar):
+			h = JSON.parse_string(FileAccess.get_file_as_string(sidecar))
+		if not h is Dictionary or not h.has("day"):
+			f.seek(0)
+			var first = f.get_var(false)
+			if first is Dictionary: h = first.get("head") if legacy else first
+			if legacy and h is Dictionary and h.has("day"):
+				var cache := FileAccess.open(sidecar, FileAccess.WRITE)
+				if cache:
+					cache.store_string(JSON.stringify(h))
+					cache.close()
+		f.close()
+		if h is Dictionary and h.has("day"):
 			h["slot"] = fn.get_basename()
 			out.append(h)
 	out.sort_custom(func(a, b): return float(a.get("unix", 0)) > float(b.get("unix", 0)))
