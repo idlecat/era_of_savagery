@@ -32,7 +32,9 @@ fi
 branch="$(git rev-parse --abbrev-ref HEAD)"
 
 # Existing downloads must always come from the commit named by the release.
+existing=false
 if gh release view "$tag" >/dev/null 2>&1; then
+	existing=true
 	git fetch origin "refs/tags/$tag"
 	if [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$(git rev-parse HEAD)" ]]; then
 		echo "Check out the commit tagged $tag before replacing its downloads." >&2
@@ -41,12 +43,15 @@ if gh release view "$tag" >/dev/null 2>&1; then
 fi
 
 # 3. Stamp the version into both export presets.
-sed -i '' -E \
+presets=$(mktemp)
+trap 'rm -f "$presets"' EXIT
+sed -E \
 	-e "s/^(application\/(file|product)_version=)\".*\"/\1\"$ver.0\"/" \
 	-e "s/^(application\/(short_version|version)=)\".*\"/\1\"$ver\"/" \
-	export_presets.cfg
-if ! git diff --quiet export_presets.cfg; then
-	if gh release view "$tag" >/dev/null 2>&1; then echo "Tagged presets disagree with $tag" >&2; exit 1; fi
+	export_presets.cfg > "$presets"
+if ! cmp -s "$presets" export_presets.cfg; then
+	if "$existing"; then echo "Tagged presets disagree with $tag" >&2; exit 1; fi
+	cat "$presets" > export_presets.cfg
 	git commit -q -m "Release $tag" export_presets.cfg
 	echo "Committed version $ver in export_presets.cfg"
 fi
@@ -57,7 +62,7 @@ sha="$(git rev-parse HEAD)"
 tools/build.sh
 
 # 5. Publish.
-if gh release view "$tag" >/dev/null 2>&1; then
+if "$existing"; then
 	echo "Release $tag exists; replacing its files"
 	git fetch origin "refs/tags/$tag"
 	[[ "$(git rev-parse 'FETCH_HEAD^{commit}')" == "$sha" ]] || { echo "Release tag differs from build" >&2; exit 1; }
