@@ -730,7 +730,9 @@ tiger"; those follow from danger remembered, weighed and priced like everything 
    its kind of danger (a beast of a kind, a named clan's raiders) and to the beast that did
    it, if one. Marks near each other merge. A mark fades by half every few game days, so a
    place is feared for a while after an attack and forgotten if nothing more happens there.
-   The memory is the tribe's, shared by talk: everyone knows where someone was taken. What is
+   Each family remembers what it has seen or been told (§14.9): the family of the one struck
+   and the families of those who saw it know at once, the others when the news reaches them.
+   What is
    learned also spreads beyond the spot: out in the wild, away from the village, a share of
    every mark counts everywhere, because the tribe learns what a kind of danger does (a
    saber-tooth takes those alone in the wild), not only where it did it.
@@ -738,7 +740,7 @@ tiger"; those follow from danger remembered, weighed and priced like everything 
    what they could know: the marks, and a beast or band in plain sight. A saber-tooth
    creeping up unseen does not enter anyone's reckoning until it springs (§14.1).
 3. **Weighing an errand counts the danger, and company lowers it.** Choosing where to work,
-   a person adds the remembered danger of the place to the trip's cost, as if the place
+   a person adds the danger their family remembers of the place to the trip's cost, as if the place
    were further away. The danger counts much less where others are already working within
    call (company), and less for one in need (what the tribe lacks is fetched at more risk).
    For an errand that can wait, such as scouting, a place beyond a limit is too dangerous to
@@ -747,6 +749,8 @@ tiger"; those follow from danger remembered, weighed and priced like everything 
    when it can. So after attacks people stop
    wandering alone into the feared places and cluster with others where they do go; and
    since a stalker goes only for someone alone, clustering is what keeps them safe.
+   What the tribe decides together (rules 4 and 5) reads what is common talk: what the
+   families of most of the grown-ups have heard.
 4. **Safety gets a price from the losses.** Danger remembered round the village lowers the
    tribe's safety coverage. Watchtowers and walls are priced by safety's shortfall
    (§9), so mounting losses make them worth building.
@@ -775,6 +779,37 @@ repeat kills by the same saber-tooth 15 → 11, all its kills 39 → 36, tigers 
 (17 hunting parties, 9 of their beasts slain), all deaths 49 → 39, famine in 7 games → 4;
 the people at the end 243 → 233 (fewer births: safety costs hands). A game master can read
 the remembered danger (where, of what, how strong, the hunts called) and add or clear marks.
+
+### 14.9 Gossip: how news and ideas spread (designed)
+
+The tribe has no one mind. What it knows, each family knows for itself, from what its
+members saw and what they were told, and news travels from family to family by word of
+mouth, along the ties between people. This is the carrier for anything a family can learn
+from another: where people were attacked (§14.8) is the first kind of news; others (a rich
+find, a family's good name or ill fame, a new way of doing something) can ride the same
+rules later.
+
+1. **A family is the unit that knows.** What one member saw or heard, the whole family
+   knows, since they share a hearth. People of different families must meet to share it.
+2. **Witnesses know at once.** The family of the one it happened to, and the families of
+   everyone close enough to see it, know it from that moment.
+3. **News passes when people meet:** working near each other, eating at the same fire,
+   and above all chatting. Each meeting gives a chance for each piece of news one of them
+   has and the other lacks to pass, per second of the meeting: chats most, meals next,
+   working side by side least.
+4. **Trust follows the ties.** The chance grows with the bond between the two: kin and
+   close friends tell each other almost everything, strangers some of it, and rivals
+   nothing. So news runs fast through a tight-knit tribe and slowly through a split one, and
+   a family that keeps to itself hears late.
+5. **News lasts as long as what it tells.** A family forgets a danger when the danger has
+   faded from memory (§14.8); stale news isn't passed on.
+6. **What is common talk.** Choices the tribe makes together read what most families have
+   heard (the families of at least half the grown-ups), not what one family knows.
+
+**How we know it works:** after an attack, the share of grown-ups whose family knows of it
+should rise over hours to most of the tribe, faster where bonds are many and strong; a
+family's own choices should change only once it has heard. A game master can see who has
+heard what, and tell a family something.
 
 ---
 
