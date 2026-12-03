@@ -16,6 +16,8 @@
 ##     different policies and lands grow apart in structure, against seed-to-seed noise, and the
 ##     stylized-facts check, history's shapes in the games' daily samples; on CI each out of
 ##     band is a warning annotation, never a failure)
+##     The adaptation report (always): repeat kills by the same beast, news's time to common talk,
+##     news forgotten before it, hunts and beasts slain after one, against ADAPT_BANDS.
 ##     [--jobs=N] (games played at once, each in its own Godot process; default: the machine's cores.
 ##     Every game starts from its own seed in a fresh process, so the numbers don't depend on N;
 ##     --jobs=1 plays them one after another in this process)
@@ -299,6 +301,10 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 		"mult": sim.soc.tool_mult("food"), "makers": sim.living().filter(func(u): return u.career == "toolmaker").size()}
 	r["society"] = soc
 	r["families"] = _families(sim)
+	var dg: Dictionary = sim.danger.summary()
+	var sp: Dictionary = sim.gossip.spread_stats()
+	r["adapt"] = {"beast_kills": dg["beast_kills"], "repeat_kills": dg["repeat_kills"], "hunts": dg["hunts_called"], "hunted_slain": dg["hunted_slain"],
+		"news_secs": sim.gossip.spread_log.filter(func(h): return float(h["secs"]) >= 0.0).map(func(h): return float(h["secs"])), "news_n": int(sp["n"])}
 	_day_sample(sim, soc, daily)
 	r["daily"] = daily
 	r["structure"] = _structure(sim, daily, r)
@@ -453,6 +459,7 @@ func _report(rows: Array, pols: Array) -> void:
 		print("Skill sensitivity (hoarder vs feaster: min food + famine + near-miss gaps): %.2f%s" % [d, "  <- food decisions barely matter" if d < 0.15 else ""])
 	_calibration(rows)
 	_naturalness(rows, pols)
+	_adaptation(rows, pols)
 	_society_report(rows, pols)
 	if a.has("baseline"): _baseline(summ)
 	if a.has("emergence"):
@@ -754,6 +761,48 @@ func _naturalness(rows: Array, pols: Array) -> void:
 			var b: Array = NATURAL_BANDS[k]
 			parts.append("%s %.2f%s" % [k, v, "" if v >= b[0] and v <= b[1] else (" LOW" if v < b[0] else " HIGH")])
 		print("  %-8s %s" % [pid, ", ".join(parts)])
+
+## The adaptation report (docs/simulation.md §14.8, §14.9): does the tribe learn from what
+## strikes it, and does word of it get round? Per policy, over its games:
+##   repeat  the share of beasts' kills made by a beast that had killed before (what memory
+##           and the hunt can prevent; a first kill can't be foreseen)
+##   news_s  the median game seconds for news to become common talk where it happened
+##   never   the share of news forgotten before it became common talk
+## with the hunts called and the beasts slain after one. Out of band is a warning (CI
+## annotation), never a failure; n/a with fewer than ADAPT_MIN kills or pieces of news.
+const ADAPT_BANDS := {"repeat": [0.0, 0.45], "news_s": [0.0, 90.0], "never": [0.0, 0.5]}
+const ADAPT_MIN := 5
+func _adaptation(rows: Array, pols: Array) -> void:
+	print("\nAdaptation (remembered danger and gossip; bands in ADAPT_BANDS):")
+	for pid in pols:
+		var rs: Array = rows.filter(func(r): return r["policy"] == pid and r.has("adapt"))
+		if rs.is_empty(): continue
+		var kills := 0
+		var repeats := 0
+		var hunts := 0
+		var slain := 0
+		var secs: Array = []
+		var news := 0
+		for r in rs:
+			var x: Dictionary = r["adapt"]
+			kills += int(x["beast_kills"])
+			repeats += int(x["repeat_kills"])
+			hunts += int(x["hunts"])
+			slain += int(x["hunted_slain"])
+			secs.append_array(x["news_secs"])
+			news += int(x["news_n"])
+		secs.sort()
+		var vals := {"repeat": float(repeats) / kills if kills >= ADAPT_MIN else NAN,
+			"news_s": float(secs[secs.size() / 2]) if secs.size() >= ADAPT_MIN else NAN,
+			"never": float(news - secs.size()) / news if news >= ADAPT_MIN else NAN}
+		var parts: Array = []
+		for k in ADAPT_BANDS:
+			var v: float = vals[k]
+			var b: Array = ADAPT_BANDS[k]
+			var tag := "" if is_nan(v) or (v >= b[0] and v <= b[1]) else (" LOW" if v < b[0] else " HIGH")
+			parts.append("%s %s%s" % [k, _f(v), tag])
+			if tag != "": _warn("Adaptation", "%s %s is %s (band %s-%s)" % [pid, k, _f(v), b[0], b[1]])
+		print("  %-8s %s; beast kills %d (%d repeats), hunts %d, hunted beasts slain %d, news %d" % [pid, ", ".join(parts), kills, repeats, hunts, slain, news])
 
 # ------------------------------------------------------------ emergence (VISION.md §4, vision_plan phase 5)
 ## The needs whose share of the hands the emergence reports read (config/society.json jobs columns).

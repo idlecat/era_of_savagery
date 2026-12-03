@@ -35,6 +35,7 @@ var sim
 var news: Dictionary = {} # id -> {kind, t, at (Vector2.INF: no place), known: {family id: true}, share}
 var serial: int = 0 # for new ids (next_id())
 var spread_t: float = 0.0
+var spread_log: Array = [] # the last pieces of news that ended their spread: {kind, secs} (secs to common talk; -1 forgotten before)
 
 func _init(s) -> void:
 	sim = s
@@ -95,7 +96,20 @@ func common(id: String) -> bool:
 	return share(id) >= float(C["common_at"]) - 1e-6
 
 func forget(id: String) -> void:
+	if news.has(id) and not news[id].has("common_t"): _logged(news[id]["kind"], -1.0)
 	news.erase(id)
+
+func _logged(kind: String, secs: float) -> void:
+	spread_log.append({"kind": kind, "secs": snappedf(secs, 0.1)})
+	if spread_log.size() > int(C["keep_log"]): spread_log.pop_front()
+
+## How fast news became common talk, over the last ones that ended their spread: how many,
+## how many became common talk, the median seconds it took, and the share forgotten before.
+func spread_stats() -> Dictionary:
+	var secs: Array = spread_log.filter(func(h): return float(h["secs"]) >= 0.0).map(func(h): return float(h["secs"]))
+	secs.sort()
+	return {"n": spread_log.size(), "common": secs.size(), "median_secs": secs[secs.size() / 2] if not secs.is_empty() else -1.0,
+		"never": 0.0 if spread_log.is_empty() else float(spread_log.size() - secs.size()) / float(spread_log.size())}
 
 ## A branch family takes with it what the house it left knew.
 func inherit(from_fid: int, to_fid: int) -> void:
@@ -237,6 +251,9 @@ func _measure(id: String, made := {}) -> void:
 		n += int(grown[f])
 		if k.has(f): heard += int(grown[f])
 	news[id]["share"] = 1.0 if n == 0 else float(heard) / float(n)
+	if not news[id].has("common_t") and common(id):
+		news[id]["common_t"] = sim.time
+		_logged(news[id]["kind"], sim.time - float(news[id]["t"]))
 
 ## Who has heard what, for a game master: each piece of news, its kind, the families that know
 ## it and the share of the grown-ups they hold.
@@ -245,4 +262,4 @@ func summary() -> Dictionary:
 	for id in news:
 		var n: Dictionary = news[id]
 		out[id] = {"kind": n["kind"], "families": n["known"].keys(), "share": snappedf(float(n["share"]), 0.01)}
-	return {"on": on(), "news": out}
+	return {"on": on(), "news": out, "spread": spread_stats()}

@@ -845,9 +845,13 @@ tiger"; those follow from danger remembered, weighed and priced like everything 
 **How we know it works:** a beast's first kill cannot be foreseen, so the measure is what
 comes after it: the kills a beast makes after its first, and how many beasts are hunted
 down. In 20 seeded games of 12 days, with and without the memory and otherwise the same:
-repeat kills by the same saber-tooth 15 → 11, all its kills 39 → 36, tigers slain 57 → 70
-(17 hunting parties, 9 of their beasts slain), all deaths 49 → 39, famine in 7 games → 4;
-the people at the end 243 → 233 (fewer births: safety costs hands). A game master can read
+all the saber-tooths' kills 39 → 36, tigers slain 57 → 70 (17 hunting parties, 9 of their
+beasts slain), all deaths 49 → 39, famine in 7 games → 4; the people at the end 243 → 233
+(fewer births: safety costs hands). Repeat kills by the same beast were rare either way (4
+of 39 → 4 of 36): nearly every kill is a beast's first. (An earlier count of 15 → 11 pooled
+beasts of different games that shared an id.) The metrics' adaptation report keeps these
+numbers in view on every run (repeat share, news's time to common talk, hunts and beasts slain
+after one), with bands, so a change that breaks them is flagged. A game master can read
 the remembered danger (where, of what, how strong, the hunts called) and add or clear marks.
 
 ### 14.9 Gossip: how news and ideas spread (built)

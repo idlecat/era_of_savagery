@@ -6077,6 +6077,13 @@ func test_danger_adapts() -> void:
 	check(sent.all(func(o): return o.job.get("type", "") == "attack"), "the party follows it as it flees, rather than letting it go")
 	tiger.fleeing = false
 	check(Dg.summary()["marks"].size() == 1 and Dg.summary()["hunts"].size() == 1, "danger.summary() for a game master")
+	sim.damage_pred(tiger, tiger.hp + 1.0, sent[0], false)
+	check(Dg.hunted_slain == 1 and Dg.hunts.back()["slain"] and Dg.summary()["hunted_slain"] == 1, "a hunted beast slain is tallied")
+	var tiger2 = sim.spawn_predator(sim.dry_spot(spot + Vector2(-200, 0)))
+	var k0: int = Dg.summary()["beast_kills"]
+	Dg.note("killed", spot, tiger2, folk[5])
+	Dg.note("killed", spot, tiger2, folk[6])
+	check(Dg.summary()["beast_kills"] == k0 + 2 and Dg.repeat_kills() >= 1, "kills are tallied by beast, and the kills after its first are repeats")
 	sim.dispose()
 	# raids leave marks of the clan
 	sim = _new_sim()
@@ -6148,9 +6155,13 @@ func test_gossip() -> void:
 	check(branch.id != G.fam_id(a) and G.knows(branch.id, id), "a branch family takes what the house it left knew")
 	var sm: Dictionary = G.summary()
 	check(sm["news"].has(id) and sm["news"][id].has("share") and sim.danger.summary()["marks"][0].has("heard"), "gossip.summary() and danger.summary() tell who has heard what")
+	check(G.spread_stats()["common"] >= 1 and G.spread_log.back()["secs"] >= 0.0, "news that became common talk is logged with how long it took")
 	# forgetting goes with the danger
+	G.post("test:1", "test", [a])
 	sim.danger.clear()
+	G.forget("test:1")
 	check(G.news.is_empty(), "news lasts as long as what it tells")
+	check(G.spread_log.back()["secs"] < 0.0 and G.spread_stats()["never"] > 0.0, "news forgotten before it was common talk is logged as never")
 	sim.dispose()
 
 func test_spare_hands() -> void:

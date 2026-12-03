@@ -29,7 +29,10 @@ const Config = preload("res://scripts/config.gd")
 var C: Dictionary = Config.load_cfg("danger")
 var sim
 var marks: Array = [] # {at: Vector2, kind: String, beast: int (-1 none), w: float (at t), t: float, news: String (gossip id; "" known to all)}
-var hunts: Array = [] # {beast, t, hands, worth, cost}: the hunts called, for a game master and the tests
+var hunts: Array = [] # {beast, t, hands, worth, cost, slain}: the last hunts called, for a game master and the tests
+var kills: Dictionary = {} # beast id -> how many of ours it has killed (repeat_kills(): the kills after a beast's first)
+var hunts_n: int = 0 # hunting parties sent, all game
+var hunted_slain: int = 0 # beasts slain after a hunt was called on them, all game
 
 func _init(s) -> void:
 	sim = s
@@ -53,6 +56,7 @@ func note(what: String, at: Vector2, by, victim = null) -> void:
 	if not on(): return
 	var kind := kind_of(by)
 	if kind == "": return
+	if what == "killed" and by.clan == "": kills[by.id] = int(kills.get(by.id, 0)) + 1
 	add(kind, at, float(C["weights"].get(what, 0.0)), by.id if by.clan == "" else -1, sim.gossip.witnesses(at, [victim] if victim is E.Unit else []))
 
 ## Add `w` of danger of `kind` at `at` (merged with a mark of the same kind and beast within
@@ -204,10 +208,26 @@ func cull() -> Array:
 			u.job["hunt_until"] = sim.time + float(C["hunt"]["chase_secs"]) # (a hunting party tracks it even as it flees, for so long: sim's attack job)
 			sim.jobs_changed(u)
 			sent.append(u)
-		hunts.append({"beast": id, "t": sim.time, "hands": squad.size(), "worth": snappedf(worth, 0.01), "cost": snappedf(cost, 0.01)})
+		hunts.append({"beast": id, "t": sim.time, "hands": squad.size(), "worth": snappedf(worth, 0.01), "cost": snappedf(cost, 0.01), "slain": false})
+		hunts_n += 1
 		if hunts.size() > 20: hunts.pop_front()
 		sim.add_log(sim.tr(str(C["hunt"]["log"])) % sim.tr(p.name), "combat", squad)
 	return sent
+
+## A beast was slain (sim.damage_pred): the hunts called on it are marked slain.
+func slain(p: E.Predator) -> void:
+	var hit := false
+	for h in hunts:
+		if int(h["beast"]) == p.id and not h.get("slain", false):
+			h["slain"] = true
+			hit = true
+	if hit: hunted_slain += 1
+
+## The kills beasts made after their first: what remembering could have prevented.
+func repeat_kills() -> int:
+	var n := 0
+	for id in kills: n += maxi(0, int(kills[id]) - 1)
+	return n
 
 ## What a hand is worth elsewhere now: the best weight of the Steward's choices (soc.weights).
 func hand_worth() -> float:
@@ -218,10 +238,14 @@ func hand_worth() -> float:
 
 ## The remembered danger, for a game master: each mark (where, of what, of which beast, how
 ## strong now, its news and the share of the grown-ups who have heard it), the coverage round
-## the village, and the hunts called.
+## the village, the hunts called, and the game's tally: our people killed by beasts, the kills
+## after a beast's first (repeat_kills), hunting parties sent and beasts slain after one.
 func summary() -> Dictionary:
 	var out: Array = []
 	for m in marks:
 		var id: String = m.get("news", "")
 		out.append({"at": [snappedf((m["at"] as Vector2).x, 1.0), snappedf((m["at"] as Vector2).y, 1.0)], "kind": m["kind"], "beast": m["beast"], "w": snappedf(weight(m), 0.01), "news": id, "heard": snappedf(sim.gossip.share(id), 0.01)})
-	return {"marks": out, "coverage": snappedf(coverage(), 0.01), "hunts": hunts.duplicate(true)}
+	var by_beast := 0
+	for id in kills: by_beast += int(kills[id])
+	return {"marks": out, "coverage": snappedf(coverage(), 0.01), "hunts": hunts.duplicate(true),
+		"beast_kills": by_beast, "repeat_kills": repeat_kills(), "hunts_called": hunts_n, "hunted_slain": hunted_slain}

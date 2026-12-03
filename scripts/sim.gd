@@ -2993,6 +2993,7 @@ func damage_pred(p: E.Predator, dmg: float, u: E.Unit, crit: bool) -> void:
 	if battle.went_down(p): return # (in a battle with wounds on: down, not dead, battle.gd)
 	if p.hp <= 0 and not p.dead:
 		p.dead = true
+		danger.slain(p) # (a hunted man-eater is tallied: danger.gd)
 		battle.on_fall(p, u)
 		if u:
 			u.kills += 1
