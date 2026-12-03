@@ -39,6 +39,13 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           grep -q "^ALL PASSED" test-output.txt
 
+      - name: Isometric render order
+        run: |
+          ~/godot/godot --headless --path . --script res://tests/test_render_order.gd --quit-after 120 2>&1 | tee render-order.log
+          test "${PIPESTATUS[0]}" -eq 0
+          grep -q "^ALL PASSED" render-order.log
+          ! grep -E "SCRIPT ERROR|Parse Error" render-order.log
+
       - name: Balance canary (warns, never fails)
         continue-on-error: true
         run: ~/godot/godot --headless --path . --script res://tools/metrics.gd -- --runs=2 --days=8 --policies=steward,feaster --baseline=res://tests/balance_baseline.json
