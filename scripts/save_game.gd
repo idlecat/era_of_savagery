@@ -36,14 +36,15 @@ static func write(slot: String, sim, settings: Dictionary, extra := {}) -> Strin
 	var f := FileAccess.open_compressed(tmp, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null: return "Could not write the save (%d)" % FileAccess.get_open_error()
 	f.store_var(head)
+	var payload_start := f.get_position()
 	f.store_var(data)
+	var expected_size := f.get_position()
+	var wrote_payload := expected_size > payload_start and f.get_error() == OK
 	f.close()
 	var verify := FileAccess.open_compressed(tmp, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	var valid := false
 	if verify:
-		verify.get_var(false)
-		var restored = verify.get_var(false)
-		valid = restored is Dictionary and restored.has("sim") and verify.get_error() == OK
+		valid = wrote_payload and verify.get_length() == expected_size and verify.get_var(false) == head and verify.get_error() == OK
 		verify.close()
 	if not valid or DirAccess.rename_absolute(tmp, path) != OK:
 		DirAccess.remove_absolute(tmp)
@@ -97,10 +98,23 @@ static func slots() -> Array:
 		if not fn.ends_with(".sav"): continue
 		var f := FileAccess.open_compressed(path_of(fn.get_basename()), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 		if f == null: continue
-		var first = f.get_var(false)
+		# A legacy file contains a single length-prefixed Variant. Its JSON
+		# header can be read without deserializing the simulation.
+		var legacy := f.get_length() >= 4 and f.get_32() + 4 == f.get_length()
+		var sidecar := DIR.path_join(fn.get_basename() + ".json")
+		var h: Variant = null
+		if legacy and FileAccess.file_exists(sidecar):
+			h = JSON.parse_string(FileAccess.get_file_as_string(sidecar))
+		if not h is Dictionary or not h.has("day"):
+			f.seek(0)
+			var first = f.get_var(false)
+			if first is Dictionary: h = first.get("head") if legacy else first
+			if legacy and h is Dictionary and h.has("day"):
+				var cache := FileAccess.open(sidecar, FileAccess.WRITE)
+				if cache:
+					cache.store_string(JSON.stringify(h))
+					cache.close()
 		f.close()
-		if not first is Dictionary: continue
-		var h = first.get("head", first) # Legacy saves start with the whole payload.
 		if h is Dictionary and h.has("day"):
 			h["slot"] = fn.get_basename()
 			out.append(h)
