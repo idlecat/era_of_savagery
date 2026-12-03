@@ -101,6 +101,19 @@ func _run() -> void:
 	await process_frame
 	_check(not art.canvases.has("site_round_20_floor"), "completed building drops its construction floor")
 
+	world._process(0.0)
+	var flock_view := world.view
+	_check(world._bird_view == flock_view, "the first flock takes its route from the current view")
+	world.cam.position += Vector2(240, 120)
+	world.cam.zoom *= 0.75
+	world.cam.force_update_scroll()
+	world._process(1.0)
+	_check(world.view.get_center() != flock_view.get_center() and world.view.size != flock_view.size,
+		"the camera pans and zooms during the crossing")
+	_check(world._bird_view == flock_view, "panning and zooming preserve the flock's route over the map")
+	world._process(WorldView.BIRD_EVERY - 1.0)
+	_check(world._bird_view == world.view, "the next flock takes a new route from the current view")
+
 	world.free()
 	sim.dispose()
 	if failures == 0: print("ALL PASSED (render order)")

@@ -65,6 +65,10 @@ const GROUND_TEX := ["grass", "grass2", "meadow", "dry", "dirt", "forest", "road
 var wear_img: Image
 var wear_refresh := 0.0
 var view := Rect2() # visible canvas rect (iso space) for culling
+const BIRD_EVERY := 45.0 # seconds between flocks
+const BIRD_CROSS := 14.0 # how long a flock takes to cross
+var _bird_slot := -1
+var _bird_view := Rect2() # the projected map area the current flock flies across
 var fall_pan := Vector2() # screen px the land has slid by panning: falling rain and snow follow it
 var fall_cam := Vector2() # the camera centre fall_pan was last taken at
 ## Pictures (the HUD's achievement snapshots): no labels, bars, rings or popups. A snapshot is
@@ -417,7 +421,12 @@ func _process(delta: float) -> void:
 	var cc := cam.get_screen_center_position()
 	fall_pan -= (cc - fall_cam) * cam.zoom.x # the land moved this many px on screen
 	fall_cam = cc
-	view = Rect2(cam.get_screen_center_position() - vs / 2, vs).grow(140)
+	view = Rect2(cc - vs / 2, vs).grow(140)
+	var bird_slot := floori(t / BIRD_EVERY)
+	if bird_slot != _bird_slot:
+		# Pick the route once per flock, so camera movement moves the birds with the terrain.
+		_bird_slot = bird_slot
+		_bird_view = view
 	# Who moves, and which way they face, before the items are synced: a person's picture
 	# is drawn again when what it shows changes, and that is judged from these.
 	_frame_move_hold()
@@ -1473,13 +1482,13 @@ func _draw_ambient() -> void:
 				ci.draw_circle(at, 1.1 + _h(i, 15) * 0.8, Color(1.0, 0.98, 0.88, 0.45 * day_k))
 	if w in ["rain", "storm"]: return
 	# a flock: one crossing every BIRD_EVERY seconds, the slot's direction and height hashed
-	var slot := floori(t / BIRD_EVERY)
+	var slot := _bird_slot
 	var k := (t - slot * BIRD_EVERY) / BIRD_CROSS
 	if k > 1.0: return
 	var dir := Vector2(1, 0).rotated((_h(slot, 21) - 0.5) * 1.2)
 	if _h(slot, 22) > 0.5: dir = -dir
-	var mid := view.get_center() + Vector2(0, (_h(slot, 23) - 0.5) * view.size.y * 0.6)
-	var span := view.size.length() * 0.6
+	var mid := _bird_view.get_center() + Vector2(0, (_h(slot, 23) - 0.5) * _bird_view.size.y * 0.6)
+	var span := _bird_view.size.length() * 0.6
 	var lead := mid + dir * span * (k * 2.0 - 1.0)
 	var side := Vector2(-dir.y, dir.x)
 	var flock := 5 + int(_h(slot, 24) * 5)
@@ -1491,9 +1500,6 @@ func _draw_ambient() -> void:
 		var flap := sin(t * 11.0 + i * 1.9) * 3.0
 		var col := Color(0.12, 0.1, 0.09, 0.85 * day_k)
 		ci.draw_polyline(PackedVector2Array([at + Vector2(-8, -flap), at + Vector2(-3, 0.5), at + Vector2(0, 1.5), at + Vector2(3, 0.5), at + Vector2(8, -flap)]), col, 1.8)
-
-const BIRD_EVERY := 45.0 # seconds between flocks crossing the view
-const BIRD_CROSS := 14.0 # how long a flock takes to cross
 
 ## Lightning bolts and flashes, falling ash, the swollen spring river.
 func _draw_nature() -> void:
