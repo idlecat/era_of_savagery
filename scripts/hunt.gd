@@ -36,6 +36,7 @@ var bands := {}
 ## missiles in flight, for drawing: {"from", "to", "t", "life", "weapon"}
 var shots: Array = []
 var _notice_t := 0.0
+var pins := {} # a stalker's victim held down now (hunt.json stalk.pin): person id -> beast id
 
 func _init(s) -> void:
 	sim = s
@@ -188,6 +189,17 @@ func stalk_rules(kind: String) -> Dictionary:
 func hidden(p) -> bool:
 	return p.stalk_id >= 0 and not p.pounced and not p.spotted
 
+## Whether `u` is held down by a saber-tooth that sprang on them with nobody near (stalk.pin):
+## they can neither run nor strike back (sim.update_unit), and join no battle.
+func pinned(u) -> bool:
+	if not pins.has(u.id): return false
+	var p = sim.pred_by_id(int(pins[u.id]))
+	return p != null and not p.dead and p.pounced and p.stalk_id == u.id
+
+## Whether beast `p` is holding someone down (it joins no battle meanwhile).
+func pinning(p) -> bool:
+	return p.pounced and p.stalk_id >= 0 and int(pins.get(p.stalk_id, -1)) == p.id
+
 ## Whether a beast hunts by stealth now: a stalker not struck within turn_secs (a wounded one
 ## turns on whoever is near, by the plain rules).
 func lurks(p) -> bool:
@@ -227,8 +239,11 @@ func stalk(p: E.Predator, dt: float) -> bool:
 		if d > 20.0:
 			p.path = [u.pos]
 			sim.step_move(p, dt, p.spd * (float(st["pounce_speed"]) if p.ambush else 1.0))
-		if u.pos.distance_to(p.pos) <= 20.0 and p.cd <= 0.0:
-			sim.beast_bite(p, u, float(st["pounce_mult"]) if p.ambush else 1.0)
+		var close: bool = u.pos.distance_to(p.pos) <= 20.0
+		if close and bool(st.get("pin", false)) and _guards(p.pos, float(st.get("pin_r", st["alone_r"])), u) == 0: pins[u.id] = p.id # (nobody at hand: it holds them down)
+		else: pins.erase(u.id)
+		if close and p.cd <= 0.0:
+			sim.beast_bite(p, u, float(st["pounce_mult"]) if p.ambush else (float(st.get("pin_mult", 1.0)) if pinning(p) else 1.0))
 			p.ambush = false
 		return true
 	if u != null:
@@ -283,6 +298,7 @@ func _guards(at: Vector2, r: float, but) -> int:
 
 ## It lets its quarry be (and is seen again).
 func _drop(p: E.Predator) -> void:
+	if int(pins.get(p.stalk_id, -1)) == p.id: pins.erase(p.stalk_id)
 	p.stalk_id = -1
 	p.pounced = false
 	p.ambush = false

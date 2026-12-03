@@ -5953,16 +5953,38 @@ func test_tiger_stalks() -> void:
 		if lone.hp < lone.max_hp: break
 	check(sprung and lone.hp < lone.max_hp and not sim.hunt.hidden(tiger), "close enough, it springs and mauls them, and is seen")
 	check(sim.log_lines.any(func(l): return "sprang on" in String(l["text"])), "the spring is told in the chronicle")
+	for k in 3: sim.tick(0.05)
+	var held_at: Vector2 = lone.pos
+	var hp_held: float = lone.hp
+	var tiger_hp: float = tiger.hp
+	for k in 30: sim.tick(0.05)
+	check(sim.hunt.pinned(lone) and sim.hunt.pinning(tiger) and lone.pos.distance_to(held_at) < 1.0, "nobody near: it holds them down, and they can't run")
+	check(not sim.battle.has(lone) and not sim.battle.has(tiger) and tiger.hp == tiger_hp and lone.hp < hp_held, "pinned, they can't strike back, and it mauls them")
 	var helpers: Array = folk.slice(1, 3)
 	for h in helpers:
 		h.pos = sim.dry_spot(tiger.pos + Vector2(30, 20 * helpers.find(h)))
 		sim.set_job(h, {"type": "move", "to": h.pos, "hold": true})
 	for k in 4: sim.tick(0.05)
-	check(tiger.rest_t > 0.0 and tiger.prey_id < 0 and not tiger.pounced, "when others come it gives up")
+	check(tiger.rest_t > 0.0 and tiger.prey_id < 0 and not tiger.pounced and not sim.hunt.pinned(lone), "when others come it lets go and gives up")
 	var d0: float = tiger.pos.distance_to(lone.pos)
 	for k in 60: sim.tick(0.05)
 	check(tiger.pos.distance_to(lone.pos) > d0 + 40.0 and tiger.stalk_id < 0, "and slinks off, hunting nobody for a while")
 	check(sim.hunt.stalkers().size() == 1 and sim.hunt.stalkers()[0]["resting"] > 0.0, "hunt.stalkers() for a game master")
+	sim.dispose()
+	# alone, with nobody coming: it kills them
+	sim = _new_sim()
+	sim.predators.clear()
+	folk = sim.living().filter(func(u): return u.role == "")
+	for o in folk: sim.set_job(o, {"type": "move", "to": sim.dry_spot(D.VILLAGE), "hold": true})
+	lone = folk[0]
+	lone.pos = spot
+	sim.set_job(lone, {"type": "move", "to": spot, "hold": true})
+	tiger = sim.spawn_predator(lair)
+	for k in 1200:
+		sim.tick(0.05)
+		if lone.dead: break
+	for k in 4: sim.tick(0.05)
+	check(lone.dead and tiger.hp >= tiger.max_hp and tiger.rest_t > 0.0, "alone with nobody coming, the one it springs on dies, and it goes home sated (%d hp left)" % roundi(lone.hp))
 	sim.dispose()
 	# with company it leaves them be
 	sim = _new_sim()

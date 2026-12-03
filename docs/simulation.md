@@ -634,7 +634,9 @@ bedroll. Those under a longhouse's roof grow closer night by night.
   away from fires and groups, and leave after a kill or at dawn.
 - **Sabre-tooths** live in dens and raid the village every few days. A sabre-tooth hunts
   by stealth: it looks for someone alone (no grown-up near them, not by a fire, not
-  indoors), creeps up on them unseen and springs from close, its first blow harder. While
+  indoors), creeps up on them unseen and springs from close, its first blow harder. With
+  nobody at hand it holds them down: they can neither run nor strike back, and its bites
+  kill them in a few seconds unless someone comes to grips with it first. While
   it creeps, nobody knows it is there (no alarm, nobody steers clear, nobody is sent
   against it) unless a lookout has spotted it. It lets someone be once they are no longer
   alone, slinks off when two or more come while it mauls someone, and after a kill goes

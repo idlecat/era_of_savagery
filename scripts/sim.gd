@@ -1341,6 +1341,11 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 	if u.role == "envoy" and u.job.get("type", "") != "envoy" and u.resume_job.get("type", "") != "envoy":
 		u.role = "" # recalled: the mission is off
 		# In a battle the battle moves them while they step back, run, rally or leave the field (battle.gd)
+	if hunt.pinned(u): # (a saber-tooth sprang on them with nobody near and holds them down: they can neither run nor strike)
+		u.path = []
+		u.act = str(hunt.C["stalk"].get("pin_act", ""))
+		u.doing = ""
+		return
 	if battle.drive_unit(u, dt): return
 		# Self-defense or flight when attacked
 	if time - u.last_hit_t < float(RULES["defense"]["hit_secs"]) and u.attacker_id >= 0:

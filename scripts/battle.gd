@@ -587,10 +587,12 @@ func fighting(e) -> bool:
 		if e.dead or e.role == "child" or sim.in_hut(e): return false
 		struck = sim.time - e.last_hit_t < float(C["hit_secs"])
 		if guard.has(e.id) and sim.time < float(guard[e.id]) and not struck: return false
+		if sim.hunt.pinned(e): return false # (held down by a saber-tooth: hunt.gd's)
 		if sim.hunt.mustering(e) and not struck: return false # (a band still gathering against a saber-tooth: hunt.gd's, until it charges)
 		if struck and sim.hunt.would_flee(e, sim.pred_by_id(e.attacker_id)): return false # (alone and no match for it: runs to the others)
 		return e.job.get("type", "") == "attack" or struck or int(e.job.get("muster", -1)) >= 0 # (the War Chief's line, standing ready at its post)
 	if e.dead or e.fled or e.fleeing or not e.kind in C["fighters"]["predator_kinds"]: return false
+	if sim.hunt.pinning(e): return false # (a saber-tooth holding someone down: hunt.gd's)
 	struck = sim.time - e.hit_t < float(C["hit_secs"])
 	if guard.has(e.id) and sim.time < float(guard[e.id]) and not struck: return false
 	if e.clan == "": return e.prey_id >= 0 or struck # (a beast of a pack: hunting someone, or struck)

@@ -1472,6 +1472,15 @@ so it seldom killed). Being sated after a kill did not change the count: the kil
 different tigers or days. How deadly it should be is open; the knobs are `alone_r`, `crowd`,
 `pounce_mult`, the tiger's own numbers, and the lookouts that give it away.
 
+**The hold** (`stalk.pin`): a lone victim could stand and trade blows with the tiger nearly
+evenly (it lost ~5 health a blow to their ~6), so one helper tipped it and the tiger died: in 20
+staged springs on someone alone it killed 1. Now, with nobody within `pin_r` (45) of it, it
+holds them down (they neither run nor strike, and neither joins a battle) and bites ×`pin_mult`
+(3): alone with nobody coming they die in 2-5 s, every time; 11 of 17 springs killed, the other
+6 were reached by someone within ~4 s. Over the same 20 games of 12 days, deaths by a saber-tooth
+went from 12 to 30 (0.6 to 1.5 a game). The knobs: `pin_mult`, `pin_r`, and `sated_secs` (180,
+two game days: how soon it hunts again after a kill).
+
 ## 19. Build notes: a line strikes from its slots
 
 The knot of §16 came from the line's pick and walk: a fighter in a line went for any foe within
