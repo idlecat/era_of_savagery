@@ -238,6 +238,12 @@ Still designed: newcomers arriving as kin, absorbed clans keeping their families
   dead, kin always, the closer the deeper. Bonds carry news: kin and close friends tell each
   other almost everything, rivals nothing (§14.9). Hearing of someone's deed or quarrel
   shifts one's bond with them (§14.9 rule 8).
+- **Talk (designed):** people talk as they go about their day, not only when idle. Two
+  grown-ups a few steps apart (working side by side, eating, at the fire, at an idle act),
+  neither fighting, fleeing, asleep or indoors, may fall into a conversation: friends
+  sooner, strangers less often, rivals never. It lasts a few seconds while they stay close,
+  and their work goes on. When it ends their bond grows, or it turns into a quarrel. Seeking
+  someone out to talk, the idle act, remains.
 - **Speech:** people say short things as they live (over a meal, at work, in a chat, in
   grief, wary of a feared place), heard over their heads.
 
@@ -892,9 +898,10 @@ ill fame (rule 8) the second; others (a rich find) can ride the same rules later
 2. **Witnesses know at once.** The family of the one it happened to, and the families of
    everyone close enough to see it, know it from that moment.
 3. **News passes when people meet:** working near each other, eating at the same fire,
-   and above all chatting. Each meeting gives a chance for each piece of news one of them
-   has and the other lacks to pass, per second of the meeting: chats most, meals next,
-   working side by side least. In camp (off work at home: eating, idle, at an idle act) each
+   and above all talking (§6.3). Each meeting gives a chance for each piece of news one of
+   them has and the other lacks to pass, per second of the meeting: talk most, meals next,
+   working side by side least. A conversation is a private channel: while two talk, news
+   passes between them alone, and nobody near overhears it. In camp (off work at home: eating, idle, at an idle act) each
    person talks every second with someone else in camp, picked at random: this is where
    those who work apart hear each other. People of an outpost live, eat and work there, so
    its news reaches the village only with someone who passes, and the other way round.
