@@ -27,6 +27,7 @@ const Culture = preload("res://scripts/culture.gd")
 const Reactions = preload("res://scripts/reactions.gd")
 const Hunt = preload("res://scripts/hunt.gd")
 const Danger = preload("res://scripts/danger.gd")
+const Gossip = preload("res://scripts/gossip.gd")
 const Threat = preload("res://scripts/threat.gd")
 const Warfare = preload("res://scripts/warfare.gd")
 const Battle = preload("res://scripts/battle.gd")
@@ -143,6 +144,7 @@ var cult: Culture # the culture's events, tales and legendary people (culture.gd
 var react: Reactions # how people respond to quakes, fires, the hurt... (reactions.gd)
 var hunt: Hunt # how a band fights a dangerous beast: muster, charge together, ring it (hunt.gd)
 var danger: Danger # remembered danger: where beasts and raiders struck, weighed, priced and hunted down (danger.gd)
+var gossip: Gossip # what each family knows, and how news and ideas pass between people who meet (gossip.gd)
 var threat: Threat # how many hands a threat needs and which ones meet it (threat.gd)
 var war: Warfare # how a raid is fought on both sides: the war band's operation and our muster (warfare.gd)
 var battle: Battle # how a fight goes once the sides meet: sides, groups, cohesion, morale, rout and rally (battle.gd)
@@ -208,6 +210,7 @@ func _init() -> void:
 	react = Reactions.new(self)
 	hunt = Hunt.new(self)
 	danger = Danger.new(self)
+	gossip = Gossip.new(self)
 	threat = Threat.new(self)
 	war = Warfare.new(self)
 	battle = Battle.new(self)
@@ -1047,7 +1050,7 @@ func blow_clan_on_clan(a: E.Predator, t: E.Predator, dmg: float) -> void:
 func blow_on_unit(p: E.Predator, prey: E.Unit, dmg: float) -> void:
 	p.struck_t = time
 	hurt_unit(prey, dmg, p)
-	danger.note("struck", prey.pos, p) # (the tribe remembers where: danger.gd)
+	danger.note("struck", prey.pos, p, prey) # (the tribe remembers where: danger.gd)
 	react.trigger("attacked", {"victim": prey, "attacker": p, "at": prey.pos})
 	popup(prey.pos + Vector2(0, -20), tr("-%d") % roundi(dmg), Color("#ff8080"))
 
@@ -2945,7 +2948,7 @@ func note_gone() -> void:
 
 func kill_unit(u: E.Unit, killer) -> void:
 	director.note("death")
-	danger.note("killed", u.pos, killer)
+	danger.note("killed", u.pos, killer, u)
 	battle.on_fall(u, killer)
 	u.dead = true
 	note_gone() # (living() makes its list again)
@@ -3355,7 +3358,8 @@ func _tick(dt: float) -> void:
 	folk.update(dt)
 	challenges.update(dt)
 	life.update(dt)
-	if _cache_parts_on: _mark("reactions, folk, challenges, life")
+	gossip.update(dt)
+	if _cache_parts_on: _mark("reactions, folk, challenges, life, gossip")
 	careers.update(dt)
 	if _cache_parts_on: _mark("careers")
 	rivals.update(dt)

@@ -22,7 +22,7 @@
   "rot": 0.03
  },
  "knowledge": {
-  "_doc": "Knowledge spreads between people who spend time together (evo.update): every `every` seconds, someone who doesn't know a method the tribe has learns it from each knower within `reach` with `chance`. Fast enough that a camp learns a new method within moments at the fire: the society model's teaching (docs/society.md §14.11) is worth building only if this is slowed.",
+  "_doc": "Knowledge spreads between people who spend time together (evo.update): every `every` seconds, someone who doesn't know a method the tribe has learns it from each knower within `reach` with `chance` times the meeting's weight (gossip.gd weight(): the setting, a chat, a meal or just near, and the trust between them, 1 for strangers side by side; rivals never). Fast enough that a camp learns a new method within moments at the fire: the society model's teaching (docs/society.md §14.11) is worth building only if this is slowed.",
   "every": 2.0,
   "reach": 150,
   "chance": 0.2

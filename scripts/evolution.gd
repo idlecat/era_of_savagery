@@ -259,7 +259,7 @@ func update(dt: float) -> void:
 						if known.has(ki) and alive[ki].pos.distance_to(o.pos) < cell: near.append(ki)
 			near.sort()
 			for ki in near:
-				if randf() < float(ks_cfg["chance"]):
+				if randf() < minf(1.0, float(ks_cfg["chance"]) * sim.gossip.weight(o, alive[ki])): # (as news passes: the setting and the trust between them, gossip.gd)
 					knowers[id][o.id] = true
 					break
 	drift("martial", -0.004 * float(ks_cfg["every"])) # quiet days soften the tribe

@@ -780,7 +780,7 @@ repeat kills by the same saber-tooth 15 → 11, all its kills 39 → 36, tigers 
 the people at the end 243 → 233 (fewer births: safety costs hands). A game master can read
 the remembered danger (where, of what, how strong, the hunts called) and add or clear marks.
 
-### 14.9 Gossip: how news and ideas spread (designed)
+### 14.9 Gossip: how news and ideas spread (built)
 
 The tribe has no one mind. What it knows, each family knows for itself, from what its
 members saw and what they were told, and news travels from family to family by word of
@@ -796,7 +796,10 @@ rules later.
 3. **News passes when people meet:** working near each other, eating at the same fire,
    and above all chatting. Each meeting gives a chance for each piece of news one of them
    has and the other lacks to pass, per second of the meeting: chats most, meals next,
-   working side by side least.
+   working side by side least. In camp (off work at home: eating, idle, at an idle act) each
+   person talks every second with someone else in camp, picked at random: this is where
+   those who work apart hear each other. People of an outpost live, eat and work there, so
+   its news reaches the village only with someone who passes, and the other way round.
 4. **Trust follows the ties.** The chance grows with the bond between the two: kin and
    close friends tell each other almost everything, strangers some of it, and rivals
    nothing. So news runs fast through a tight-knit tribe and slowly through a split one, and
@@ -804,12 +807,24 @@ rules later.
 5. **News lasts as long as what it tells.** A family forgets a danger when the danger has
    faded from memory (§14.8); stale news isn't passed on.
 6. **What is common talk.** Choices the tribe makes together read what most families have
-   heard (the families of at least half the grown-ups), not what one family knows.
+   heard (the families of at least half the grown-ups it concerns: those whose home is the
+   settlement nearest where it happened), not what one family knows.
+7. **Ideas ride the same rule.** A method the tribe has learned passes from those who know it
+   to those who don't by the same meeting and the same trust (strangers side by side are the
+   measure; a rival teaches nothing), and a branch family takes what its house knew.
 
 **How we know it works:** after an attack, the share of grown-ups whose family knows of it
 should rise over hours to most of the tribe, faster where bonds are many and strong; a
-family's own choices should change only once it has heard. A game master can see who has
-heard what, and tell a family something.
+family's own choices should change only once it has heard. In 20 seeded games of 12 days,
+in the village half the grown-ups had heard of an attack a median of 35 s after it (a third
+of a day), three quarters after 56 s, all but the last few after a day and a half; at an
+outpost the news of its own attacks spread as fast, but it never reached the village without
+someone passing. Against a memory the whole tribe shared at once: the same deaths (39) and
+tiger kills (36), fewer hunting parties (8 against 17, a man-eater must first be common
+talk), and more people at the end (258 against 233: families that have not heard don't shy
+away from work). A family that hasn't heard doesn't fear the place, a rival never hears from a
+rival, and a close friend near them hears within seconds (test_gossip). A game master can see
+who has heard what (gossip and danger summaries) and tell a family something.
 
 ---
 

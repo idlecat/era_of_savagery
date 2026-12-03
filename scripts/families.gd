@@ -215,6 +215,7 @@ func split(u: E.Unit, take := true) -> E.Family:
 	var share := clampf(float(f.brought.get(u.id, 0.0)), 0.0, maxf(0.0, f.purse) * float(C["split"]["most"])) if take else 0.0
 	var b := found(u, "born")
 	b.parent_family = f.id
+	sim.gossip.inherit(f.id, b.id) # (a branch takes what the house knew)
 	f.purse -= share
 	f.brought[u.id] = float(f.brought.get(u.id, 0.0)) - share
 	b.purse = share

@@ -47,6 +47,7 @@ var _cache_kids := {} # parent id -> its living children (kin_of)
 var _cache_kids_t := -1.0
 var _cache_meal_fire := {} # fire id -> how many are eating there this meal (a _cache: rebuilt each meal time)
 var _cache_meal_slot := -1
+var _cache_met: Array = [] # [the workers, their pairs] of the last bonds' pass (gossip.gd reads it; [] before one)
 
 func _init(s) -> void:
 	sim = s
@@ -296,6 +297,7 @@ func _bond_tick(alive: Array, step: float) -> void:
 	for u in workers: working[u.id] = true
 	for u in alive: u.company = 0
 	var pairs := pairs_of(workers, near, working, max_near) # (pairs near each other, from the sim's grid: never everyone against everyone)
+	_cache_met = [workers, pairs] # (who met whom this second: gossip.gd passes news along the same pairs)
 	_apply_pairs(workers, pairs, b, step)
 
 ## The bonds' pass over the pairs found: company counted, bonds grown between those at the

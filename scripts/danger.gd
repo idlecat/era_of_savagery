@@ -4,8 +4,10 @@
 ## The tribe marks where a beast or a clan's raiders struck one of ours (`note()`, from
 ## sim.blow_on_unit and sim.kill_unit); a death marks the spot much more. A mark belongs to its
 ## kind of danger ("beast:tiger", "raid:<clan>") and to the beast that struck, if one; marks
-## near each other merge, and each fades by half every `half_days` game days. The memory is
-## the tribe's, shared by talk.
+## near each other merge, and each fades by half every `half_days` game days. Each mark is a
+## piece of news (gossip.gd): the family of the one struck and the families of those who saw it
+## know it at once, the others when word reaches them; a person weighs what their family
+## knows, and what the tribe decides together (safety's price, the hunt) reads common talk.
 ##
 ## It is read three ways, each through the rules the game already has:
 ## - weighing an errand (weigh.gd): `risk_at()` of a place, much less with company
@@ -26,7 +28,7 @@ const Config = preload("res://scripts/config.gd")
 
 var C: Dictionary = Config.load_cfg("danger")
 var sim
-var marks: Array = [] # {at: Vector2, kind: String, beast: int (-1 none), w: float (at t), t: float}
+var marks: Array = [] # {at: Vector2, kind: String, beast: int (-1 none), w: float (at t), t: float, news: String (gossip id; "" known to all)}
 var hunts: Array = [] # {beast, t, hands, worth, cost}: the hunts called, for a game master and the tests
 
 func _init(s) -> void:
@@ -45,16 +47,19 @@ func kind_of(by) -> String:
 func weight(m: Dictionary) -> float:
 	return float(m["w"]) * pow(0.5, (sim.time - float(m["t"])) / (float(C["half_days"]) * D.DAY_LEN))
 
-## Mark `at` for `what` ("struck", "killed": config weights) done by `by` (the striker).
-func note(what: String, at: Vector2, by) -> void:
+## Mark `at` for `what` ("struck", "killed": config weights) done by `by` (the striker) to
+## `victim`: their family and the families of those who saw it know at once (gossip.gd).
+func note(what: String, at: Vector2, by, victim = null) -> void:
 	if not on(): return
 	var kind := kind_of(by)
 	if kind == "": return
-	add(kind, at, float(C["weights"].get(what, 0.0)), by.id if by.clan == "" else -1)
+	add(kind, at, float(C["weights"].get(what, 0.0)), by.id if by.clan == "" else -1, sim.gossip.witnesses(at, [victim] if victim is E.Unit else []))
 
 ## Add `w` of danger of `kind` at `at` (merged with a mark of the same kind and beast within
-## merge_r). The operation a game master uses too (w is clamped to the config's max).
-func add(kind: String, at: Vector2, w: float, beast := -1) -> void:
+## merge_r), known at once by the families of `who` (null: by every family, as a game master's
+## mark is): news for those who live nearest (gossip.gd concerns()). The operation a game
+## master uses too (w is clamped to the config's max).
+func add(kind: String, at: Vector2, w: float, beast := -1, who = null) -> void:
 	if w <= 0.0 or kind == "": return
 	var mr := float(C["merge_r"])
 	for m in marks:
@@ -63,20 +68,40 @@ func add(kind: String, at: Vector2, w: float, beast := -1) -> void:
 			m["at"] = ((m["at"] as Vector2) * now + at * w) / (now + w) # (the mark moves toward the newer harm)
 			m["w"] = minf(now + w, float(C["max_w"]))
 			m["t"] = sim.time
+			if who is Array and m.get("news", "") != "": sim.gossip.post(m["news"], "danger", who, [], at) # (those who saw this one know it now)
 			return
-	marks.append({"at": at, "kind": kind, "beast": beast, "w": minf(w, float(C["max_w"])), "t": sim.time})
-	_prune()
+	var id := ""
+	if who is Array:
+		id = sim.gossip.next_id("danger")
+		sim.gossip.post(id, "danger", who, [], at)
+	marks.append({"at": at, "kind": kind, "beast": beast, "w": minf(w, float(C["max_w"])), "t": sim.time, "news": id})
+	prune()
 
 ## Forget marks of `kind` ("" every kind) within `r` of `at` (r < 0: everywhere).
 func clear(kind := "", at := Vector2.ZERO, r := -1.0) -> void:
-	marks = marks.filter(func(m): return not ((kind == "" or m["kind"] == kind) and (r < 0.0 or (m["at"] as Vector2).distance_to(at) < r)))
+	_keep(marks.filter(func(m): return not ((kind == "" or m["kind"] == kind) and (r < 0.0 or (m["at"] as Vector2).distance_to(at) < r))))
 
-func _prune() -> void:
+## Forget the faded marks, and the weakest past max_marks (their news with them).
+func prune() -> void:
 	var lo := float(C["min_w"])
-	marks = marks.filter(func(m): return weight(m) >= lo)
-	if marks.size() > int(C["max_marks"]):
-		marks.sort_custom(func(a, b): return weight(a) > weight(b))
-		marks.resize(int(C["max_marks"]))
+	var kept: Array = marks.filter(func(m): return weight(m) >= lo)
+	if kept.size() > int(C["max_marks"]):
+		kept.sort_custom(func(a, b): return weight(a) > weight(b))
+		kept.resize(int(C["max_marks"]))
+	_keep(kept)
+
+func _keep(kept: Array) -> void:
+	for m in marks:
+		if not m in kept and m.get("news", "") != "": sim.gossip.forget(m["news"]) # (news lasts as long as what it tells)
+	marks = kept
+
+## Whether family `fid` knows mark m: -2 everything (a game master's view), -1 common talk
+## (what the tribe decides together), else what that family has heard (gossip.gd).
+func known(m: Dictionary, fid: int) -> bool:
+	var id: String = m.get("news", "")
+	if fid == -2 or id == "": return true
+	if fid == -1: return sim.gossip.common(id)
+	return sim.gossip.knows(fid, id)
 
 ## Whether anything is remembered at all (cheap: weighing skips the rest when not).
 func any() -> bool:
@@ -86,10 +111,12 @@ func any() -> bool:
 ## out in the wild (beyond wild_r of the village) what the tribe has learned of the dangers
 ## there wherever they struck: spread.max x (1 - e^(-all the marks' weight / spread.w)), which
 ## never alone makes a place too dangerous (a saber-tooth takes those alone in the wild).
-func risk_at(p: Vector2) -> float:
+## Only the marks family `fid` knows (known(): -2 all of them, -1 common talk).
+func risk_at(p: Vector2, fid := -2) -> float:
 	var out := 0.0
 	var all := 0.0
 	for m in marks:
+		if not known(m, fid): continue
 		var r := _reach(String(m["kind"]))
 		var d: float = (m["at"] as Vector2).distance_to(p)
 		var w := weight(m)
@@ -112,29 +139,31 @@ func company(p: Vector2, but = null) -> int:
 ## The danger at p for one who would work there, company counted: risk / (1 + company_k x
 ## company), times `keep` (weigh.gd keep_mult: their temperament, and need, which makes them
 ## take more risk for what the tribe lacks).
+## What they know of it is what their family has heard (anyone: every mark).
 func felt_at(p: Vector2, who = null, keep := 1.0) -> float:
-	var r := risk_at(p)
+	var r := risk_at(p, sim.gossip.fam_id(who) if who is E.Unit else -2)
 	if r <= 0.0: return 0.0
 	return keep * r / (1.0 + float(C["company_k"]) * float(company(p, who)))
 
 ## Safety coverage against remembered danger round the village: 1 / (1 + home_k x the danger
-## remembered within home_r of it). society.gd folds it into safety's coverage.
+## remembered within home_r of it, of common talk). society.gd folds it into safety's coverage.
 func coverage() -> float:
 	if marks.is_empty(): return 1.0
 	var w := 0.0
 	var hr := float(C["home_r"])
 	for m in marks:
-		if (m["at"] as Vector2).distance_to(D.VILLAGE) < hr: w += weight(m)
+		if (m["at"] as Vector2).distance_to(D.VILLAGE) < hr and known(m, -1): w += weight(m)
 	return 1.0 / (1.0 + float(C["home_k"]) * w)
 
-## The danger remembered of one beast: the sum of its own marks.
-func of_beast(id: int) -> float:
+## The danger remembered of one beast: the sum of its own marks (fid as known()).
+func of_beast(id: int, fid := -2) -> float:
 	var w := 0.0
 	for m in marks:
-		if int(m["beast"]) == id: w += weight(m)
+		if int(m["beast"]) == id and known(m, fid): w += weight(m)
 	return w
 
-## The hunt (docs/simulation.md §14.8 rule 5): for every beast with marks of its own, the
+## The hunt (docs/simulation.md §14.8 rule 5): for every beast with marks of its own that are
+## common talk (gossip.gd), the
 ## losses averted (its danger x loss_per_w lives, at the tribe's value of a life) against
 ## the squad's time (hands, at least min_hands, x trip_days at what a hand is worth now: the best of the
 ## Steward's weights); when worth more, the squad is sent after it (War Chief or none). Only a beast
@@ -143,6 +172,7 @@ func of_beast(id: int) -> float:
 ## only with those whose trip there weighs safe (weigh.gd: the cold, a flood). Returns those sent.
 func cull() -> Array:
 	var sent: Array = []
+	prune()
 	if not on() or marks.is_empty() or sim.rest_time(): return sent # (no hunt sets out at night, as no work is handed out)
 	var seen := {}
 	for m in marks:
@@ -153,7 +183,8 @@ func cull() -> Array:
 		if p == null or p.dead or p.fled or not sim.threat.threatening(p) or sim.hunt.hidden(p): continue
 		if not sim.threat.engaged([p]).is_empty(): continue
 		if hunts.any(func(h): return int(h["beast"]) == id and sim.time - float(h["t"]) < float(C["hunt"]["retry_secs"])): continue # (a hunt that lost it: not again so soon)
-		var worth := float(sim.soc.S["values"]["mortality"]) * of_beast(id) * float(C["hunt"]["loss_per_w"])
+		var worth := float(sim.soc.S["values"]["mortality"]) * of_beast(id, -1) * float(C["hunt"]["loss_per_w"]) # (what is common talk of it)
+		if worth <= 0.0: continue
 		var pool: Array = sim.living().filter(func(u): return sim.threat.able(u, float(C["hunt"]["min_hp"])) and u.pos.distance_to(D.VILLAGE) < float(C["hunt"]["from_r"]) \
 			and sim.weigh.fits(sim.weigh.plan(u, "", "hunt"), p.pos)) # (the trip weighed: no hunt into a deadly cold or across a flood; over a ford otherwise, D.route)
 		var squad: Array = sim.threat.squad([p], pool)
@@ -186,9 +217,11 @@ func hand_worth() -> float:
 	return best
 
 ## The remembered danger, for a game master: each mark (where, of what, of which beast, how
-## strong now), the coverage round the village, and the hunts called.
+## strong now, its news and the share of the grown-ups who have heard it), the coverage round
+## the village, and the hunts called.
 func summary() -> Dictionary:
 	var out: Array = []
 	for m in marks:
-		out.append({"at": [snappedf((m["at"] as Vector2).x, 1.0), snappedf((m["at"] as Vector2).y, 1.0)], "kind": m["kind"], "beast": m["beast"], "w": snappedf(weight(m), 0.01)})
+		var id: String = m.get("news", "")
+		out.append({"at": [snappedf((m["at"] as Vector2).x, 1.0), snappedf((m["at"] as Vector2).y, 1.0)], "kind": m["kind"], "beast": m["beast"], "w": snappedf(weight(m), 0.01), "news": id, "heard": snappedf(sim.gossip.share(id), 0.01)})
 	return {"marks": out, "coverage": snappedf(coverage(), 0.01), "hunts": hunts.duplicate(true)}
