@@ -2554,7 +2554,7 @@ func _pennant(b: Vector2, h: float, seed_id: int) -> void:
 	ci.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(14 + sway, -3), tip + Vector2(12 + sway, 5)]), Color("#c0392b"))
 
 ## A family's own building shows it: a post by the door hung with a cloth of the family's
-## colour (the colour of their clothes, u.color), so whose home is whose reads at a glance.
+## colour (the colour its members wear: E.Family.color), so whose home is whose reads at a glance.
 ## Still, so the building's picture is drawn again only when it changes hands (_owner_sig).
 func _family_cloth(s) -> void:
 	if not s.built or not sim.ours(s): return
@@ -2565,7 +2565,7 @@ func _family_cloth(s) -> void:
 	_ell(b + Vector2(1, 0), 4, 1.6, SHADOW)
 	ci.draw_line(b, b - Vector2(0, 22), Color("#5a3a1e"), 2.0)
 	ci.draw_line(b - Vector2(4, 21), b - Vector2(-4, 21), Color("#5a3a1e"), 1.5)
-	var col := Color(o.color)
+	var col := Color(sim.soc.owner_of(s).color)
 	var top := b - Vector2(0, 20)
 	ci.draw_colored_polygon(PackedVector2Array([top + Vector2(-3.5, 0), top + Vector2(3.5, 0), top + Vector2(3.5, 10), top + Vector2(0, 8), top + Vector2(-3.5, 10)]), col)
 	ci.draw_polyline(PackedVector2Array([top + Vector2(-3.5, 0), top + Vector2(-3.5, 10), top + Vector2(0, 8), top + Vector2(3.5, 10), top + Vector2(3.5, 0)]), col.darkened(0.45), 1.0)

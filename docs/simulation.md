@@ -84,7 +84,7 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
 | Actor | What it is |
 |---|---|
 | **A person** | one human life: walks, works, fights, talks, feels. The only agent that acts in the world (§4) |
-| **A family** | owns the purse, goods and homes (built: `families.gd`). Every family has one member today; births into a family, splits and leaving together are designed, not built (§5) |
+| **A family** | owns the purse, goods and homes; is born into, splits, leaves together, wears one colour (built: `families.gd`, §5) |
 | **The tribe** | everyone of ours: its stores, its prices, its methods, its culture, its Council (§8, §11, §17) |
 | **A settlement** | the village and each outpost: its homes, fire, beds and people (§13) |
 | **A rival clan** | a society beyond the river, living by the same model at a coarser grain (§16) |
@@ -163,7 +163,7 @@ After a day they are counted lost and remembered by a name-stone.
 - **A trade in the blood.** A child who comes of age starts with a share of their parent's
   calling, so a potter's child leans to pottery but chooses by price like anyone else.
 
-**Built (steps 1 to 3 of families.md §6):**
+**Built (steps 1 to 4 of families.md §6):**
 - the family as an entity (`E.Family`, `sim.fam`) that owns the purse, the goods and the homes, with a ledger of what each member brought in, and old saves converted;
 - kin read through the family;
 - births into the parent's family, the parent drawn first from families with room at home;
@@ -171,7 +171,10 @@ After a day they are counted lost and remembered by a name-stone.
 - a family's end, its purse passing to its members' kin (else the public purse), told in the chronicle;
 - a share of the parent's calling on coming of age;
 - splits: a family with more members than beds in its own homes, and no home of its own being built or enlarged, loses a grown member to a branch, the worse their bond with the head the likelier;
-- despair: one member alone in despair founds a branch, while a family whose head or most of whose grown-ups are in despair asks to leave, and leaves together.
+- despair: one member alone in despair founds a branch, while a family whose head or most of whose grown-ups are in despair asks to leave, and leaves together;
+- the chieftain's questions: a big house's split (four or more) and an unclear heir (two claims within a margin) are dilemmas, routine matters a Steward decides by the rule;
+- a family's colour on its members' clothes and by its door, a branch a shade of its parent's; the sheet names a person's house, its head and the house it branched from, a Families panel lists the houses, and the chronicle names the house a child is born into;
+- for a game master: the story actions `family_split`, `found_family`, `join_family`, `family_head` and the condition `family`.
 
 Still designed: newcomers arriving as kin, absorbed clans keeping their families, and marriage. The end of a family passes its homes by the inheritance rule that already existed (kin of its last head, else a family living there, else the commons), not to an allied family, since alliances are not built.
 
@@ -415,7 +418,7 @@ Rules that follow from it:
 
 ## 10. Population
 
-### 10.1 Births (built; into families: designed)
+### 10.1 Births (built)
 
 - A child is born every 45 seconds for a small band, faster as there are more grown people
   (one more for every 8). Births happen only:
@@ -424,8 +427,8 @@ Rules that follow from it:
   - while the food horizon is secure.
 - Births run at half rate in winter and slower when the mood is low. Each birth costs food
   and lifts the mood.
-- The parent is a grown person where there is a bed. **Designed:** families whose own home
-  has room come first, and the child joins the parent's family (§5).
+- The parent is a grown person where there is a bed, drawn first from families whose own
+  home has room, and the child joins the parent's family and wears its colour (§5).
 
 ### 10.2 Newcomers (built)
 
@@ -878,7 +881,7 @@ own chance.
 - **The world:** no stock is ever negative; no one is in two places; a dead person never
   acts; an office and its title agree; every job is of a known kind.
 - **The books:** the food ledger balances.
-- **Families (designed):** every person belongs to exactly one family.
+- **Families:** every person belongs to exactly one family.
 - **Determinism:** the same seed and decisions give the same history at any speed, frame
   rate or core count.
 

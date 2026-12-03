@@ -144,8 +144,9 @@ class Family:
 	var parent_family: int = -1 # the family it split from (-1 none)
 	var founded_t: float = 0.0
 	var ended_t: float = -1.0 # when its last member died or left (-1: it lives)
-	var end_cause: String = "" # "died out", "left" ("" while it lives)
-	var history: Array = [] # [{t, what, ...}] short records: "head" (who), "inherited" (from), "ended"
+	var end_cause: String = "" # "died out", "left", "merged" (its last member taken into another family) ("" while it lives)
+	var history: Array = [] # [{t, what, ...}] short records: "head" (who), "inherited" (from), "ended", "split", "founded", "joined"
+	var color: Color = Color(0, 0, 0, 0) # the family's colour: its members' clothes and the cloth by its door (unset: transparent; families.colour_of())
 
 class Predator:
 	var id: int

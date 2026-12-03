@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -6947,6 +6947,7 @@ func test_families() -> void:
 	ft.brought[kin3[2].id] = 30.0
 	sp.fam.C = sp.fam.C.duplicate(true)
 	sp.fam.C["split"]["chance"] = 1.0
+	sp.fam.C["ask"]["split_min"] = 99 # (the plain rule: no question put to the chieftain)
 	check(sp.fam.living_members(ft).size() == 6 and sp.fam.beds_of(ft) == int(sp.fam.C["split"]["homeless_beds"]), "a homeless family of six is crowded")
 	var br: Array = sp.fam.splits()
 	check(br.size() == 1 and sp.fam.of(kin3[2]) == br[0] and br[0].parent_family == ft.id and br[0].origin == "born", "the one on worst terms with the head founds a branch")
@@ -6987,6 +6988,81 @@ func test_families() -> void:
 	var u3 = sim3.unit_by_id(u.id)
 	check(sim3.fam.list.size() == sim3.units.size() and sim3.units.all(func(x): return x.family_id == x.id), "an old save: each person founds a family of one")
 	check(sim3.soc.purse_of(u3) == 12.5 and float(sim3.fam.of(u3).goods.get("cloth", 0.0)) == 1.0, "taking their purse and goods with them")
+
+## Families step 4 (docs/families.md §6): colours, the chieftain's questions, the game master's verbs.
+func test_family_verbs() -> void:
+	var sp = _new_sim()
+	sp.fam.C = sp.fam.C.duplicate(true)
+	var grown: Array = sp.living().filter(func(x): return x.role == "")
+	var top = grown[0]
+	var ft = sp.fam.of(top)
+	check(ft.color == top.color, "a founder's family wears the founder's colour")
+	var kin: Array = []
+	for i in 5:
+		var k = sp.folk.make_child("Kin%d" % i, top)
+		sp.units.append(k)
+		k.role = ""
+		kin.append(k)
+	check(kin.all(func(k): return k.color == ft.color), "a child wears its family's colour")
+	# a big house's split is asked
+	sp.fam.C["split"]["chance"] = 1.0
+	sp.life.set_bond(kin[3], top, -80.0)
+	check(sp.fam.splits().is_empty() and sp.fam.pending == "family_split" and sp.fam.pending_vars.get("who", "") == "id:%d" % kin[3].id, "a big house asks before a member leaves it")
+	var view: Dictionary = sp.event_def("family_split")
+	check((view["options"] as Array).size() == 3 and tr(kin[3].name) in str(view["text"]), "the question names who would go (%s)" % view["text"])
+	sp.fam.pending = ""
+	sp.pending_event = "family_split"
+	sp.resolve_event("family_split", 0)
+	var br = sp.fam.of(kin[3])
+	check(br != ft and br.parent_family == ft.id and sp.fam.pending_vars.is_empty(), "letting them go founds the branch")
+	var dh := absf(br.color.h - ft.color.h)
+	check(br.color != ft.color and minf(dh, 1.0 - dh) < 0.1, "a branch wears a shade of its house's colour")
+	check(kin[3].color == br.color, "and its founder wears it")
+	var before: int = sp.fam.living_members(ft).size()
+	check(sp.fam.splits().size() == 1 and sp.fam.pending == "" and sp.fam.living_members(ft).size() == before - 1, "within ask.every_days the rule runs without asking")
+	sp.fam.C["split"]["chance"] = 0.0
+	# an unclear heir is asked
+	sp.fam.C["ask"]["heir_min"] = 2
+	sp.fam.asked_day = -1000
+	var ms: Array = sp.fam.living_members(ft)
+	for m in ms:
+		for k in m.skills: m.skills[k]["lv"] = 0
+		m.title = ""
+		m.career = ""
+	ms = ms.filter(func(m): return m != top)
+	sp.kill_unit(top, null)
+	sp.fam.settle_ended()
+	check(sp.fam.pending == "family_heir" and ft.head_id == ms[0].id and sp.fam.pending_vars.get("rival_who", "") == "id:%d" % ms[1].id, "an unclear heir is asked (%s)" % sp.fam.pending)
+	sp.fam.pending = ""
+	sp.pending_event = "family_heir"
+	sp.resolve_event("family_heir", 1)
+	check(ft.head_id == ms[1].id, "the chieftain may set the custom aside")
+	# the game master's verbs
+	var other = grown[1]
+	var fo = sp.fam.of(other)
+	sp.story.run([{"join_family": "id:%d" % other.id, "who": "id:%d" % ms[0].id}], null)
+	check(sp.fam.of(ms[0]) == fo and ms[0].color == fo.color and fo.history.any(func(h): return h["what"] == "joined"), "join_family takes someone into a house")
+	sp.story.run([{"family_head": true, "who": "id:%d" % ms[0].id}], null)
+	check(fo.head_id == ms[0].id, "family_head names who speaks for it")
+	fo.purse = 40.0
+	fo.brought[ms[0].id] = 20.0
+	sp.story.run([{"found_family": true, "who": "id:%d" % ms[0].id}], null)
+	var nf = sp.fam.of(ms[0])
+	check(nf != fo and nf.purse == 0.0 and fo.purse == 40.0 and fo.head_id == other.id, "found_family: a hearth of their own, taking nothing")
+	sp.story.run([{"found_family": true, "who": "id:%d" % ms[0].id}], null)
+	check(sp.fam.of(ms[0]) == nf, "one alone in their family stays as they are")
+	sp.story.run([{"family_split": true, "who": "all"}], null)
+	check(sp.fam.of(ms[1]) == ft, "family actions never take \"all\"")
+	# the condition
+	var sm: Dictionary = sp.fam.summary()
+	check(sp.story.holds({"family": {"living": sm["living"], "largest": 2, "branches": 1}}), "the family condition reads the families")
+	check(not sp.story.holds({"family": {"largest": 999}}) and not sp.story.holds({"family": {"bogus": 1}}) and not sp.story.holds({"family": "x"}), "an unmet, unknown or malformed family condition never holds")
+	check(sp.fam.ranked(1)[0].id == (sm["largest"] as Array)[0]["id"] and sm.has("asking"), "the families ranked for the HUD")
+	# a save from before colours: the founder's
+	var fz = sp.fam.of(other)
+	fz.color = Color(0, 0, 0, 0)
+	sp.fam.loaded()
+	check(fz.color == sp.unit_by_id(fz.founder_id).color, "an old save's families take their founders' colours")
 
 func test_merge_settlements() -> void:
 	print("\n== Settlements that grow together become one ==")
@@ -7637,6 +7713,7 @@ func test_battle_model() -> void:
 	check(r3["groups_ours"] >= 2, "our people stood as two groups (%d)" % r3["groups_ours"])
 	var r4: Dictionary = Bench.fight({"seed": 4, "mirror": true, "ours": 6, "theirs": 6, "their_leader": false, "formation": {"ours": "line", "clan": "line"}})
 	check(r4["ended"] and r4["errors"].is_empty(), "two clans' lines fight it out to an end with no breach (%s)" % [r4["errors"].slice(0, 3)])
+	check(r4["slot_n"] > 0 and float(r4["slot_off"]) / float(r4["slot_n"]) < 0.15, "a line strikes from its slots: the fronts stay fronts (%d of %d off their slot)" % [r4["slot_off"], r4["slot_n"]])
 
 func test_battle_melee() -> void:
 	print("\n== The melee of a battle: the blow contract, places round a foe, flanking, stagger, lines and slots ==")
@@ -8101,4 +8178,10 @@ func test_battle_wounds_and_packs() -> void:
 		var big = wolves[2]
 		check(not sd.is_empty() and (int(sd["commander"]) == big.id or not B.has(big)), "the biggest wolf leads the pack")
 		check(B.battles[0].get("duel", {}).is_empty(), "no champions with beasts")
+		var era0: int = sim.evo.era
+		sim.evo.era = 3
+		var og: Array = B.battles[0]["groups"].filter(func(g): return g["side"] == "ours")
+		check(B._all_foes_are(B.battles[0], "ours", "beasts") and not B._all_foes_are(B.battles[0], "ours", "band"), "a fight with a pack is against beasts only")
+		check(og.is_empty() or B._formation_for(B.battles[0], og[0]) == "swarm", "beasts are met as a crowd, not a line, whatever the age (formation_rules against)")
+		sim.evo.era = era0
 

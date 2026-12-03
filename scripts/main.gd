@@ -830,6 +830,12 @@ func _debug_shot(args: Dictionary) -> void:
 			world.focus_on(sim.D.VILLAGE + Vector2(0, 60))
 			if args.has("select"): world.select_only(sim.unit_by_name(args["select"])) # (--select=Name: a picked person)
 			if args.has("panel"): hud.open_settlements() # (--panel: the Settlements panel open)
+			if args.has("families"): # (--families: the people gathered into eight houses by the game master's verbs, one of them branched, and the Families panel open unless someone is picked)
+				var ppl: Array = sim.living().filter(func(u): return u.role != "child")
+				for i in range(8, ppl.size()): sim.story.run([{"join_family": "id:%d" % ppl[i % 8].id, "who": "id:%d" % ppl[i].id}], null)
+				if ppl.size() > 16: sim.story.run([{"family_split": true, "who": "id:%d" % ppl[16].id}], null)
+				if str(args.get("select", "")) == "branch" and ppl.size() > 16: world.select_only(ppl[16]) # (--select=branch: the one who branched off)
+				if not args.has("select"): hud.open_families()
 			if args.has("pick"): # (--pick=longhouse: a picked building, the camera on it)
 				for st in sim.structures:
 					if st.type == args["pick"] and st.built:

@@ -362,6 +362,43 @@ unchanged) and the metrics (where it should move).
 4. **The player and the game master.** The HUD's family view, chronicle names, story
    actions and conditions, the `split` and `heir` dilemmas in the shared format, and family
    colours.
+   *Built 2026-12-02* (`families.gd`, `story.gd`, `hud.gd open_families()`/`_family_line()`,
+   `config/dilemmas.json family_split`/`family_heir`, `families.json ask`/`colours`;
+   `test_family_verbs`). As built:
+   - Colours: `E.Family.color`. A founder's family takes the founder's colour; `join()`
+     dresses whoever joins in it, so a child wears its house's colour from birth (the
+     colour drawn at birth is still drawn, so the game's random numbers are unchanged); a
+     branch takes a shade of its parent's, hue and brightness turned by its id, and its
+     founder wears it. The cloth by a family's door reads the family's colour. Saves from
+     steps 1–3 give each family its founder's colour on loading.
+   - `family_split`: when the day's split falls on a house of at least `ask.split_min` (4)
+     living members, the chieftain is asked instead (let them go; give them a start, for
+     food; bid them stay, a bond with the head for their spirits). `family_heir`: when a
+     new head is chosen at a death in a house of at least `ask.heir_min` (3), and another
+     grown member's score is within `head.dispute_margin` (2) of theirs, the rule's heir
+     already speaks for it and the chieftain may keep them, name the rival, or let the
+     house divide. At most one question every `ask.every_days` (5) days. Both are routine
+     matters: a Steward keeps the rule (option 0). Without a Steward, the metrics'
+     policies that pick "first" keep the rule too; those that pick "last" let the house
+     divide or keep the member home.
+   - Story actions (`who`, never `all`): `family_split` (`split(u)`), `found_family`
+     (`split(u, false)`: taking nothing), `join_family` (`adopt()`: a history line and a
+     chronicle line), `family_head` (`set_head()`). One alone in their family stays as they
+     are. Condition `family`: `living`, `ended`, `largest`, `share`, `branches`, each "at
+     least". `summary()` adds `asking`; `row_of()` and `ranked()` serve the HUD.
+   - Measured, 4 seeds × 60 days with a Steward: 10 to 16 splits a game, and one split
+     question in all four games together; no heir question. Splits come mostly at three
+     members, before a house grows big, and with no ageing a head seldom dies. At the first
+     thresholds tried (6, 4, 1) there were none at all. Asking at three members would ask
+     at nearly every split; how often the player should hear of a house dividing is
+     open to tuning (`ask`). The balance canary did not move.
+   - A family whose last member is taken into another (adoption) ends as `"merged"`, not
+     told in the chronicle.
+   - The HUD: the sheet's family line (the house with its colour, how many live, who speaks
+     for it, the house it branched from; the members are on the Kin line already), a
+     Families button beside Settlements (the houses, largest first, at most 40, each with
+     Show), the home line and the building panel in the family's colour, and the chronicle
+     names the house a child is born into. `--demo=town --families [--select=branch]`.
 5. **Docs.** VISION.md §3, vision_plan D2, `society.md` §15.1, CLAUDE.md's `life` and
    `folk` descriptions.
 6. **Skills fade** (§4.9): independent of steps 1–5 and can come at any point. Metrics: the

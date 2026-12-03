@@ -889,6 +889,158 @@
    }
   ]
  },
+ "family_split": {
+  "_doc": "A big house is crowded and a member wants a hearth of their own (families.gd splits, config/families.json ask). Vars: person (who wants to go), house (the family's name), who (them). A routine matter: a Steward lets them go, as the rule would.",
+  "title": "A Hearth of Their Own",
+  "text": [
+   "The house of %s has grown too big for its roof. %s wants a hearth of their own, and the elders of the house say no.",
+   "house",
+   "person"
+  ],
+  "options": [
+   {
+    "label": "Let them go",
+    "desc": "They take what they brought into the house, and their young children.",
+    "do": [
+     {
+      "family_split": true,
+      "who": "$who"
+     }
+    ],
+    "result": [
+     "%s leaves the house of %s with what they brought.",
+     "person",
+     "house"
+    ]
+   },
+   {
+    "label": "Give them a start",
+    "desc": "The tribe adds a gift to what they take.",
+    "cost": {
+     "food": 15
+    },
+    "do": [
+     {
+      "family_split": true,
+      "who": "$who"
+     },
+     {
+      "morale": 20,
+      "who": "$who"
+     },
+     {
+      "mood": 1
+     }
+    ],
+    "result": [
+     "%s leaves the house of %s with the tribe's blessing.",
+     "person",
+     "house"
+    ]
+   },
+   {
+    "label": "Bid them stay",
+    "desc": "The house stays whole, and crowded.",
+    "do": [
+     {
+      "bond": 20,
+      "who": "$who",
+      "with": "$head_who"
+     },
+     {
+      "morale": -15,
+      "who": "$who"
+     }
+    ],
+    "result": [
+     "%s stays under the roof of the house of %s, for now.",
+     "person",
+     "house"
+    ]
+   }
+  ],
+  "routine": {
+   "prefer": [
+    0
+   ]
+  }
+ },
+ "family_heir": {
+  "_doc": "The head of a house has died and two of its members have an equal claim (families.gd _ask_heir, config/families.json head.dispute_margin, ask). Vars: person (the heir by the rule, already head), rival (the other claimant), house, who, rival_who. A routine matter: a Steward keeps the heir by the rule.",
+  "title": "Who Speaks for the House?",
+  "text": [
+   "The house of %s has lost its head. Both %s and %s claim to speak for it.",
+   "house",
+   "person",
+   "rival"
+  ],
+  "options": [
+   {
+    "label": [
+     "%s speaks for the house",
+     "person"
+    ],
+    "desc": "The one the house's custom names.",
+    "do": [
+     {
+      "bond": -15,
+      "who": "$rival_who",
+      "with": "$who"
+     }
+    ],
+    "result": [
+     "%s speaks for the house of %s. %s bows to it, unhappily.",
+     "person",
+     "house",
+     "rival"
+    ]
+   },
+   {
+    "label": [
+     "%s speaks for the house",
+     "rival"
+    ],
+    "desc": "Set the custom aside.",
+    "do": [
+     {
+      "family_head": true,
+      "who": "$rival_who"
+     },
+     {
+      "bond": -15,
+      "who": "$who",
+      "with": "$rival_who"
+     }
+    ],
+    "result": [
+     "%s speaks for the house of %s. %s bows to it, unhappily.",
+     "rival",
+     "house",
+     "person"
+    ]
+   },
+   {
+    "label": "Let the house divide",
+    "desc": "Each keeps a hearth of their own.",
+    "do": [
+     {
+      "family_split": true,
+      "who": "$rival_who"
+     }
+    ],
+    "result": [
+     "The house of %s divides: %s keeps a hearth of their own.",
+     "house",
+     "rival"
+    ]
+   }
+  ],
+  "routine": {
+   "prefer": [
+    0
+   ]
+  }
+ },
  "wanderers": {
   "_doc": "Wanderers ask to stay (life.gd _wanderers, rules.json migration wanderers). Vars: count (how many), half (half of them). A routine matter: with a Steward, it is the Steward's to decide.",
   "title": "Wanderers at the Fire",

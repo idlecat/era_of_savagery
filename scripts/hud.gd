@@ -457,6 +457,7 @@ func _build_top(root: Control) -> void:
 	h.add_child(_button("Wisdom & Culture", _open_tech, "T: what the tribe knows, how it is learning, and who it is becoming"))
 	h.add_child(_button("Legacy", _open_legacy, "The paths to victory: conquest, unity, wisdom and the city"))
 	h.add_child(_button("Settlements", open_settlements, "Our camp, villages, towns and city: their people, beds and what each still needs"))
+	h.add_child(_button("Families", open_families, "The tribe's houses: who speaks for each, how many they are, what they own, and which branched from which"))
 	h.add_child(_button("Achievements", open_achievements, "The tribe's inventions and everything it did first"))
 	if sim.cult.on(): h.add_child(_button("Heritage", open_heritage, "Your people's history and legends: tools, foods, people, happenings and folk tales"))
 	h.add_child(_button("LLM Settings", _open_settings))
@@ -1122,6 +1123,7 @@ func _refresh_left_content() -> void:
 	s += tr("[color=#e6b8ff]%s[/color] · Level %d\n") % [", ".join(trs), sim.unit_level(u)]
 	s += tr("HP %d/%d   Hunger %d%%\nATK %.1f   DEF %.1f   SPD %.2f   Kills %d\n") % [u.hp, u.max_hp, u.hunger, sim.unit_atk(u), sim.unit_def(u), u.spd, u.kills]
 	s += tr("[color=#b8a888]Now:[/color] %s\n") % I.act(u.act)
+	s += _family_line(u)
 	if sim.life.on and not u.dead:
 		s += tr("Spirits: %s (%d)   Weariness %d%%\n") % [sim.life.mood_word(u), roundi(u.morale), roundi(u.fatigue)]
 		var names := func(list: Array) -> String: return ", ".join(list.map(func(o): return _name_link(o.id, tr(o.name))))
@@ -1401,13 +1403,26 @@ func _selected_building():
 	if s == null: world.selected_struct = -1
 	return s
 
+## A person's family on their sheet: the house, its colour, how many live, who speaks for it, and
+## the house it branched from.
+func _family_line(u) -> String:
+	var f = sim.fam.of(u)
+	var t := tr("[color=#b8a888]Family:[/color] [color=#%s]■[/color] the house of %s") % [Color(f.color).to_html(false), _name_link(f.founder_id, tr(f.name))]
+	var ms: Array = sim.fam.living_members(f)
+	var h = sim.fam.head(f)
+	if ms.size() > 1 and h == u: t += tr(" · %d living, and they speak for it") % ms.size()
+	elif ms.size() > 1 and h != null: t += tr(" · %d living, %s speaks for it") % [ms.size(), _name_link(h.id, tr(h.name))]
+	var pf = sim.fam.by_id(f.parent_family) if f.parent_family >= 0 else null
+	if pf != null: t += tr(" · a branch of the house of %s") % _name_link(pf.founder_id, tr(pf.name))
+	return t + "\n"
+
 ## A person's home on their sheet: the one their family owns, or whose home they live in.
 func _home_line(u) -> String:
 	var own = sim.soc.home_owned(u)
 	var h = own if own != null else (sim.struct_by_id(u.home_id) if u.home_id >= 0 else null)
 	if h == null: return tr("[color=#b8a888]Home:[/color] none: they sleep by the fire or in the open\n")
 	var what: String = tr(D.STRUCTURES[h.type]["name"])
-	if own != null: return tr("[color=#b8a888]Home:[/color] [color=#%s]■[/color] their family's own %s\n") % [Color(u.color).to_html(false), what]
+	if own != null: return tr("[color=#b8a888]Home:[/color] [color=#%s]■[/color] their family's own %s\n") % [Color(sim.fam.of(u).color).to_html(false), what]
 	var o = sim.soc.owner_head(h)
 	if o != null: return tr("[color=#b8a888]Home:[/color] lodges in %s's %s\n") % [_name_link(o.id, tr(o.name)), what]
 	return tr("[color=#b8a888]Home:[/color] a %s of the tribe's\n") % what
@@ -1423,7 +1438,7 @@ func _refresh_building(s) -> void:
 	var t := "[font_size=20][color=#ffd36b]%s[/color][/font_size]\n" % tr(sd["name"])
 	if ours: t += "[color=#b8a888]%s[/color]\n" % (tr("In %s") % sim.settlement_name(sim.settlement_of(s.pos)))
 	var fam = sim.soc.owner_head(s) if ours else null
-	if fam != null: t += "[color=#%s]■[/color] [color=#ffe9a0]%s[/color]\n" % [Color(fam.color).to_html(false), tr("Belongs to %s's family") % _name_link(fam.id, tr(fam.name))]
+	if fam != null: t += "[color=#%s]■[/color] [color=#ffe9a0]%s[/color]\n" % [Color(sim.soc.owner_of(s).color).to_html(false), tr("Belongs to %s's family") % _name_link(fam.id, tr(fam.name))]
 	elif ours and sim.soc.is_private(s.type) and s.built: t += "[color=#8a7a60]%s[/color]\n" % tr("Nobody's own: the tribe's")
 	else:
 		var cl: Dictionary = sim.rivals.clans.get(s.owner.trim_prefix("rival:"), {})
@@ -2770,6 +2785,39 @@ func open_settlements() -> void:
 		var at: Vector2 = Vector2(p["at"][0], p["at"][1])
 		row.add_child(_button("Show", func(): _close_modal(); sim.paused = was_paused; world.focus_on(at)))
 		v.add_child(row)
+	v.add_child(_closer(_button("Close", func(): _close_modal(); sim.paused = was_paused)))
+
+## The tribe's families (fam.ranked()): the largest first, each with its colour, who speaks for
+## it, its members, purse and homes, and the house it branched from; Show looks at its head.
+func open_families() -> void:
+	var was_paused: bool = sim.paused
+	sim.paused = true
+	var sm: Dictionary = sim.fam.summary(1)
+	var v := _open_modal(tr("FAMILIES · Day %d") % sim.day(), 720)
+	var top: Array = sm["largest"]
+	var head := _rich(0, true)
+	head.text = tr("%d houses live, %d have ended. The largest holds %d%% of the people.") % [sm["living"], sm["ended"], roundi(100.0 * (float(top[0]["size"]) if not top.is_empty() else 0.0) / maxf(1.0, float(sm["people"])))]
+	v.add_child(head)
+	const SHOWN := 40
+	var fs: Array = sim.fam.ranked()
+	for f in fs.slice(0, SHOWN):
+		var r: Dictionary = sim.fam.row_of(f)
+		var row := HBoxContainer.new()
+		var t := _rich(0, true)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line := tr("[color=#%s]■[/color] [color=#ffd36b][b]The house of %s[/b][/color] — %d living, %s speaks for it") % [r["color"], tr(r["name"]), r["size"], tr(r["head"])]
+		var more: Array = []
+		if float(r["purse"]) >= 0.5: more.append(tr("purse %d") % roundi(float(r["purse"])))
+		if int(r["homes"]) > 0: more.append(tr("%d buildings of its own") % int(r["homes"]))
+		var pf = sim.fam.by_id(int(r["branch_of"])) if int(r["branch_of"]) >= 0 else null
+		if pf != null: more.append(tr("a branch of the house of %s") % tr(pf.name))
+		if not more.is_empty(): line += "\n[color=#a89878]" + ", ".join(more) + "[/color]"
+		t.text = line
+		row.add_child(t)
+		var hid: int = int(r["head_id"])
+		row.add_child(_button("Show", func(): _close_modal(); sim.paused = was_paused; _on_log_link("u%d" % hid)))
+		v.add_child(row)
+	if fs.size() > SHOWN: v.add_child(_label(tr("…and %d smaller houses.") % (fs.size() - SHOWN), 13, Color("#8a7a60")))
 	v.add_child(_closer(_button("Close", func(): _close_modal(); sim.paused = was_paused)))
 
 const FEAT_KINDS := {"invention": ["Invention", "#9ff0c8"], "wisdom": ["Wisdom", "#c8a8ff"], "find": ["Find", "#ffd36b"],

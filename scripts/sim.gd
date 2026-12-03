@@ -3445,7 +3445,9 @@ func _update_births(dt: float) -> void:
 			folk.lift(float(cb["mood"]))
 			units.append(u)
 			evo.on_birth(u)
-			add_log(tr("%s (%s) was born into the tribe.") % [tr(nm), tr(D.TRAITS[u.traits[0]]["name"])], "story", [u])
+			var bf: E.Family = fam.by_id(u.family_id) if u.parent_id >= 0 else null # (the house they are born into)
+			if bf != null: add_log(tr("%s (%s) was born into the house of %s.") % [tr(nm), tr(D.TRAITS[u.traits[0]]["name"]), tr(bf.name)], "story", [u])
+			else: add_log(tr("%s (%s) was born into the tribe.") % [tr(nm), tr(D.TRAITS[u.traits[0]]["name"])], "story", [u])
 			popup(u.pos + Vector2(0, -24), tr("%s is born!") % tr(nm), Color("#ffd6f0"), true)
 			react.trigger("birth", {"at": u.pos})
 	else:
@@ -4035,6 +4037,10 @@ func check_events() -> void:
 		var le: String = life.pending
 		life.pending = ""
 		_fire_event(le)
+	elif fam.pending != "": # a house divides, or its heir is unclear
+		var fe: String = fam.pending
+		fam.pending = ""
+		_fire_event(fe)
 
 var steward_routine := true # the Steward decides routine matters (dilemmas with "routine"); a player setting
 
@@ -4142,6 +4148,7 @@ func event_def(id: String) -> Dictionary:
 	if folk.owns_event(id): return folk.event_def(id)
 	if challenges.owns_event(id): return challenges.event_def(id)
 	if life.owns_event(id): return life.event_def(id)
+	if fam.owns_event(id): return fam.event_def(id)
 	if cult.owns_event(id): return cult.event_def(id)
 	if story.owns_event(id): return story.event_def(id)
 	if DILEMMAS.has(id): return story.dilemma_view(DILEMMAS[id], _dilemma_vars(id))
@@ -4258,6 +4265,10 @@ func resolve_event(id: String, idx: int) -> Dictionary:
 		var lt: String = life.resolve(id, idx)
 		add_log(lt, "story")
 		return {"text": lt, "open_contract": false}
+	if fam.owns_event(id):
+		var ft2: String = fam.resolve(id, idx)
+		add_log(ft2, "story")
+		return {"text": ft2, "open_contract": false}
 	if cult.owns_event(id):
 		var ct: String = cult.resolve(id, idx)
 		add_log(ct, "story")

@@ -11,6 +11,11 @@
 ## Step 3: a crowded family loses a member to a branch of their own (splits(), once a game
 ## day, config/families.json split); one member alone in despair founds a branch, while a
 ## family whose head or most of whose grown-ups are in despair leaves together (life.gd).
+## Step 4: the player and the game master. A family's colour is its members' clothes (a branch
+## takes a shade of its parent's); a crowded big house asks the chieftain before a member
+## leaves it (the `family_split` dilemma), and a house whose heir is unclear asks who speaks
+## for it (`family_heir`); story actions found_family, family_split, join_family and
+## family_head, and the condition `family` (holds()), are the verbs a game master uses.
 ##
 ## Families are founded in the order of sim.units by ensure() (at the start of every tick,
 ## and before any question about a person), so the founding order is the people's.
@@ -26,6 +31,9 @@ var sim
 var list: Array = [] # every family, ended ones too, in the order they were founded
 var _cache_by_id := {} # family id -> E.Family
 var _cache_seen := 0 # how many of sim.units ensure() has looked at
+var pending := "" # "family_split" / "family_heir": a family's question for the chieftain (sim.check_events)
+var pending_vars := {} # the dilemma's names: person, house, who (and rival, rival_who for an heir)
+var asked_day := -1000 # the day a family's question was last put
 
 func _init(s) -> void:
 	sim = s
@@ -52,6 +60,8 @@ func found(u: E.Unit, origin := "") -> E.Family:
 	f.members = [u.id]
 	f.origin = origin if origin != "" else ("newcomer" if u.epithet == "Newcomer" else "founder")
 	f.founded_t = sim.time
+	f.color = branch_colour(u.color, f.id) if f.origin == "born" else u.color # (a branch wears a shade of the house it came from)
+	if f.origin == "born": u.color = f.color
 	if u.dead: _end(f, u)
 	u.family_id = f.id
 	list.append(f)
@@ -63,6 +73,19 @@ func found(u: E.Unit, origin := "") -> E.Family:
 func loaded() -> void:
 	_cache_by_id = {}
 	_cache_seen = 0
+	for f in list: # (a save from before families had colours: the founder's)
+		if f.color.a > 0.0: continue
+		var fu = sim.unit_by_id(f.founder_id)
+		f.color = fu.color if fu != null else Color(0.7, 0.7, 0.7)
+
+## A branch's colour: a shade of its parent's (config/families.json colours), turned one way or
+## the other by the branch's id, so branches of one house read as kin and still apart.
+func branch_colour(c: Color, id: int) -> Color:
+	var cc: Dictionary = C["colours"]
+	var k := hash(id)
+	var dh := float(cc["hue"]) * (1.0 if k % 2 == 0 else -1.0)
+	var dv := float(cc["value"]) * (1.0 if (k / 2) % 2 == 0 else -1.0)
+	return Color.from_hsv(fposmod(c.h + dh, 1.0), c.s, clampf(c.v + dv, 0.25, 0.95))
 
 ## The family with this id (null: none).
 func by_id(id: int) -> E.Family:
@@ -163,16 +186,33 @@ func splits() -> Array:
 				who = u
 		if who == null: continue
 		var p := clampf(float(sc["chance"]) * float(mini(over, int(sc["max_over"]))) * wmax, 0.0, 1.0)
-		if randf() < p: out.append(split(who))
+		if randf() < p and not _ask_split(f, who, ms):
+			out.append(split(who))
 	return out
 
-## u leaves their family for a branch of their own, with their young children and what the
-## ledger says they brought (at most split.most of the purse). Returns the branch. The verb a
-## dilemma or a game master would use (step 4 gives it its story action).
-func split(u: E.Unit) -> E.Family:
+## A big house's split is the chieftain's question (the `family_split` dilemma, asked at most
+## once in ask.every_days, for a family of at least ask.split_min): true if it was put.
+func _ask_split(f: E.Family, u: E.Unit, ms: Array) -> bool:
+	if not _may_ask() or ms.size() < int(C["ask"]["split_min"]): return false
+	pending = "family_split"
+	var h := head(f)
+	pending_vars = {"person": sim.tr(u.name), "house": sim.tr(f.name), "who": "id:%d" % u.id, "head_who": "id:%d" % (h.id if h != null else -1)}
+	asked_day = sim.day()
+	return true
+
+## Whether a family's question may be put now (none waiting, the last ask.every_days ago).
+func _may_ask() -> bool:
+	return pending == "" and sim.day() - asked_day >= int(C["ask"]["every_days"]) and sim.DILEMMAS.has("family_split")
+
+## u leaves their family for a branch of their own, with their young children and (`take`) what
+## the ledger says they brought (at most split.most of the purse). Returns the branch; one
+## alone in their family stays as they are. The verb of the story actions family_split
+## (take) and found_family (nothing taken).
+func split(u: E.Unit, take := true) -> E.Family:
 	var f := of(u)
+	if living_members(f).size() <= 1: return f
 	var kids: Array = living_members(f).filter(func(m): return m.role == "child" and m.parent_id == u.id)
-	var share := clampf(float(f.brought.get(u.id, 0.0)), 0.0, maxf(0.0, f.purse) * float(C["split"]["most"]))
+	var share := clampf(float(f.brought.get(u.id, 0.0)), 0.0, maxf(0.0, f.purse) * float(C["split"]["most"])) if take else 0.0
 	var b := found(u, "born")
 	b.parent_family = f.id
 	f.purse -= share
@@ -207,39 +247,109 @@ func settle_ended() -> int:
 			n += 1
 			continue
 		var h = sim.unit_by_id(f.head_id)
-		if h == null or h.dead: succession(f, ms)
+		if h == null or h.dead: succession(f, ms, true)
 	return n
 
 ## The member who speaks for f after its head (config/families.json head): the grown member
 ## with the highest score, ties to who joined first; only children left, the first of them.
 func next_head(f: E.Family, ms: Array = []) -> E.Unit:
 	if ms.is_empty(): ms = living_members(f)
-	var hc: Dictionary = C["head"]
 	var best: E.Unit = null
 	var best_s := -INF
 	for u in ms:
 		if u.role == "child": continue
-		var sc := 0.0
-		for k in u.skills: sc += float(u.lv(k)) * float(hc["per_level"])
-		if u.title != "": sc += float(hc["office"])
-		if u.career != "": sc += float(hc["career"])
+		var sc := head_score(u)
 		if sc > best_s: # (strictly: a tie stays with who joined first)
 			best = u
 			best_s = sc
 	if best == null and not ms.is_empty(): best = ms[0]
 	return best
 
-## A new head for f (its head died or left).
-func succession(f: E.Family, ms: Array = []) -> E.Unit:
+## How fit u is to speak for their family (config/families.json head).
+func head_score(u: E.Unit) -> float:
+	var hc: Dictionary = C["head"]
+	var sc := 0.0
+	for k in u.skills: sc += float(u.lv(k)) * float(hc["per_level"])
+	if u.title != "": sc += float(hc["office"])
+	if u.career != "": sc += float(hc["career"])
+	return sc
+
+## A new head for f (its head died or left). With `ask`, an heir who is unclear (another
+## grown member within head.dispute_margin of the new head) is the chieftain's question.
+func succession(f: E.Family, ms: Array = [], ask := false) -> E.Unit:
+	if ms.is_empty(): ms = living_members(f)
 	var h := next_head(f, ms)
 	if h == null: return null
+	set_head(f, h)
+	if ask: _ask_heir(f, h, ms)
+	return h
+
+## h speaks for f from now on (the verb of the story action family_head).
+func set_head(f: E.Family, h: E.Unit) -> void:
+	if f == null or h == null or h.dead or h.family_id != f.id or f.head_id == h.id: return
 	f.head_id = h.id
 	f.history.append({"t": sim.time, "what": "head", "who": h.id})
-	return h
+
+## The `family_heir` dilemma, if another grown member's claim is close to the new head's and
+## the house has at least ask.heir_min members.
+func _ask_heir(f: E.Family, h: E.Unit, ms: Array) -> void:
+	if not _may_ask() or ms.size() < int(C["ask"]["heir_min"]): return
+	var hs := head_score(h)
+	var rival: E.Unit = null
+	var rs := -INF
+	for u in ms:
+		if u == h or u.role == "child": continue
+		var sc := head_score(u)
+		if sc > rs:
+			rival = u
+			rs = sc
+	if rival == null or hs - rs > float(C["head"]["dispute_margin"]): return
+	pending = "family_heir"
+	pending_vars = {"person": sim.tr(h.name), "rival": sim.tr(rival.name), "house": sim.tr(f.name), "who": "id:%d" % h.id, "rival_who": "id:%d" % rival.id}
+	asked_day = sim.day()
+
+# ------------------------------------------------------------ the chieftain's questions
+func owns_event(id: String) -> bool: return id in ["family_split", "family_heir"]
+
+func event_def(id: String) -> Dictionary:
+	return sim.story.dilemma_view(sim.DILEMMAS[id], pending_vars)
+
+func resolve(id: String, idx: int) -> String:
+	var r: Dictionary = sim.story.dilemma_choose(sim.DILEMMAS[id], idx, pending_vars)
+	pending_vars = {}
+	return r["text"]
+
+# ------------------------------------------------------------ for a game master
+## u joins the family of `to` (an adoption: the story action join_family), with a history line.
+func adopt(u: E.Unit, to: E.Unit) -> void:
+	if u == null or to == null or u.dead or to.dead: return
+	var f := of(to)
+	if u.family_id == f.id: return
+	var old := of(u)
+	join(u, f)
+	f.history.append({"t": sim.time, "what": "joined", "who": u.id, "from": old.id})
+	sim.add_log(sim.tr("%s is taken into the house of %s.") % [sim.tr(u.name), sim.tr(f.name)], "folk", [u])
+
+## Whether the condition `family` holds ({key: at least}): living (families), ended, largest
+## (the largest family's living members), share (the largest's share of the people, 0..1),
+## branches (living families split from another). An unknown key never holds.
+func holds(w: Dictionary) -> bool:
+	var live: Array = list.filter(func(f): return alive(f))
+	var have := {"living": float(live.size()), "ended": float(list.size() - live.size()), "largest": 0.0, "share": 0.0,
+		"branches": float(live.filter(func(f): return f.parent_family >= 0).size())}
+	var tot := 0
+	for f in live:
+		var n := living_members(f).size()
+		tot += n
+		have["largest"] = maxf(have["largest"], float(n))
+	have["share"] = have["largest"] / maxf(1.0, float(tot))
+	for k in w:
+		if not have.has(k) or float(have[k]) < float(w[k]): return false
+	return true
 
 func _end(f: E.Family, last: E.Unit) -> void:
 	f.ended_t = sim.time
-	f.end_cause = "left" if last != null and last.gone else "died out"
+	f.end_cause = "left" if last != null and last.gone else ("merged" if last != null and not last.dead else "died out") # (merged: its last member was taken into another family)
 	f.history.append({"t": sim.time, "what": "ended"})
 	var heir := heir_of(f)
 	if f.purse > 0.0:
@@ -248,7 +358,7 @@ func _end(f: E.Family, last: E.Unit) -> void:
 			heir.history.append({"t": sim.time, "what": "inherited", "from": f.id})
 		else: sim.soc.public_purse += f.purse
 		f.purse = 0.0
-	if f.members.size() < int(C["end"]["chronicle_min"]) or last == null: return
+	if f.members.size() < int(C["end"]["chronicle_min"]) or last == null or f.end_cause == "merged": return
 	var nm: String = sim.tr(f.name)
 	var line: String = (sim.tr("The house of %s has left the tribe.") if f.end_cause == "left" else sim.tr("The house of %s has died out.")) % nm
 	var hh = head(heir) if heir != null else null
@@ -281,6 +391,7 @@ func join(u: E.Unit, f: E.Family) -> void:
 			succession(old, rest)
 	u.family_id = f.id
 	if not u.id in f.members: f.members.append(u.id)
+	if f.color.a > 0.0: u.color = f.color # (they wear their family's colour)
 
 ## Who a child is born to, from the grown-ups who may be its parent (config/families.json
 ## births): a parent whose family's own home has a free bed is `room` times as likely.
@@ -333,10 +444,7 @@ func summary(top := 5) -> Dictionary:
 	var live: Array = list.filter(func(f): return alive(f))
 	var sizes := {}
 	for f in live: sizes[f.id] = living_members(f).size()
-	var row := func(f: E.Family) -> Dictionary:
-		var h := head(f)
-		return {"id": f.id, "name": f.name, "head": h.name if h != null else "", "size": int(sizes.get(f.id, 0)),
-			"purse": snappedf(f.purse, 0.1), "homes": sim.structures.filter(func(s): return s.household == f.id and s.built and sim.ours(s)).size(), "origin": f.origin}
+	var row := func(f: E.Family) -> Dictionary: return row_of(f, int(sizes.get(f.id, 0)))
 	var by_size: Array = live.duplicate()
 	by_size.sort_custom(func(a, b): return int(sizes[a.id]) > int(sizes[b.id]) or (int(sizes[a.id]) == int(sizes[b.id]) and a.id < b.id))
 	var by_purse: Array = live.duplicate()
@@ -345,7 +453,28 @@ func summary(top := 5) -> Dictionary:
 	for id in sizes: tot += int(sizes[id])
 	return {"living": live.size(), "ended": list.size() - live.size(), "people": tot,
 		"mean_size": float(tot) / maxf(1.0, float(live.size())),
-		"largest": by_size.slice(0, top).map(row), "richest": by_purse.slice(0, top).map(row)}
+		"largest": by_size.slice(0, top).map(row), "richest": by_purse.slice(0, top).map(row),
+		"asking": pending}
+
+## One family as a plain row: id, name, head (name and id), size, purse, homes, origin, the
+## family it split from, its colour.
+func row_of(f: E.Family, size := -1) -> Dictionary:
+	var h := head(f)
+	return {"id": f.id, "name": f.name, "head": h.name if h != null else "", "head_id": h.id if h != null else -1,
+		"size": size if size >= 0 else living_members(f).size(), "purse": snappedf(f.purse, 0.1),
+		"homes": homes_of(f).size(), "origin": f.origin, "branch_of": f.parent_family, "color": f.color.to_html(false)}
+
+## The homes and workshops f owns (built, ours).
+func homes_of(f: E.Family) -> Array:
+	return sim.our_built().filter(func(s): return s.household == f.id)
+
+## The living families, largest first (ties: the older), at most `top` (0: all): the HUD's list.
+func ranked(top := 0) -> Array:
+	var live: Array = list.filter(func(f): return alive(f))
+	var sizes := {}
+	for f in live: sizes[f.id] = living_members(f).size()
+	live.sort_custom(func(a, b): return int(sizes[a.id]) > int(sizes[b.id]) or (int(sizes[a.id]) == int(sizes[b.id]) and a.id < b.id))
+	return live if top <= 0 else live.slice(0, top)
 
 ## An old save made before families: each person founds a family of one, taking with them
 ## the purse and goods they held (`legacy`: unit -> {"purse", "goods"} as the save had them).

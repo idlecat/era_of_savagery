@@ -9,7 +9,8 @@
 ##         has happened: "flood", "eclipse", "eruption", "festival", "chosen", "era2"...),
 ##         culture {axis: value} (at least, or at most for a negative value),
 ##         told (tale id), joined (person id), happened (culture event id),
-##         career (someone living holds that career: config/careers.json)
+##         career (someone living holds that career: config/careers.json),
+##         family {living, ended, largest, share, branches: at least} (families.gd holds())
 ##   do:   {"event": id} a dilemma (sim.event_def), {"log": text, "kind", "arg": "plan"},
 ##         {"alert": text, "at", "level"}, {"spawn": "tiger"|"wolf", "at", "offsets"},
 ##         {"give": {res: n}} (negative takes), {"reveal": at, "r"}, {"flag": name},
@@ -22,7 +23,11 @@
 ##         {"prepare": {stat: mult}} (for the coming winter: hz.prepare), {"slaughter": n} (oxen, 0 = all),
 ##         {"ledger": kind, "clan"} (written into the clan's ledger: rivals.note),
 ##         {"wield": weapon id, "who"} ("" = their own choice), {"arms_xp": {weapon: n}, "who"} (sim.arms),
-##         {"career": career id, "who"} (named to it: careers.set_career; "" releases them)
+##         {"career": career id, "who"} (named to it: careers.set_career; "" releases them),
+##         {"family_split": true, "who"} (each leaves for a branch with what they brought and
+##         their young children), {"found_family": true, "who"} (the same, taking nothing),
+##         {"join_family": people spec, "who"} (taken into the family of the first named),
+##         {"family_head": true, "who"} (the first named speaks for their family) (families.gd)
 ## The culture system (culture.gd) runs its events and tales through holds() and run() too.
 ##
 ## Dilemmas share one data format, run by dilemma_view()/dilemma_choose() for culture
@@ -37,6 +42,7 @@
 extends RefCounted
 
 const D = preload("res://scripts/data.gd")
+const E = preload("res://scripts/entities.gd")
 
 var sim
 var triggers: Array = []
@@ -99,6 +105,7 @@ func holds(w: Dictionary) -> bool:
 	if w.has("outposts") and sim.contracts.list.filter(func(k): return k.kind == "settle" and k.status == "done").size() < int(w["outposts"]): return false
 	if w.has("flag") and not sim.flags.has(w["flag"]): return false
 	if w.has("career") and sim.careers.holders(str(w["career"])).is_empty(): return false
+	if w.has("family") and not sim.fam.holds(w["family"]): return false
 	if w.has("found") and not sim.landmarks.any(func(l): return l["id"] == w["found"] and l["found"]): return false
 	if w.has("met_any") and bool(w["met_any"]) != sim.rivals.clans.values().any(func(c): return c["met"]): return false
 	if w.has("met"):
@@ -155,7 +162,8 @@ const ACTIONS := ["event", "log", "arg", "kind", "alert", "at", "level", "spawn"
 	"mood", "devotion", "insight", "culture", "invent", "boon", "remember", "who", "impact", "xp", "panic", "weather",
 	"react", "feat", "tale", "join", "great_flood", "open", "hurt", "chosen", "festival", "births", "newcomers", "from", "guests",
 	"relation", "reason", "clan", "raid", "raid_delay_days", "vassal", "relation_min", "relation_max", "clear_treaties",
-	"grudge", "peace_days", "clan_pop", "clan_era", "absorb", "sound", "morale", "bond", "with", "say", "depart", "prepare", "slaughter", "ledger", "wield", "arms_xp", "merge", "career", "lay_out", "move_out", "share_out", "policy", "choice", "appoint", "battle_order", "battle_dials", "battle_preset"]
+	"grudge", "peace_days", "clan_pop", "clan_era", "absorb", "sound", "morale", "bond", "with", "say", "depart", "prepare", "slaughter", "ledger", "wield", "arms_xp", "merge", "career", "lay_out", "move_out", "share_out", "policy", "choice", "appoint", "battle_order", "battle_dials", "battle_preset",
+	"family_split", "found_family", "join_family", "family_head"]
 
 ## What each action key and condition key takes. Input from outside (a scenario, a config,
 ## a game master) is checked against these before it runs: an action with a value of the wrong
@@ -168,13 +176,14 @@ const ACTION_TYPES := {"event": "str", "log": "text", "arg": "str", "kind": "str
 	"hurt": "num", "chosen": "num", "festival": "dict", "births": "num", "guests": "num", "relation": "num", "reason": "text",
 	"clan": "str", "raid": "any", "raid_delay_days": "num", "vassal": "num", "relation_min": "num", "relation_max": "num",
 	"clear_treaties": "any", "grudge": "text", "peace_days": "num", "clan_pop": "num", "clan_era": "num", "absorb": "any", "sound": "str", "morale": "num", "bond": "num",
-	"with": "str", "say": "text", "depart": "any", "prepare": "nums", "slaughter": "num", "ledger": "str", "wield": "str", "arms_xp": "nums", "merge": "any", "career": "str", "newcomers": "any", "from": "str", "lay_out": "str", "move_out": "num", "share_out": "num", "policy": "str", "choice": "str", "appoint": "str", "battle_order": "str", "battle_dials": "nums", "battle_preset": "str"}
+	"with": "str", "say": "text", "depart": "any", "prepare": "nums", "slaughter": "num", "ledger": "str", "wield": "str", "arms_xp": "nums", "merge": "any", "career": "str", "newcomers": "any", "from": "str", "lay_out": "str", "move_out": "num", "share_out": "num", "policy": "str", "choice": "str", "appoint": "str", "battle_order": "str", "battle_dials": "nums", "battle_preset": "str",
+	"family_split": "any", "found_family": "any", "join_family": "str", "family_head": "any"}
 const COND_TYPES := {"contract": "any", "time": "num", "day": "num", "pop": "num", "flag": "str", "found": "str", "met_any": "bool",
 	"met": "str", "tech": "str", "invention": "str", "find": "str", "era": "num", "season": "str", "built": "str", "devotion": "num",
 	"mood": "num", "food_frac": "num", "homeless": "num", "village_full": "num", "beds_free_below": "any", "wood": "num", "fewer": "counts", "deaths": "num", "culture": "nums",
 	"after": "str", "told": "str", "joined": "str", "happened": "str", "oxen": "num", "friend_any": "bool", "outposts": "num", "pop_below": "num", "career": "str", "can_settle": "bool", "store_below": "any",
 	"standard": "num", "wealth": "num", "output": "num", "level": "str",
-	"short": "nums", "gini": "num", "keep_below": "num", "civic_below": "num", "policy": "dict", "vacant": "str"}
+	"short": "nums", "gini": "num", "keep_below": "num", "civic_below": "num", "policy": "dict", "vacant": "str", "family": "nums"}
 
 static func _num_ok(v) -> bool:
 	return (v is int or v is float) and not is_nan(float(v)) and absf(float(v)) <= 1e6
@@ -319,6 +328,7 @@ func run(actions: Array, c, vars: Dictionary = {}) -> void:
 			for u in people(a.get("who", ""), vars):
 				if str(a["career"]) == "": sim.careers.release(u.id)
 				else: sim.careers.set_career(u.id, str(a["career"]))
+		_family_actions(a, vars)
 		if a.has("arms_xp"):
 			for u in people(a.get("who", "all"), vars):
 				for k in a["arms_xp"]: sim.arms.practice(u, str(k), float(a["arms_xp"][k]))
@@ -365,6 +375,24 @@ func run(actions: Array, c, vars: Dictionary = {}) -> void:
 		if a.has("battle_preset"): sim.battle.preset(str(a["battle_preset"]))
 		if a.has("tale") and sim.cult: sim.cult.tell(a["tale"])
 		if a.has("join") and sim.cult: sim.cult.join(a["join"])
+
+## Actions on families (families.gd), for the people named by "who" (never "all": a family's
+## matters are one person's or a few named).
+func _family_actions(a: Dictionary, vars: Dictionary) -> void:
+	if not (a.has("family_split") or a.has("found_family") or a.has("join_family") or a.has("family_head")): return
+	var w := str(a.get("who", ""))
+	if w == "" or w == "all": return
+	var ppl: Array = people(w, vars)
+	if a.has("family_split") or a.has("found_family"):
+		for u in ppl: sim.fam.split(u, a.has("family_split"))
+	if a.has("join_family"):
+		var to: Array = people(str(a["join_family"]), vars) if str(a["join_family"]) not in ["", "all"] else []
+		if not to.is_empty():
+			for u in ppl:
+				if u != to[0]: sim.fam.adopt(u, to[0])
+	if a.has("family_head") and not ppl.is_empty():
+		var u: E.Unit = ppl[0]
+		sim.fam.set_head(sim.fam.of(u), u)
 
 ## Actions on a rival clan: vars[a.clan] ("clan" by default) is its id.
 func _clan_actions(a: Dictionary, vars: Dictionary) -> void:
