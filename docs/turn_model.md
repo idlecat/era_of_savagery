@@ -659,3 +659,19 @@ On the same Bench.prepare towns, alternating three writes per implementation
 with the headless editor binary, median synchronous write times fell from
 203 to 112 ms (300 people) and 468 to 269 ms (1,000). The encoded payloads
 were byte-identical in both comparisons. Saving still blocks a frame.
+
+### 8.10 Terrain wear texture refresh (2026-12-03)
+
+The world rebuilds its road and foot-wear texture once a second. The refresh
+now fills the common ground colour in native code, reads wear from a local
+packed array, and looks up each configured road appearance once per refresh.
+On The Ford, 100 headless editor refreshes with photographic ground averaged
+7.86 → 3.90 ms per call with every twentieth cell populated, and 26.83 →
+6.64 ms with every cell populated (a stress case). The old and new RGBA
+buffers matched byte for byte in both cases and with fallback ground.
+
+A separate resolution check on the 300-person release benchmark at
+5a40910 gave median frame times of 19.6 and 19.8 ms at 1280×720 and 19.8
+and 24.7 ms at 640×360. Reducing the window size gave no consistent gain
+in those runs. The texture measurements quantify a periodic CPU cost;
+they do not establish a change in sustained FPS.
