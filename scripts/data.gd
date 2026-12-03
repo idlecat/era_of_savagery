@@ -75,6 +75,7 @@ static var _sr := PackedInt32Array() # river of each segment
 static var _gw := 0
 static var _gh := 0
 static var _gseg := PackedInt32Array() # nearest segment per cell (-1: no river in reach)
+static var _river_cells := PackedByteArray() # 0 dry, 1 submerged, 2 check the bank geometry
 static var _greg := PackedInt32Array() # region per cell (-1: deep water)
 
 ## Lay the rivers and fords (ford points are on a river centreline) and work out the regions.
@@ -111,6 +112,13 @@ static func set_water(rivers: Array, ford_pts: Array) -> void:
 				if d < best[i] and d < REACH + GRID:
 					best[i] = d
 					_gseg[i] = s
+	# Distance to a segment changes by at most half a cell diagonal from
+	# centre to corner. Keep a full cell of margin for boundary queries.
+	_river_cells.resize(best.size())
+	for i in best.size():
+		if best[i] > RIVER_HALF + GRID: _river_cells[i] = 0
+		elif best[i] < RIVER_HALF - GRID: _river_cells[i] = 1
+		else: _river_cells[i] = 2
 	FORDS = []
 	for fp in ford_pts:
 		var info := river_info(fp)
@@ -208,6 +216,11 @@ static func nearest_river_point(p: Vector2) -> Vector2:
 	return out
 
 static func in_river(p: Vector2) -> bool:
+	if p.x >= 0 and p.x < W and p.y >= 0 and p.y < H and _gw > 0:
+		var cell := int(p.y / GRID) * _gw + int(p.x / GRID)
+		if cell < _river_cells.size():
+			var state := _river_cells[cell]
+			if state != 2: return state == 1
 	return river_dist(p) < RIVER_HALF
 
 ## The ford p stands on, or -1.

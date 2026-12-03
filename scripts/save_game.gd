@@ -152,7 +152,7 @@ static func _saved(name: String) -> bool:
 	return name != name.to_upper() and not name.begins_with("_cache") # (lookup tables rebuild themselves)
 
 static func encode(root: Object) -> Dictionary:
-	var ctx := {"ids": {}, "classes": _classes()}
+	var ctx := {"ids": {}, "classes": _classes(), "fields": {}}
 	return _enc(root, ctx)
 
 static func _enc(v, ctx: Dictionary):
@@ -165,9 +165,15 @@ static func _enc(v, ctx: Dictionary):
 			var id: int = ctx["ids"].size()
 			ctx["ids"][v] = id
 			var out := {"__cls": cn, "__id": id}
-			for p in v.get_property_list():
-				if p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and _saved(p["name"]):
-					out[p["name"]] = _enc(v.get(p["name"]), ctx)
+			# Keep declaration order: the first visit to an entity assigns its reference ID.
+			if not ctx["fields"].has(cn):
+				var fields: Array[String] = []
+				for p in v.get_property_list():
+					if p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and _saved(p["name"]):
+						fields.append(p["name"])
+				ctx["fields"][cn] = fields
+			for field in ctx["fields"][cn]:
+				out[field] = _enc(v.get(field), ctx)
 			return out
 		TYPE_DICTIONARY:
 			var d := {}

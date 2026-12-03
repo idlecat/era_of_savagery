@@ -599,16 +599,22 @@ func _ground_photos(gm: ShaderMaterial) -> void:
 func _refresh_wear() -> void:
 	var n: int = sim.wear_w * sim.wear_h
 	if n == 0: return
-	var data := PackedByteArray()
-	data.resize(n * 4)
-	var lv: PackedByteArray = sim.roads.level
-	var has_roads: bool = photo_ground and lv.size() == n
+	# Fill untouched cells in native code. Most of a map has neither a road
+	# nor enough foot traffic to show through the grass.
+	var base := Image.create(sim.wear_w, sim.wear_h, false, Image.FORMAT_RGBA8)
+	base.fill(Color8(0 if photo_ground else 120, 98, 66, 0))
+	var data := base.get_data()
+	var wear: PackedFloat32Array = sim.wear
+	var levels: PackedByteArray = sim.roads.level
+	var looks := PackedInt32Array([0])
+	if photo_ground and levels.size() == n:
+		for road in sim.roads.defs(): looks.append(int(road.get("look", 0)))
 	for k in n:
-		var w: float = sim.wear[k]
-		var look: int = int(sim.roads.def_of(lv[k]).get("look", 0)) if has_roads and lv[k] > 0 else 0
-		data[k * 4] = look * 80 if photo_ground else 120 # (the photo ground reads the road's look from red)
-		data[k * 4 + 1] = 98
-		data[k * 4 + 2] = 66
+		var look := 0
+		if looks.size() > 1 and levels[k] < looks.size(): look = looks[levels[k]]
+		var w := wear[k]
+		if w <= 0.12 and look == 0: continue
+		if photo_ground: data[k * 4] = look * 80
 		data[k * 4 + 3] = int(clampf(maxf((w - 0.12) * 1.1, 0.5 if look == 1 else 0.0), 0.0, 0.62) * 255)
 	wear_img = Image.create_from_data(sim.wear_w, sim.wear_h, false, Image.FORMAT_RGBA8, data) # (a new image each time, as the fog's)
 	wear_tex.update(wear_img)
