@@ -717,6 +717,51 @@ switch, off by default and on with the skirmish and heroic presets. Wolf packs a
 as battles. Since then, so is the tiger once a band has closed with it (§14.5). See
 the [battle phases](battle.md#9-phases).
 
+### 14.8 Remembered danger: how the people adapt (designed)
+
+Without this, the tenth person a saber-tooth takes at the berry patch changes nothing that
+the first did not: people keep going out alone to the same places, and the tribe never
+deals with the beast. The same holds for a clan that raids the same fields again and again.
+The rules below make experience change behaviour. No rule says "walk in pairs" or "hunt the
+tiger"; those follow from danger remembered, weighed and priced like everything else.
+
+1. **The tribe remembers where people were hurt.** Each time a beast or a raider strikes one
+   of ours, the spot is marked as dangerous; a death marks it much more. The mark belongs to
+   its kind of danger (a beast of a kind, a named clan's raiders) and to the beast that did
+   it, if one. Marks near each other merge. A mark fades by half every few game days, so a
+   place is feared for a while after an attack and forgotten if nothing more happens there.
+   The memory is the tribe's, shared by talk: everyone knows where someone was taken.
+2. **What is remembered is known; what is hidden is not.** People weigh danger only from
+   what they could know: the marks, and a beast or band in plain sight. A saber-tooth
+   creeping up unseen does not enter anyone's reckoning until it springs (§14.1).
+3. **Weighing an errand counts the danger, and company lowers it.** Choosing where to work,
+   a person adds the remembered danger of the place to the trip's cost, as if the place
+   were further away. The danger counts much less where others are already working within
+   call (company). Beyond a limit, a place is too dangerous to go to alone at all, and the
+   person picks other work or a place where others are. So after attacks people stop
+   wandering alone into the feared places and cluster with others where they do go; and
+   since a stalker goes only for someone alone, clustering is what keeps them safe.
+4. **Safety gets a price from the losses.** Danger remembered round the village lowers the
+   tribe's safety coverage. Watchtowers and walls are priced by safety's shortfall
+   (§9), so mounting losses make them worth building.
+5. **A beast that kills is hunted down.** A beast's own marks are the losses it is expected
+   to cause if left alone. Averting them is worth the value of the lives at stake; the
+   hunt costs the hands it takes for the trip (the squad the tribe would send against it,
+   §14.2) at what a hand is worth elsewhere right now. When the losses averted outweigh the
+   cost, the War Chief sends that squad after the beast, wherever it is, as long as it can
+   be tracked (not while it creeps unseen: after a kill it goes home and can be followed).
+   The squad musters and charges as a band (§14.5). A beast that has hurt nobody is left
+   alone; a man-eater is hunted.
+6. **Raids, the same way.** Marks left by a clan's raiders make people wary of the fields
+   and paths where they struck and raise the price of towers and walls. Striking back at
+   the clan stays a choice of the chief (war, §14.6), not of this rule.
+7. **Lasting habits (proposed).** Losses that keep coming push the tribe's culture toward
+   caution, until "never walk alone" becomes a tradition that outlasts the memory.
+
+**How we know it works:** after a beast's first kills, the deaths it causes per day should
+fall, because people avoid its grounds, keep together, and hunt it down. A game master can
+read the remembered danger (where, of what, how strong) and add or clear marks.
+
 ---
 
 ## 15. Nature and hardships
