@@ -1516,6 +1516,9 @@ func _vice_button(b: Button, u, role: String) -> void:
 		"already":
 			b.text = tr("★ Steward") if steward else tr("★ War Chief")
 			b.tooltip_text = tr("%s holds this office. Click to relieve them and free the slot.") % tr(u.name)
+		"unavailable":
+			b.text = tr("Appoint Steward") if steward else tr("Appoint War Chief")
+			b.tooltip_text = tr("They are leaving the tribe") if u != null and u.role == "leaving" else tr("Unavailable for office")
 		"child":
 			b.text = tr("Appoint Steward") if steward else tr("Appoint War Chief")
 			b.tooltip_text = tr("Too young to lead")
