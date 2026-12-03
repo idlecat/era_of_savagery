@@ -633,3 +633,29 @@ people:
 - **What the player sees is up to a tick old** (50 ms at 1x): a click lands on the drawn
   picture, the order on the sim a moment later. The same as today within a frame or two.
 
+
+### 8.9 River queries, building sight and save pauses (2026-12-03)
+
+Compared with `0650125` on an M1 Pro, Godot 4.7.2. The river grid already
+computes the distance from each cell centre to the nearest segment. A cell
+more than one cell width from the bank can answer the water test directly.
+Bank cells and out-of-map points still use the segment geometry. Each fog
+refresh visits the union of standing buildings' sight cells, recomputed when
+the positions or radii change. This matters in a town with overlapping huts.
+
+In the release tick bench (8 simulated seconds), 1,000 people took 30.80 ms
+per tick on the base and 28.36–28.90 ms after; at 300, 8.88 ms and
+8.56–8.80 ms. These are headless tick costs. In the rendered 300-person town
+at 1280×720 with vsync off, the baseline median/p95 was 20.6/36.2 ms.
+Two runs of the change measured 21.4/46.5 and 19.9/26.0 ms. Each run sampled
+320 frames after 60 warm-up frames in the seeded town demo, dismissing
+decisions so play continued. Frame-time variation was larger than the
+difference. A separate trial that skipped unchanged fog uploads and removed
+zero-energy lights in daytime did not improve the frame measurements and was
+dropped. Steady 60 fps remains open.
+
+The save encoder now enumerates a script's persisted fields once per save.
+On the same Bench.prepare towns, alternating three writes per implementation
+with the headless editor binary, median synchronous write times fell from
+203 to 112 ms (300 people) and 468 to 269 ms (1,000). The encoded payloads
+were byte-identical in both comparisons. Saving still blocks a frame.

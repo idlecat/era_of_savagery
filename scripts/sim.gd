@@ -158,6 +158,8 @@ var wear_w := 0
 var wear_h := 0
 var wear := PackedFloat32Array()
 var wear_t := 0.0
+var _cache_sight_sources := PackedVector3Array()
+var _cache_building_cells := PackedInt32Array()
 var _cache_sight := {} # (reveal_fixed: a building's place and sight -> the fog cells it sees)
 var _cache_worn := PackedInt32Array() # the wear cells feet have touched or a trail lies on: the once-a-second passes visit only these, not the whole grid
 var _cache_worn_at := PackedByteArray() # (1 for a cell in _cache_worn; empty: counted afresh at the next use)
@@ -4302,6 +4304,8 @@ func _fog_init() -> void:
 	explored.fill(0)
 	_cache_cell_region = PackedInt32Array()
 	_cache_sight = {} # (the map may be another)
+	_cache_sight_sources.clear()
+	_cache_building_cells.clear()
 	visible.resize(fog_w * fog_h)
 	visible.fill(0)
 	land_cells = 0
@@ -4352,13 +4356,27 @@ func reveal(p: Vector2, r: float) -> void:
 ## The same for what stands still (our buildings, seen every fog_update()): its cells are
 ## worked out once and kept.
 func reveal_fixed(p: Vector2, r: float) -> void:
-	var key := Vector3(p.x, p.y, r)
-	var cells = _cache_sight.get(key)
-	if cells == null:
-		if _cache_sight.size() > 4096: _cache_sight.clear() # (buildings long gone)
-		cells = _sight_cells(p, r)
-		_cache_sight[key] = cells
-	_see(cells)
+	_see(_fixed_cells(Vector3(p.x, p.y, r)))
+
+func _fixed_cells(key: Vector3) -> PackedInt32Array:
+	if not _cache_sight.has(key):
+		if _cache_sight.size() > 4096: _cache_sight.clear()
+		_cache_sight[key] = _sight_cells(Vector2(key.x, key.y), key.z)
+	return _cache_sight[key]
+
+## Buildings in a town see much of the same ground. Visit their combined
+## footprint once, rebuilding it only when a source moves or its sight changes.
+func _reveal_buildings() -> void:
+	var sources := PackedVector3Array()
+	for s in our_built():
+		sources.append(Vector3(s.pos.x, s.pos.y, float(D.STRUCTURES[s.type].get("sight", D.SIGHT_STRUCT))))
+	if sources != _cache_sight_sources:
+		var unique := {}
+		for source in sources:
+			for cell in _fixed_cells(source): unique[cell] = true
+		_cache_building_cells = PackedInt32Array(unique.keys())
+		_cache_sight_sources = sources
+	_see(_cache_building_cells)
 
 ## The fog cells within r of p, each as cell * 2 + 1 if it is land (+ 0 if water).
 func _sight_cells(p: Vector2, r: float) -> PackedInt32Array:
@@ -4397,7 +4415,7 @@ func fog_update() -> void:
 		if seen.has(key): continue
 		seen[key] = true
 		reveal(u.pos, sr)
-	for s in our_built(): reveal_fixed(s.pos, float(D.STRUCTURES[s.type].get("sight", D.SIGHT_STRUCT)))
+	_reveal_buildings()
 	_lookouts()
 	if guardian and not guardian.dead: reveal(guardian.pos, 260)
 	for lm in landmarks:

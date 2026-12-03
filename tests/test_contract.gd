@@ -582,6 +582,24 @@ func test_exploration() -> void:
 	check(u.memory.any(func(m): return "found" in m["text"]), "discovery archived in the scout's memory")
 	check(u.job.get("type", "") == "explore" or u.dead or u.job.get("flee", false), "scout keeps exploring until recalled")
 
+	var fog_test = _new_sim()
+	var huts := [fog_test.add_structure("hut", D.VILLAGE + Vector2(300, 0), true), fog_test.add_structure("hut", D.VILLAGE + Vector2(320, 0), true)]
+	for pass_id in 3:
+		if pass_id == 1: huts[0].pos += Vector2(700, 100)
+		if pass_id == 2: fog_test.demolish(huts[1].id)
+		fog_test.visible.fill(0)
+		fog_test.explored.fill(0)
+		fog_test.explored_cells = 0
+		fog_test._reveal_buildings()
+		var visible_union: PackedByteArray = fog_test.visible.duplicate()
+		var count_union: int = fog_test.explored_cells
+		fog_test.visible.fill(0)
+		fog_test.explored.fill(0)
+		fog_test.explored_cells = 0
+		for building in fog_test.our_built():
+			fog_test.reveal(building.pos, float(D.STRUCTURES[building.type].get("sight", D.SIGHT_STRUCT)))
+		check(visible_union == fog_test.visible and count_union == fog_test.explored_cells, "combined building sight matches individual sources after change %d" % pass_id)
+
 func _run(sim, secs: float) -> void:
 	var t := 0.0
 	while t < secs:
@@ -1907,6 +1925,15 @@ func test_mapgen() -> void:
 func test_water() -> void:
 	print("\n== Rivers, fords and routes ==")
 	Scenarios.apply()
+	# Compare the cell shortcut with exact geometry on cell edges, along
+	# the banks and beyond the map where the nearest-cell lookup clamps.
+	var matches := true
+	for x in range(-1, int(D.W) + 41, 40):
+		for y in range(-1, int(D.H) + 41, 40):
+			for offset in [Vector2.ZERO, Vector2(20, 20), Vector2(39, 1)]:
+				var point: Vector2 = Vector2(x, y) + offset
+				if D.in_river(point) != (D.river_dist(point) < D.RIVER_HALF): matches = false
+	check(matches, "water cell shortcuts agree with exact river geometry")
 	var f: Dictionary = D.FORDS[0]
 	var east: Vector2 = D.SITES[0]
 	check(D.REGIONS.size() == 2 and not D.same_side(D.VILLAGE, east), "one river splits the scenario map in two")
