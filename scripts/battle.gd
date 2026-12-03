@@ -340,7 +340,11 @@ func _fight(e, f: Dictionary, g: Dictionary, dt: float, spd: float) -> void:
 	var spot: Vector2 = t.pos
 	var d: float = e.pos.distance_to(t.pos)
 	var arc_off: int = absi(posmod(_arc(e.pos, t.pos) - int(f["place"]) + _places() / 2, _places()) - _places() / 2)
-	if d <= reach - 2.0 and (int(f["place"]) < 0 or arc_off <= 1): spot = e.pos # (in reach, on its side of the foe: it stands and strikes)
+	if slot != null and t.pos.distance_to(slot) <= reach + float(C["line"]["step_out"]): # (a line strikes from its slots: it steps at most step_out from its slot toward the foe, so the front stays a front)
+		var want: Vector2 = t.pos + ((slot as Vector2) - t.pos).normalized() * (reach - 4.0)
+		spot = (slot as Vector2) + (want - (slot as Vector2)).limit_length(float(C["line"]["step_out"]))
+		if d <= reach - 2.0 and e.pos.distance_to(slot) <= float(C["line"]["step_out"]): spot = e.pos # (in reach from its place: it stands and strikes)
+	elif d <= reach - 2.0 and (int(f["place"]) < 0 or arc_off <= 1): spot = e.pos # (in reach, on its side of the foe: it stands and strikes)
 	elif int(f["place"]) >= 0: spot = t.pos + Vector2.from_angle(float(f["place"]) * TAU / float(_places())) * (reach - 4.0)
 	else: spot = t.pos + (e.pos - t.pos).normalized() * (reach - 4.0)
 	var from_pos: Vector2 = e.pos
@@ -382,12 +386,13 @@ func _target_ok(e, t, b: Dictionary) -> bool:
 	if not hostile(String(fighters[e.id]["side"]), String(fighters[t.id]["side"])): return false
 	return may_strike(e, t) and t.pos.distance_to(e.pos) < float(C["engage_r"])
 
-## The foe for `e`: in a line, the nearest to their slot within reach + line.slack of it; in a
-## swarm, the nearest within engage_r; only one with room for them (a free place, or past a friend).
+## The foe for `e`: in a line, the nearest to their slot within reach + line.step_out of it (a
+## line strikes from its slots); in a swarm, the nearest within engage_r; only one with room for
+## them (a free place, or past a friend).
 func _pick(e, f: Dictionary, g: Dictionary, b: Dictionary):
 	var slot = _slot_pos(e, f, g)
 	var from: Vector2 = slot if slot != null else e.pos
-	var lim: float = reach_of(e) + float(C["line"]["slack"]) if slot != null else float(C["engage_r"])
+	var lim: float = reach_of(e) - 6.0 + float(C["line"]["step_out"]) if slot != null else float(C["engage_r"]) # (a line: what it can strike from a step out of its slot)
 	var tac: String = g.get("tactic", "fight")
 	if tac in ["hold", "reserve", "rear"] and slot == null: # (a group holding its post fights only what comes to it)
 		from = g["post"]
@@ -397,16 +402,28 @@ func _pick(e, f: Dictionary, g: Dictionary, b: Dictionary):
 		lim = reach_of(e) + float(C["line"]["slack"])
 	elif tac == "flank" and g.has("flank_at") and e.pos.distance_to(g["flank_at"]) > float(C["command"]["flank_d"]):
 		lim = reach_of(e) + float(C["line"]["slack"]) # (on the way round: only what stands in its way)
+	var best = _nearest_with_room(e, f, g, b, from, lim, false)
+	if best == null and slot != null and tac in ["fight", "commit"]: # (nothing before its slot)
+		best = _nearest_with_room(e, f, g, b, from, float(C["line"]["wheel_r"]), int(f.get("slot", -1)) >= int(g.get("front_k", 0))) # (the front rank helps along the front; a rank behind waits its turn, and turns only on one coming round the end)
+	return best
+
+## The nearest foe of `e` within `lim` of `from` with room for it; `unfaced`: only one beyond
+## reach + step_out of every front slot of its group (the front is meeting the others).
+func _nearest_with_room(e, f: Dictionary, g: Dictionary, b: Dictionary, from: Vector2, lim: float, unfaced: bool):
 	var best = null
 	var bd := lim
 	var cur := int(f.get("tgt", -1))
+	var front: Array = (g.get("slots", []) as Array).slice(0, int(g.get("front_k", 0))) if unfaced else []
+	var faced_r: float = reach_of(e) - 6.0 + float(C["line"]["step_out"])
 	for og in b["groups"]:
 		if not hostile(g["side"], og["side"]): continue
 		for id in og["members"]:
 			var o = _ent(id)
 			if o == null or not _target_ok(e, o, b): continue
 			var d: float = o.pos.distance_to(from)
-			if d < bd and (id == cur or room(e, o)):
+			if d >= bd: continue
+			if unfaced and front.any(func(sp): return o.pos.distance_to(sp) <= faced_r): continue
+			if id == cur or room(e, o):
 				bd = d
 				best = o
 	return best
@@ -1251,8 +1268,8 @@ func _cohesion(b: Dictionary, g: Dictionary, dt: float, geo: bool) -> void:
 	if (ld and ld.pos.distance_to(g["centre"]) < float(cc["led_r"])) or (cm and cm.pos.distance_to(g["centre"]) < float(cc["led_r"])): rate *= float(cc["led_ease"])
 	g["cohesion"] = move_toward(float(g["cohesion"]), float(g["target_c"]), rate * dt)
 
-## The formation a group takes (battle.json formation_rules: the first whose era and commander
-## hold for its side; a test or a game master may set one for a side with force_formation).
+## The formation a group takes (battle.json formation_rules: the first whose era, commander and
+## foes (`against`) hold for its side; a test or a game master may set one for a side with force).
 func _formation_for(b: Dictionary, g: Dictionary) -> String:
 	var key: String = g["side"]
 	for k in force:
@@ -1262,8 +1279,18 @@ func _formation_for(b: Dictionary, g: Dictionary) -> String:
 	for r in C["formation_rules"]:
 		if era < int(r.get("era", 0)): continue
 		if bool(r.get("commander", false)) and int(sd.get("commander", -1)) < 0: continue
+		if r.has("against") and not _all_foes_are(b, key, String(r["against"])): continue
 		return String(r["formation"])
 	return "swarm"
+
+## Whether every side of `b` hostile to `key` is of the kind `kind` (its key's prefix: beasts, band, clan, ours).
+func _all_foes_are(b: Dictionary, key: String, kind: String) -> bool:
+	var any := false
+	for sd in b["sides"]:
+		if not hostile(key, String(sd["key"])): continue
+		any = true
+		if String(sd["key"]).get_slice(":", 0) != kind: return false
+	return any
 
 var force := {} # side key or its kind ("ours", "clan", "band") -> a formation it takes whatever the rules say (tests, the lab, a game master)
 

@@ -197,6 +197,8 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 	var started := false
 	var max_groups_ours := 0
 	var held_while_broke := false
+	var slot_n := 0 # (line fighters in contact, counted each tick: docs/battle.md §19)
+	var slot_off := 0 # (of those, standing more than file_w from their slot)
 	while t < secs:
 		sim.tick(dt)
 		if sim.paused:
@@ -233,6 +235,13 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 			max_groups_ours = maxi(max_groups_ours, gs.size())
 			if gs.any(func(g): return g["state"] == "broken") and gs.any(func(g): return g["state"] == "formed" and int(g["rallies"]) == 0): held_while_broke = true
 			errors.append_array(_invariants(sim, b))
+			for g in b["groups"]:
+				for id in g["members"]:
+					var f: Dictionary = sim.battle.fighters[id]
+					var sp = sim.battle._slot_pos(sim.battle._ent(id), f, g)
+					if sp == null or f["st"] != "in" or int(f.get("tgt", -1)) < 0: continue
+					slot_n += 1
+					if sim.battle._ent(id).pos.distance_to(sp) > float(sim.battle.C["line"]["file_w"]): slot_off += 1
 		if verbose and fmod(t + 1e-6, 2.0) < dt:
 			for b in sim.battle.battles:
 				var line := "  %6.1f" % t
@@ -261,7 +270,7 @@ static func _play(sim, opts: Dictionary) -> Dictionary:
 		"moments": moments.size(), "groups_ours": max_groups_ours, "held_while_broke": held_while_broke,
 		"ended": started and not rep.is_empty(), "errors": errors,
 		"events": moments.map(func(m): return "%s@%.2f" % [m["kind"], float(m["t"])]),
-		"kinds": _kinds(moments, key_ours)}
+		"kinds": _kinds(moments, key_ours), "slot_n": slot_n, "slot_off": slot_off}
 
 ## How many of each kind of moment, and whether ours (`kind:ours`) where the moment names a side.
 static func _kinds(moments: Array, key_ours: String) -> Dictionary:

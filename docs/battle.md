@@ -1369,10 +1369,7 @@ it: a duellist counted as cut off while the watchers stood back, and made a last
 middle of the duel; a clan's name ("The …") came after "against the".
 
 **Open findings**, for phase 6 and after:
-- *Lines become a knot at contact*: a fighter in a line steps up to its place on a foe within
-  reach, and once both lines are engaged the fronts merge into one crowd, so the front's stroke
-  is hidden under the bodies. A line should strike from its slot and step out only for a foe in
-  reach of the slot. That is a sim change (phase 6, with the wounded).
+- ~~*Lines become a knot at contact*~~: resolved, §19 (a line strikes from its slots).
 - *The labels of a crowd overlap* (the names over every warrior): the world view's own labels,
   older than the battle; worth thinning in a fight.
 
@@ -1474,3 +1471,45 @@ old tiger went for anyone within 280, groups included, and fled at 20 % health o
 so it seldom killed). Being sated after a kill did not change the count: the kills are of
 different tigers or days. How deadly it should be is open; the knobs are `alone_r`, `crowd`,
 `pounce_mult`, the tiger's own numbers, and the lookouts that give it away.
+
+## 19. Build notes: a line strikes from its slots
+
+The knot of §16 came from the line's pick and walk: a fighter in a line went for any foe within
+its reach + `slack` (40) of its slot and walked to a place round it like anyone in a crowd, so at
+contact the fronts melted into one scrum. Now (`line.step_out`, `line.wheel_r`):
+- **A line man strikes from his slot.** He goes for a foe within reach + `step_out` (14), less a
+  small margin, of his slot (what he can strike from a step out of it), and steps at most
+  `step_out` from the slot toward it.
+- **The idle help.** One with no foe before his slot while his group fights (tactic fight or
+  commit) goes to the nearest foe within `wheel_r` (80) of his slot as in a crowd: in the front
+  rank any (he helps along the front where the enemy has massed), in a rank behind only one beyond
+  reach of every front slot (coming round an end); the rest wait their turn and step up by the
+  rotation. Without this a club line lost to a crowd (it fought with fewer hands where the crowd
+  massed): line v crowd fell from 48 % won to 20 %.
+- **Beasts are met as a crowd** (`formation_rules` `against: "beasts"`): a band rings a
+  saber-tooth and a pack comes from every side, whatever the age.
+
+The lab, 40 fights each (*off-slot*: the share of line fighters with a foe standing more than
+`file_w` from their slot, a new column of the bench):
+
+| Matchup | Before: won / lost, off-slot | After |
+|---|---|---|
+| ours line v clan swarm (`line`) | 75 / 18 %, 61 % | 78 / 10 %, 43 % |
+| ours swarm v clan line (`swarm`) | 70 / 20 %, 56 % | 73 / 23 %, 38 % |
+| both lines (`lines`) | 98 / 0 %, 28 % | 80 / 18 %, 26 % |
+| mirror, line v swarm (`m_line`) | 48 / 48 %, 52 % | 38 / 53 %, 30 % |
+| mirror, swarm v line (`m_swarm`) | 30 / 50 %, 55 % | 35 / 50 %, 37 % |
+| mirror, both lines (`m_lines`) | 78 / 10 %, 36 % | 23 / 48 %, 16 % |
+| spears moving (`m_spears_move`) | 68 / 25 %, 39 % | 73 / 23 %, 17 % |
+| spears set (`m_braced`) | 53 / 33 %, 44 % | 55 / 23 %, 17 % |
+| 4 holding a ford v 8 (`ford_hold`) | 35 / 55 %, 76 % | 13 / 78 %, 8 % |
+| 4 holding in the open v 8 (`open_hold`) | 0 / 100 %, 64 % | 0 / 100 %, 7 % |
+
+A test (`test_battle_model`) checks two lines keep their slots (under 15 % off; 2 % in its fight).
+Off-slot that remains is mostly the idle helping. Reads: a line still holds its own against a
+crowd, spears gain the most from keeping their line, and fights between lines are longer and
+less deadly until one breaks. The ford's defenders win less (13 % against 35 %): before, three in
+four of them had left their line and fought as a crowd in the water; now they hold the bank
+in a line, which still beats the same four in the open (dead 1.5 against 2.9). Mirror fights
+between two lines lean to one side (78/10 before, 23/48 after, from 40 seeds each): that lean
+was there before and is the order of sides, not the rule; it is worth a look with `m_even_swap`.

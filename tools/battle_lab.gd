@@ -99,6 +99,7 @@ static func row(nm: String, o: Dictionary, runs: int, s0: int) -> String:
 		nm, float(o.get("dt", 0.05)), st["won"], st["lost"], st["none"], st["secs"], st["ours_dead"], st["theirs_dead"],
 		st["breaks"], st["our_breaks"], st["rallies"], st["held"], st["why"], st["errors"]]
 	if not st["kinds"].is_empty(): line += "  moments %s" % [st["kinds"]]
+	if int(st["slot_n"]) > 0: line += "  off-slot %d%%" % roundi(100.0 * st["slot_off"] / st["slot_n"])
 	if int(st["duels"]) > 0: line += "  duel winner's side won the battle %d of %d" % [st["duel_then_won"], st["duels"]]
 	return line
 
@@ -117,6 +118,8 @@ static func stats(o: Dictionary, runs: int, s0: int) -> Dictionary:
 	var duel_fights: Array = [] # [our champion won, the battle's winner] for every fight with a duel won
 	var errors := 0
 	var unended := 0
+	var slot_n := 0
+	var slot_off := 0
 	for i in runs:
 		var oo := o.duplicate()
 		oo["seed"] = s0 + i
@@ -136,8 +139,10 @@ static func stats(o: Dictionary, runs: int, s0: int) -> Dictionary:
 		if r["kinds"].has("duel_won"): duel_fights.append([r["kinds"].has("duel_won:ours"), r["winner"]])
 		errors += r["errors"].size()
 		if not r["ended"]: unended += 1
+		slot_n += int(r["slot_n"])
+		slot_off += int(r["slot_off"])
 	var k := 100.0 / float(runs)
 	return {"won": roundi(n["ours"] * k), "lost": roundi(n["theirs"] * k), "none": roundi(n["none"] * k), "secs": secs / runs,
 		"ours_dead": od / runs, "theirs_dead": td / runs, "breaks": br / runs, "our_breaks": obr / runs, "rallies": ra / runs, "held": roundi(held * k),
 		"why": why, "errors": errors, "unended": unended, "kinds": kinds,
-		"duel_then_won": duel_fights.filter(func(x): return (x[0] and x[1] == "ours") or (not x[0] and x[1] == "theirs")).size(), "duels": duel_fights.size()}
+		"duel_then_won": duel_fights.filter(func(x): return (x[0] and x[1] == "ours") or (not x[0] and x[1] == "theirs")).size(), "duels": duel_fights.size(), "slot_n": slot_n, "slot_off": slot_off}
