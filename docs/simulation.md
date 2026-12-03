@@ -787,7 +787,7 @@ switch, off by default and on with the skirmish and heroic presets. Wolf packs a
 as battles. Since then, so is the tiger once a band has closed with it (§14.5). See
 the [battle phases](battle.md#9-phases).
 
-### 14.8 Remembered danger: how the people adapt (built, but rule 7)
+### 14.8 Remembered danger: how the people adapt (built; rule 7 designed)
 
 Without this, the tenth person a saber-tooth takes at the berry patch changes nothing that
 the first did not: people keep going out alone to the same places, and the tribe never
@@ -839,8 +839,18 @@ tiger"; those follow from danger remembered, weighed and priced like everything 
 6. **Raids, the same way.** Marks left by a clan's raiders make people wary of the fields
    and paths where they struck and raise the price of towers and walls. Striking back at
    the clan stays a choice of the chief (war, §14.6), not of this rule.
-7. **Lasting habits (proposed).** Losses that keep coming push the tribe's culture toward
-   caution, until "never walk alone" becomes a tradition that outlasts the memory.
+7. **Lasting habits (designed).** Losses that keep coming make the tribe wary, and enough
+   wariness becomes a habit that outlasts the memory.
+   - **Wariness:** each kind of danger (beasts, raids) has its own. A loss adds its weight
+     only once it is common talk (§14.9), so one family's grief alone makes no habit.
+     Wariness fades much more slowly than the marks: by half every two game years.
+   - **A habit:** when a kind's wariness passes a mark, the tribe takes up its habit, with
+     a celebration and a line in the chronicle like any tradition. It is kept for good,
+     even after the wariness fades.
+   - **Never Walk Alone** (from beasts): out in the wild, being alone always carries some
+     danger, fresh marks or none, so people keep seeking company there.
+   - **Watchful Fields** (from raids): safety round the village never counts as fully
+     covered again, so watchtowers and walls keep their price.
 
 **How we know it works:** a beast's first kill cannot be foreseen, so the measure is what
 comes after it: the kills a beast makes after its first, and how many beasts are hunted
