@@ -236,7 +236,8 @@ Still designed: newcomers arriving as kin, absorbed clans keeping their families
 - **What bonds do:** friends and kin working near each other work a little faster (a few
   per cent each, up to a cap), and rivals nearby slower. A death grieves those bonded to the
   dead, kin always, the closer the deeper. Bonds carry news: kin and close friends tell each
-  other almost everything, rivals nothing (§14.9).
+  other almost everything, rivals nothing (§14.9). Hearing of someone's deed or quarrel
+  shifts one's bond with them (§14.9 rule 8).
 - **Speech:** people say short things as they live (over a meal, at work, in a chat, in
   grief, wary of a feared place), heard over their heads.
 
@@ -873,9 +874,8 @@ the remembered danger (where, of what, how strong, the hunts called) and add or 
 The tribe has no one mind. What it knows, each family knows for itself, from what its
 members saw and what they were told, and news travels from family to family by word of
 mouth, along the ties between people. This is the carrier for anything a family can learn
-from another: where people were attacked (§14.8) is the first kind of news; others (a rich
-find, a family's good name or ill fame, a new way of doing something) can ride the same
-rules later.
+from another: where people were attacked (§14.8) is the first kind of news, a good name or
+ill fame (rule 8) the second; others (a rich find) can ride the same rules later.
 
 1. **A family is the unit that knows.** What one member saw or heard, the whole family
    knows, since they share a hearth. People of different families must meet to share it.
@@ -900,6 +900,15 @@ rules later.
 7. **Ideas ride the same rule.** A method the tribe has learned passes from those who know it
    to those who don't by the same meeting and the same trust (strangers side by side are the
    measure; a rival teaches nothing), and a branch family takes what its house knew.
+8. **A good name and ill fame.** What someone did is news too. A notable deed (slaying a
+   beast, a saber-tooth most; repelling a raid; an invention; a masterpiece; opening an age;
+   an alliance) makes every family that hears of it think better of the doer: its grown-ups'
+   bond with the doer rises, by more for a rarer deed. A quarrel makes those who hear of it
+   think a little worse of both. Hearsay is no meeting: it shifts regard quietly, nobody
+   "becomes friends" by it. Fame is forgotten after a few days, like old news. Since trust
+   follows bonds, a hero becomes a channel news flows through, and a quarreller hears late.
+   In 20 seeded games of 12 days (about 13 deeds a game): the average bond 7.4 → 11.4, friend
+   pairs 115 → 134, rival pairs 22 → 17.
 
 **How we know it works:** after an attack, the share of grown-ups whose family knows of it
 should rise over hours to most of the tribe, faster where bonds are many and strong; a

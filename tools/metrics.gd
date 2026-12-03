@@ -302,10 +302,10 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 	r["society"] = soc
 	r["families"] = _families(sim)
 	var dg: Dictionary = sim.danger.summary()
-	var sp: Dictionary = sim.gossip.spread_stats()
+	var sp: Dictionary = sim.gossip.spread_stats("danger") # (danger's news: fame is meant to be forgotten)
 	r["adapt"] = {"beast_kills": dg["beast_kills"], "repeat_kills": dg["repeat_kills"], "hunts": dg["hunts_called"], "hunted_slain": dg["hunted_slain"],
 		"habits": dg["habits"], "wariness": dg["wariness"],
-		"news_secs": sim.gossip.spread_log.filter(func(h): return float(h["secs"]) >= 0.0).map(func(h): return float(h["secs"])), "news_n": int(sp["n"])}
+		"news_secs": sim.gossip.spread_log.filter(func(h): return h["kind"] == "danger" and float(h["secs"]) >= 0.0).map(func(h): return float(h["secs"])), "news_n": int(sp["n"])}
 	_day_sample(sim, soc, daily)
 	r["daily"] = daily
 	r["structure"] = _structure(sim, daily, r)

@@ -859,6 +859,7 @@ func _end_chat(u: E.Unit, p: E.Unit) -> void:
 		for x in [u, p]: x.morale = clampf(x.morale + float(q["morale"]), 0.0, 100.0)
 		say(u, "quarrel")
 		say(p, "quarrel", "", true)
+		sim.gossip.quarrel(u, p) # (word of it gets round: ill fame, gossip.gd)
 	else:
 		add_bond(u, p, float(b["chat"]))
 	_done(u)

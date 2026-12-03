@@ -89,6 +89,7 @@ func trial_progress(u: E.Unit, skill: String) -> Dictionary:
 func deed(u: E.Unit, key: String, n := 1) -> void:
 	if u == null or u.dead or key == "" or n <= 0: return
 	u.deeds[key] = int(u.deeds.get(key, 0)) + n
+	sim.gossip.deed(u, key) # (word of it gets round: a good name, gossip.gd fame)
 	for skill in D.SKILLS: check(u, skill)
 
 ## Step u into the next band of `skill` if the trial is open and its deed is done.

@@ -22,11 +22,14 @@
 ## - Ideas use the same meeting rule: evolution.gd's lore spread scales its chance by
 ##   `weight()` (the setting and the trust, relative to strangers working side by side).
 ##
-## The first kind of news is remembered danger (danger.gd: each mark is news). With `on` false
+## The first kind of news is remembered danger (danger.gd: each mark is news); fame is the second
+## (fame(): a deed or a quarrel, which makes those who hear it think better or worse of whom it
+## is about). With `on` false
 ## every family knows everything at once (the tribe-wide memory of before) and weight() is 1.
 ## For a game master: summary(), tell(), knows().
 extends RefCounted
 
+const D = preload("res://scripts/data.gd")
 const E = preload("res://scripts/entities.gd")
 const Config = preload("res://scripts/config.gd")
 
@@ -61,8 +64,8 @@ func post(id: String, kind: String, who: Array = [], fams: Array = [], at := Vec
 	if not news.has(id): news[id] = {"kind": kind, "t": sim.time, "at": at, "known": {}, "share": 0.0}
 	var k: Dictionary = news[id]["known"]
 	for u in who:
-		if u is E.Unit: k[fam_id(u)] = true
-	for f in fams: k[int(f)] = true
+		if u is E.Unit: learn(id, fam_id(u))
+	for f in fams: learn(id, int(f))
 	_measure(id)
 
 ## The families of everyone awake within witness_r of `at` who saw it (and `also`).
@@ -76,8 +79,28 @@ func witnesses(at: Vector2, also: Array = []) -> Array:
 ## Tell family `fid` the news `id` (a game master, or a rule).
 func tell(id: String, fid: int) -> void:
 	if not news.has(id): return
-	news[id]["known"][fid] = true
+	learn(id, fid)
 	_measure(id)
+
+## Family `fid` comes to know news `id` (once): what the news does to those who hear it is done
+## here (fame: their regard for whom it is about, fame()).
+func learn(id: String, fid: int) -> void:
+	var n: Dictionary = news.get(id, {})
+	if n.is_empty() or n["known"].has(fid): return
+	n["known"][fid] = true
+	if n.has("about"): _regard(fid, n["about"], float(n["bond"]))
+
+## The grown members of family fid think better (bond > 0) or worse of each of `about` (ids),
+## none of their own family: quietly, hearsay is not a meeting (no "became friends").
+func _regard(fid: int, about: Array, bond: float) -> void:
+	var f = sim.fam.by_id(fid)
+	if f == null: return
+	for m in sim.fam.living_members(f):
+		if m.role == "child": continue
+		for d_id in about:
+			var d = sim.unit_by_id(int(d_id))
+			if d == null or d.dead or d == m or fam_id(d) == fid: continue
+			sim.life.set_bond(m, d, sim.life.bond(m, d) + bond)
 
 ## Whether family `fid` knows news `id` (everyone knows what isn't gossip, and with gossip off).
 func knows(fid: int, id: String) -> bool:
@@ -103,13 +126,15 @@ func _logged(kind: String, secs: float) -> void:
 	spread_log.append({"kind": kind, "secs": snappedf(secs, 0.1)})
 	if spread_log.size() > int(C["keep_log"]): spread_log.pop_front()
 
-## How fast news became common talk, over the last ones that ended their spread: how many,
-## how many became common talk, the median seconds it took, and the share forgotten before.
-func spread_stats() -> Dictionary:
-	var secs: Array = spread_log.filter(func(h): return float(h["secs"]) >= 0.0).map(func(h): return float(h["secs"]))
+## How fast news (of `kind`, "" any) became common talk, over the last ones that ended their
+## spread: how many, how many became common talk, the median seconds it took, and the share
+## forgotten before.
+func spread_stats(kind := "") -> Dictionary:
+	var log_k: Array = spread_log.filter(func(h): return kind == "" or h["kind"] == kind)
+	var secs: Array = log_k.filter(func(h): return float(h["secs"]) >= 0.0).map(func(h): return float(h["secs"]))
 	secs.sort()
-	return {"n": spread_log.size(), "common": secs.size(), "median_secs": secs[secs.size() / 2] if not secs.is_empty() else -1.0,
-		"never": 0.0 if spread_log.is_empty() else float(spread_log.size() - secs.size()) / float(spread_log.size())}
+	return {"n": log_k.size(), "common": secs.size(), "median_secs": secs[secs.size() / 2] if not secs.is_empty() else -1.0,
+		"never": 0.0 if log_k.is_empty() else float(log_k.size() - secs.size()) / float(log_k.size())}
 
 ## A branch family takes with it what the house it left knew.
 func inherit(from_fid: int, to_fid: int) -> void:
@@ -138,6 +163,37 @@ func setting(a: E.Unit, b: E.Unit) -> String:
 func rate(listener: E.Unit, teller: E.Unit) -> float:
 	return float(C["rate"][setting(listener, teller)]) * trust(listener, teller)
 
+# ------------------------------------------------------------ fame: a good name and ill fame
+## News of what someone did, that makes those who hear it think better or worse of them: a
+## deed of `deeds` (from ranks.deed(); its exact key, else a key ending in "_" that is a prefix
+## of it) raises every
+## hearer family's bond with the doer by its number; a quarrel lowers it with both by
+## `quarrel`. Known at once by the doers' families and those who saw it; forgotten after
+## fame.days. With gossip off every family hears it at once.
+func fame(about: Array, bond: float, at: Vector2, kind: String) -> void:
+	if bond == 0.0 or about.is_empty(): return
+	var ids: Array = about.map(func(u): return u.id)
+	if not on():
+		for f in sim.fam.households(): _regard(f.id, ids, bond)
+		return
+	var id := next_id(kind)
+	news[id] = {"kind": kind, "t": sim.time, "at": at, "known": {}, "share": 0.0, "about": ids, "bond": bond,
+		"until": sim.time + float(C["fame"]["days"]) * D.DAY_LEN}
+	post(id, kind, witnesses(at, about), [], at)
+
+## A deed was done (ranks.deed): news of it, if it is one that makes a name (fame.deeds).
+func deed(u: E.Unit, key: String) -> void:
+	var deeds: Dictionary = C["fame"]["deeds"]
+	var w := float(deeds.get(key, 0.0))
+	if w == 0.0:
+		for k in deeds:
+			if String(k).ends_with("_") and key.begins_with(k): w = float(deeds[k])
+	if w != 0.0 and u != null and not u.dead: fame([u], w, u.pos, "deed")
+
+## Two quarrelled (life.gd): news of it, which cools those who hear it toward both.
+func quarrel(a: E.Unit, b: E.Unit) -> void:
+	fame([a, b], float(C["fame"]["quarrel"]), a.pos, "quarrel")
+
 ## The meeting rule for ideas (evolution.gd's lore): the setting's rate and the trust, relative
 ## to strangers side by side (rate.near x the trust of a bond of 0). 1 with gossip off.
 func weight(listener: E.Unit, teller: E.Unit) -> float:
@@ -153,6 +209,8 @@ func update(dt: float) -> void:
 	if spread_t > 0.0: return
 	var step := float(C["every"])
 	spread_t = step
+	for id in news.keys(): # (stale news isn't passed on: fame lasts fame.days)
+		if float(news[id].get("until", INF)) < sim.time: forget(id)
 	var open: Array = [] # the news not yet heard by every family that is here
 	for id in news:
 		if float(news[id]["share"]) < 1.0 - 1e-6: open.append(id)
@@ -188,7 +246,7 @@ func update(dt: float) -> void:
 						r = rate(listener, u if ku else o)
 						if ku: ro = r
 						else: ru = r
-					if r > 0.0 and randf() < 1.0 - exp(-r * step): k[fo if ku else fu] = true
+					if r > 0.0 and randf() < 1.0 - exp(-r * step): learn(id, fo if ku else fu)
 	var made := {} # (the grown-ups by family, once a pass for each settlement asked)
 	for id in news: _measure(id, made)
 
@@ -220,7 +278,7 @@ func _camp_talk(open: Array, step: float) -> void:
 				var k: Dictionary = news[id]["known"]
 				if k.has(fu) or not k.has(fo): continue
 				if t < 0.0: t = trust(u, o)
-				if t > 0.0 and randf() < 1.0 - exp(-float(cc["rate"]) * t * step): k[fu] = true
+				if t > 0.0 and randf() < 1.0 - exp(-float(cc["rate"]) * t * step): learn(id, fu)
 
 ## How many grown-ups each family has among `people`: {family id: n}.
 func _grown(people: Array) -> Dictionary:

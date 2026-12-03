@@ -6184,6 +6184,30 @@ func test_gossip() -> void:
 	var sm: Dictionary = G.summary()
 	check(sm["news"].has(id) and sm["news"][id].has("share") and sim.danger.summary()["marks"][0].has("heard"), "gossip.summary() and danger.summary() tell who has heard what")
 	check(G.spread_stats()["common"] >= 1 and G.spread_log.back()["secs"] >= 0.0, "news that became common talk is logged with how long it took")
+	# fame: a deed makes a good name among those who hear of it, a quarrel ill fame
+	var hero = folk[6]
+	var fan = folk[7]
+	var stranger2 = folk[8]
+	for o in [hero, fan, stranger2]: o.bonds.clear()
+	fan.pos = hero.pos + Vector2(30, 0)
+	stranger2.pos = sim.dry_spot(hero.pos + Vector2(1500, 0))
+	var before: float = sim.life.bond(fan, hero)
+	sim.ranks.deed(hero, "slay_tiger")
+	var fid: String = G.news.keys().back()
+	check(G.news[fid]["kind"] == "deed" and sim.life.bond(fan, hero) > before and sim.life.bond(stranger2, hero) == 0.0,
+		"a deed seen makes the doer better thought of at once (%.1f -> %.1f); one far off hasn't heard" % [before, sim.life.bond(fan, hero)])
+	G.tell(fid, G.fam_id(stranger2))
+	check(is_equal_approx(sim.life.bond(stranger2, hero), float(G.C["fame"]["deeds"]["slay_tiger"])), "hearing of it later does the same, once")
+	G.tell(fid, G.fam_id(stranger2))
+	check(is_equal_approx(sim.life.bond(stranger2, hero), float(G.C["fame"]["deeds"]["slay_tiger"])), "and only once")
+	G.quarrel(hero, fan)
+	var qid: String = G.news.keys().back()
+	G.tell(qid, G.fam_id(stranger2))
+	check(G.news[qid]["kind"] == "quarrel" and sim.life.bond(stranger2, hero) < float(G.C["fame"]["deeds"]["slay_tiger"]) and sim.life.bond(stranger2, fan) < 0.0, "a quarrel heard of cools the hearer toward both")
+	check(not sim.log_lines.any(func(l): return "have quarrelled" in String(l["text"]) and tr(stranger2.name) in String(l["text"])), "hearsay is no quarrel of one's own")
+	sim.time += (float(G.C["fame"]["days"]) + 0.1) * D.DAY_LEN
+	G.update(1.0)
+	check(not G.news.has(fid) and not G.news.has(qid), "fame is forgotten after fame.days")
 	# forgetting goes with the danger
 	G.post("test:1", "test", [a])
 	sim.danger.clear()
