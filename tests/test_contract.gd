@@ -2583,6 +2583,26 @@ func test_save_load() -> void:
 		if a.units[i].pos.distance_to(b.units[i].pos) > 0.01: drift.append(a.units[i].name)
 	check(drift.is_empty() and a.units.size() == b.units.size() and is_equal_approx(a.stock["food"], b.stock["food"]), "a loaded game plays on exactly as the saved one would (%s)" % str(drift))
 	check(SG.read("../evil") .is_empty() and SG.write("a/b", a, settings) != "", "slot names can't leave the saves folder")
+	var legacy_slot := "test_legacy_%d" % OS.get_process_id()
+	var legacy_path: String = SG.path_of(legacy_slot)
+	var legacy := FileAccess.open_compressed(legacy_path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	legacy.store_var(data)
+	legacy.close()
+	check(SG.read(legacy_slot).get("settings") == settings, "a single-record legacy save loads")
+	var listed := func(): return SG.slots().any(func(h): return h.slot == legacy_slot and h.day == data.head.day)
+	check(listed.call() and listed.call(), "a legacy header is recovered and still lists from its sidecar")
+	var sidecar := legacy_path.get_basename() + ".json"
+	check(FileAccess.file_exists(sidecar), "the recovered legacy header is cached")
+	check(SG.write(legacy_slot, a, settings) == "" and not FileAccess.file_exists(sidecar), "overwriting a legacy slot retires its sidecar")
+	for key in ["settings", "sim"]:
+		var broken := data.duplicate()
+		broken[key] = {}
+		legacy = FileAccess.open_compressed(legacy_path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		legacy.store_var(data.head)
+		legacy.store_var(broken)
+		legacy.close()
+		check(SG.read(legacy_slot).is_empty(), "reject invalid saved " + key)
+	SG.remove(legacy_slot)
 	SG.remove("test_slot")
 	check(SG.read("test_slot").is_empty(), "a save can be removed")
 
