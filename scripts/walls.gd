@@ -631,6 +631,7 @@ func place_line(type: String, a: Vector2, b: Vector2) -> Array:
 func record_payment(parts: Array, price: Dictionary) -> void:
 	var total := 0.0
 	for p in parts: total += p.size
+	if total <= 0.0: return
 	var length := 0.0
 	var previous := {"wood": 0, "stone": 0}
 	for p in parts:
