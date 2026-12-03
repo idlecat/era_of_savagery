@@ -291,6 +291,7 @@ func _place_wall(st: String, reason: String, speech: String, by: String) -> void
 	if sim.struct_block(st) != "" or not sim.spend({"wood": cost["wood"], "stone": cost["stone"]}): return
 	var made: Array = W.lay(st, pts, true, "village", false, true, W.gate_spots(D.VILLAGE, pts, Vector2.from_angle(fields_dir(D.VILLAGE))))
 	if made.is_empty(): return
+	W.record_payment(made, cost)
 	sim.soc.fund_build(made[0], {"wood": cost["wood"], "stone": cost["stone"]}) # (a public work: the public purse pays)
 	for w in made:
 		sim.rivals.on_structure_placed(w)

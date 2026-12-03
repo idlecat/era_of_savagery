@@ -6626,6 +6626,11 @@ func test_walls_by_price() -> void:
 	if true:
 		check(sim.improve.wanted().any(func(w): return w.get("structure", "") == "palisade"), "with a purse to pay it, the planner wants the wall")
 		var n0: int = sim.structures.size()
+		var wood_before: float = sim.stock["wood"]
+		sim.improve._build({"structure": "palisade", "reason": "test"}, "", "")
+		check(sim.stock["wood"] < wood_before, "the Steward pays for a new wall")
+		for piece in sim.structures.slice(n0): sim.demolish(piece.id)
+		check(sim.stock["wood"] == wood_before, "cancelling all untouched pieces returns exactly the Steward's payment")
 		sim.improve._build({"structure": "palisade", "reason": "test"}, "", "")
 		var made: Array = sim.structures.slice(n0)
 		var inner: Array = sim.buildings_of(D.VILLAGE).filter(func(b): return b.a == b.b and not D.STRUCTURES[b.type].has("worked") and b.type != "roadworks")
