@@ -2151,6 +2151,11 @@ func _open_tech() -> void:
 			tt += tr("[color=#b6f28a]✔ %s[/color] (Day %d) - %s\n") % [tr(t["name"]), sim.evo.traditions[t["id"]], tr(t["desc"])]
 		else:
 			tt += tr("[color=#6a5a48]○ %s - needs %s[/color]\n") % [tr(t["name"]), pole]
+	for hb in sim.danger.C["habits"]["list"]: # (habits learned from losses that keep coming: danger.gd)
+		if sim.danger.habits.has(hb["id"]):
+			tt += tr("[color=#b6f28a]✔ %s[/color] (Day %d) - %s\n") % [tr(hb["name"]), sim.danger.habits[hb["id"]], tr(hb["desc"])]
+		else:
+			tt += tr("[color=#6a5a48]○ %s - learned from losses that keep coming[/color]\n") % tr(hb["name"])
 	trads.text = tt
 	cg.add_child(trads)
 	if not sim.folk.treasures.is_empty():

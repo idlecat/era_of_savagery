@@ -19,7 +19,12 @@
 ##   is expected to cause; when averting them is worth more than the squad's time at what a
 ##   hand is worth elsewhere, the squad goes after it, while it can be tracked (not hidden).
 ##
-## `summary()`, `add()` and `clear()` for a game master.
+## Lasting habits (rule 7): deaths that are common talk build the tribe's wariness of their kind
+## (wary(), fading by half every habits.half_days); past a habit's adopt_at it takes hold for good
+## (adopt_habit()): its wild_floor makes being alone in the wild always count some danger, its
+## cover_cap keeps safety round the village from counting as fully covered.
+##
+## `summary()`, `add()`, `clear()` and `adopt_habit()` for a game master.
 extends RefCounted
 
 const D = preload("res://scripts/data.gd")
@@ -33,6 +38,8 @@ var hunts: Array = [] # {beast, t, hands, worth, cost, slain}: the last hunts ca
 var kills: Dictionary = {} # beast id -> how many of ours it has killed (repeat_kills(): the kills after a beast's first)
 var hunts_n: int = 0 # hunting parties sent, all game
 var hunted_slain: int = 0 # beasts slain after a hunt was called on them, all game
+var wariness: Dictionary = {} # "beast" / "raid" -> {w (at t), t}: losses that were common talk, fading by habits.half_days (wary())
+var habits: Dictionary = {} # habit id -> the day it took hold (config habits.list; kept for good)
 
 func _init(s) -> void:
 	sim = s
@@ -57,13 +64,15 @@ func note(what: String, at: Vector2, by, victim = null) -> void:
 	var kind := kind_of(by)
 	if kind == "": return
 	if what == "killed" and by.clan == "": kills[by.id] = int(kills.get(by.id, 0)) + 1
-	add(kind, at, float(C["weights"].get(what, 0.0)), by.id if by.clan == "" else -1, sim.gossip.witnesses(at, [victim] if victim is E.Unit else []))
+	add(kind, at, float(C["weights"].get(what, 0.0)), by.id if by.clan == "" else -1, sim.gossip.witnesses(at, [victim] if victim is E.Unit else []), 1.0 if what == "killed" else 0.0)
 
 ## Add `w` of danger of `kind` at `at` (merged with a mark of the same kind and beast within
 ## merge_r), known at once by the families of `who` (null: by every family, as a game master's
-## mark is): news for those who live nearest (gossip.gd concerns()). The operation a game
-## master uses too (w is clamped to the config's max).
-func add(kind: String, at: Vector2, w: float, beast := -1, who = null) -> void:
+## mark is): news for those who live nearest (gossip.gd concerns()). `loss`: the lives it tells
+## of, for wariness (wary_step(); a death 1, a wound 0; default w). The operation a game master
+## uses too (w is clamped to the config's max).
+func add(kind: String, at: Vector2, w: float, beast := -1, who = null, loss := -1.0) -> void:
+	if loss < 0.0: loss = w # (a game master's mark tells of a loss of its weight)
 	if w <= 0.0 or kind == "": return
 	var mr := float(C["merge_r"])
 	for m in marks:
@@ -72,13 +81,14 @@ func add(kind: String, at: Vector2, w: float, beast := -1, who = null) -> void:
 			m["at"] = ((m["at"] as Vector2) * now + at * w) / (now + w) # (the mark moves toward the newer harm)
 			m["w"] = minf(now + w, float(C["max_w"]))
 			m["t"] = sim.time
+			m["pending"] = float(m.get("pending", 0.0)) + loss # (lives not yet counted to wariness: wary_step())
 			if who is Array and m.get("news", "") != "": sim.gossip.post(m["news"], "danger", who, [], at) # (those who saw this one know it now)
 			return
 	var id := ""
 	if who is Array:
 		id = sim.gossip.next_id("danger")
 		sim.gossip.post(id, "danger", who, [], at)
-	marks.append({"at": at, "kind": kind, "beast": beast, "w": minf(w, float(C["max_w"])), "t": sim.time, "news": id})
+	marks.append({"at": at, "kind": kind, "beast": beast, "w": minf(w, float(C["max_w"])), "t": sim.time, "news": id, "pending": loss})
 	prune()
 
 ## Forget marks of `kind` ("" every kind) within `r` of `at` (r < 0: everywhere).
@@ -107,14 +117,16 @@ func known(m: Dictionary, fid: int) -> bool:
 	if fid == -1: return sim.gossip.common(id)
 	return sim.gossip.knows(fid, id)
 
-## Whether anything is remembered at all (cheap: weighing skips the rest when not).
+## Whether anything is remembered at all, or a habit makes the wild wary (cheap: weighing
+## skips the rest when not).
 func any() -> bool:
-	return not marks.is_empty()
+	return not marks.is_empty() or _habit_max("wild_floor") > 0.0
 
 ## The danger remembered at p: every mark's weight, falling to 0 at its kind's reach; and
 ## out in the wild (beyond wild_r of the village) what the tribe has learned of the dangers
 ## there wherever they struck: spread.max x (1 - e^(-all the marks' weight / spread.w)), which
-## never alone makes a place too dangerous (a saber-tooth takes those alone in the wild).
+## never alone makes a place too dangerous (a saber-tooth takes those alone in the wild), or
+## a habit's wild_floor (Never Walk Alone), whichever is more.
 ## Only the marks family `fid` knows (known(): -2 all of them, -1 common talk).
 func risk_at(p: Vector2, fid := -2) -> float:
 	var out := 0.0
@@ -126,7 +138,8 @@ func risk_at(p: Vector2, fid := -2) -> float:
 		var w := weight(m)
 		all += w
 		if d < r: out += w * (1.0 - d / r)
-	if p.distance_to(D.VILLAGE) > float(C["wild_r"]): out += float(C["spread"]["max"]) * (1.0 - exp(-all / float(C["spread"]["w"])))
+	if p.distance_to(D.VILLAGE) > float(C["wild_r"]): # (out in the wild: what is learned of the kind, or the habit, whichever is more)
+		out += maxf(float(C["spread"]["max"]) * (1.0 - exp(-all / float(C["spread"]["w"]))), _habit_max("wild_floor"))
 	return out
 
 func _reach(kind: String) -> float:
@@ -150,14 +163,17 @@ func felt_at(p: Vector2, who = null, keep := 1.0) -> float:
 	return keep * r / (1.0 + float(C["company_k"]) * float(company(p, who)))
 
 ## Safety coverage against remembered danger round the village: 1 / (1 + home_k x the danger
-## remembered within home_r of it, of common talk). society.gd folds it into safety's coverage.
+## remembered within home_r of it, of common talk), and at most a habit's cover_cap. society.gd
+## folds it into safety's coverage.
 func coverage() -> float:
-	if marks.is_empty(): return 1.0
+	var cap := 1.0
+	for id in habits: cap = minf(cap, float(habit_def(id).get("cover_cap", 1.0))) # (Watchful Fields: never fully covered again)
+	if marks.is_empty(): return cap
 	var w := 0.0
 	var hr := float(C["home_r"])
 	for m in marks:
 		if (m["at"] as Vector2).distance_to(D.VILLAGE) < hr and known(m, -1): w += weight(m)
-	return 1.0 / (1.0 + float(C["home_k"]) * w)
+	return minf(cap, 1.0 / (1.0 + float(C["home_k"]) * w))
 
 ## The danger remembered of one beast: the sum of its own marks (fid as known()).
 func of_beast(id: int, fid := -2) -> float:
@@ -177,6 +193,7 @@ func of_beast(id: int, fid := -2) -> float:
 func cull() -> Array:
 	var sent: Array = []
 	prune()
+	if on(): wary_step()
 	if not on() or marks.is_empty() or sim.rest_time(): return sent # (no hunt sets out at night, as no work is handed out)
 	var seen := {}
 	for m in marks:
@@ -214,6 +231,52 @@ func cull() -> Array:
 		sim.add_log(sim.tr(str(C["hunt"]["log"])) % sim.tr(p.name), "combat", squad)
 	return sent
 
+# ------------------------------------------------------------ lasting habits (docs/simulation.md §14.8 rule 7)
+## A habit's config ({} = none such).
+func habit_def(id: String) -> Dictionary:
+	for h in C["habits"]["list"]:
+		if h["id"] == id: return h
+	return {}
+
+## The largest `key` of the habits taken up (0 with none).
+func _habit_max(key: String) -> float:
+	var v := 0.0
+	for id in habits: v = maxf(v, float(habit_def(id).get(key, 0.0)))
+	return v
+
+## How wary the tribe is of a kind of danger ("beast", "raid"): the losses that were common
+## talk, fading by half every habits.half_days.
+func wary(kind: String) -> float:
+	if not wariness.has(kind): return 0.0
+	var x: Dictionary = wariness[kind]
+	return float(x["w"]) * pow(0.5, (sim.time - float(x["t"])) / (float(C["habits"]["half_days"]) * D.DAY_LEN))
+
+## Each vice round (cull): the lives lost (deaths) of every mark that has become common talk since
+## are added to its kind's wariness, and a habit whose kind is wary enough takes hold (adopt_habit()).
+func wary_step() -> void:
+	for m in marks:
+		var p := float(m.get("pending", 0.0))
+		if p <= 0.0 or not known(m, -1): continue
+		var k: String = String(m["kind"]).get_slice(":", 0)
+		wariness[k] = {"w": wary(k) + p, "t": sim.time}
+		m["pending"] = 0.0
+	for h in C["habits"]["list"]:
+		if not habits.has(h["id"]) and wary(str(h["from"])) >= float(h["adopt_at"]): adopt_habit(h["id"])
+
+## The tribe takes up a habit for good: celebrated and told like a tradition (evolution.gd
+## adopt()). The operation a game master uses too.
+func adopt_habit(id: String) -> void:
+	var h := habit_def(id)
+	if h.is_empty() or habits.has(id): return
+	habits[id] = sim.day()
+	sim.inv.feat("tradition", sim.tr("Adopted the tradition of %s") % sim.tr(str(h["name"])), null, {"desc": sim.tr(str(h["desc"]))})
+	sim.add_log(sim.tr("A new tradition takes hold: %s - %s") % [sim.tr(str(h["name"])), sim.tr(str(h["desc"]))], "story")
+	sim.popup(D.VILLAGE + Vector2(0, -90), sim.tr("Tradition: ") + sim.tr(str(h["name"])), Color("#ffd6a0"), true)
+
+## The habits taken up, with their names (for the culture panel and a game master's world view).
+func habit_names() -> Array:
+	return habits.keys().map(func(id): return sim.tr(str(habit_def(id)["name"])))
+
 ## A beast was slain (sim.damage_pred): the hunts called on it are marked slain.
 func slain(p: E.Predator) -> void:
 	var hit := false
@@ -248,4 +311,5 @@ func summary() -> Dictionary:
 	var by_beast := 0
 	for id in kills: by_beast += int(kills[id])
 	return {"marks": out, "coverage": snappedf(coverage(), 0.01), "hunts": hunts.duplicate(true),
-		"beast_kills": by_beast, "repeat_kills": repeat_kills(), "hunts_called": hunts_n, "hunted_slain": hunted_slain}
+		"beast_kills": by_beast, "repeat_kills": repeat_kills(), "hunts_called": hunts_n, "hunted_slain": hunted_slain,
+		"wariness": {"beast": snappedf(wary("beast"), 0.01), "raid": snappedf(wary("raid"), 0.01)}, "habits": habits.duplicate()}

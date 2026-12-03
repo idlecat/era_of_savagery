@@ -304,6 +304,7 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 	var dg: Dictionary = sim.danger.summary()
 	var sp: Dictionary = sim.gossip.spread_stats()
 	r["adapt"] = {"beast_kills": dg["beast_kills"], "repeat_kills": dg["repeat_kills"], "hunts": dg["hunts_called"], "hunted_slain": dg["hunted_slain"],
+		"habits": dg["habits"], "wariness": dg["wariness"],
 		"news_secs": sim.gossip.spread_log.filter(func(h): return float(h["secs"]) >= 0.0).map(func(h): return float(h["secs"])), "news_n": int(sp["n"])}
 	_day_sample(sim, soc, daily)
 	r["daily"] = daily
@@ -783,6 +784,7 @@ func _adaptation(rows: Array, pols: Array) -> void:
 		var slain := 0
 		var secs: Array = []
 		var news := 0
+		var took := {}
 		for r in rs:
 			var x: Dictionary = r["adapt"]
 			kills += int(x["beast_kills"])
@@ -791,6 +793,7 @@ func _adaptation(rows: Array, pols: Array) -> void:
 			slain += int(x["hunted_slain"])
 			secs.append_array(x["news_secs"])
 			news += int(x["news_n"])
+			for id in x.get("habits", {}): took[id] = int(took.get(id, 0)) + 1
 		secs.sort()
 		var vals := {"repeat": float(repeats) / kills if kills >= ADAPT_MIN else NAN,
 			"news_s": float(secs[secs.size() / 2]) if secs.size() >= ADAPT_MIN else NAN,
@@ -802,7 +805,7 @@ func _adaptation(rows: Array, pols: Array) -> void:
 			var tag := "" if is_nan(v) or (v >= b[0] and v <= b[1]) else (" LOW" if v < b[0] else " HIGH")
 			parts.append("%s %s%s" % [k, _f(v), tag])
 			if tag != "": _warn("Adaptation", "%s %s is %s (band %s-%s)" % [pid, k, _f(v), b[0], b[1]])
-		print("  %-8s %s; beast kills %d (%d repeats), hunts %d, hunted beasts slain %d, news %d" % [pid, ", ".join(parts), kills, repeats, hunts, slain, news])
+		print("  %-8s %s; beast kills %d (%d repeats), hunts %d, hunted beasts slain %d, news %d; habits taken up %s of %d games" % [pid, ", ".join(parts), kills, repeats, hunts, slain, news, str(took) if not took.is_empty() else "none", rs.size()])
 
 # ------------------------------------------------------------ emergence (VISION.md §4, vision_plan phase 5)
 ## The needs whose share of the hands the emergence reports read (config/society.json jobs columns).

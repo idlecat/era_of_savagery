@@ -6084,6 +6084,34 @@ func test_danger_adapts() -> void:
 	Dg.note("killed", spot, tiger2, folk[5])
 	Dg.note("killed", spot, tiger2, folk[6])
 	check(Dg.summary()["beast_kills"] == k0 + 2 and Dg.repeat_kills() >= 1, "kills are tallied by beast, and the kills after its first are repeats")
+	# lasting habits: losses that are common talk build wariness; enough, and a habit takes hold for good
+	Dg.clear()
+	Dg.wariness = {} # (the losses above were known to all and counted)
+	Dg.habits = {}
+	check(Dg.wary("beast") == 0.0 and Dg.habits.is_empty(), "no losses, no wariness")
+	Dg.add("beast:tiger", spot, 2.0, tiger2.id, [folk[0]])
+	sim.gossip.news[Dg.marks.back()["news"]]["known"] = {} # (heard by nobody)
+	Dg.wary_step()
+	check(Dg.wary("beast") == 0.0, "a loss nobody has heard of builds no wariness")
+	for o in sim.living(): sim.gossip.tell(Dg.marks.back()["news"], sim.gossip.fam_id(o))
+	Dg.wary_step()
+	check(is_equal_approx(Dg.wary("beast"), 2.0) and Dg.habits.is_empty(), "once it is common talk it counts (%.2f), not yet a habit" % Dg.wary("beast"))
+	Dg.wary_step()
+	check(is_equal_approx(Dg.wary("beast"), 2.0), "and counts once")
+	sim.time += float(Dg.C["habits"]["half_days"]) * D.DAY_LEN
+	check(is_equal_approx(Dg.wary("beast"), 1.0), "wariness fades by half every habits.half_days")
+	Dg.add("beast:tiger", spot, 5.0, tiger2.id)
+	Dg.wary_step()
+	check(Dg.habits.has("never_walk_alone") and not Dg.habits.has("watchful_fields"), "past adopt_at the beasts' habit takes hold, and only theirs")
+	Dg.clear()
+	sim.time += 20.0 * float(Dg.C["habits"]["half_days"]) * D.DAY_LEN
+	var wild: Vector2 = sim.dry_spot(D.VILLAGE + Vector2(float(Dg.C["wild_r"]) + 300.0, 0))
+	check(Dg.marks.is_empty() and Dg.wary("beast") < 0.01 and Dg.any() and is_equal_approx(Dg.risk_at(wild), float(Dg.habit_def("never_walk_alone")["wild_floor"])) and Dg.risk_at(D.VILLAGE) == 0.0,
+		"years later, nothing remembered, alone in the wild still counts some danger; at home none")
+	check(Dg.felt_at(wild, folk[0]) > 0.0 and sim.weigh.penalty(sim.weigh.plan(folk[0], "wood"), wild) > sim.weigh.penalty(sim.weigh.plan(folk[0], "wood"), sim.dry_spot(D.VILLAGE + Vector2(120, 0))), "so the wild alone is dearer")
+	Dg.adopt_habit("watchful_fields")
+	check(is_equal_approx(Dg.coverage(), float(Dg.habit_def("watchful_fields")["cover_cap"])) and Dg.summary()["habits"].size() == 2, "the raids' habit keeps safety round the village from counting as covered")
+	check(sim.evo.world_ctx()["traditions"].has(tr("Never Walk Alone")), "habits are told as the tribe's traditions")
 	sim.dispose()
 	# raids leave marks of the clan
 	sim = _new_sim()

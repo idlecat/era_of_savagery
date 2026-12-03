@@ -332,6 +332,7 @@ func world_ctx() -> Dictionary:
 	var trads: Array = []
 	for t in D.TRADITIONS:
 		if traditions.has(t["id"]): trads.append(tr(t["name"]))
+	trads.append_array(sim.danger.habit_names()) # (habits learned from losses: danger.gd)
 	return {
 		"age": tr(D.ERA_NAMES[era]), "known_wisdom": known, "traditions": trads,
 		"tribe_culture": culture_summary(), "unknown_things_you_have_no_words_for": unknown_words,
