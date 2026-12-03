@@ -6,24 +6,10 @@
  "max_near": 8,
  "meal_r": 70,
  "witness_r": 260,
- "rate": {
-  "chat": 2.0,
-  "meal": 0.5,
-  "near": 0.1
- },
- "trust": {
-  "kin": 1.0
- },
+ "rate": {"chat": 2.0, "meal": 0.5, "near": 0.1},
+ "trust": {"kin": 1.0},
  "common_at": 0.5,
- "camp": {
-  "r": 260,
-  "jobs": [
-   "",
-   "meal",
-   "life"
-  ],
-  "rate": 0.5
- },
+ "camp": {"r": 260, "jobs": ["", "meal", "life"], "rate": 0.5},
  "keep_log": 200,
  "fame": {
   "days": 4,

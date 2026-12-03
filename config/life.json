@@ -151,6 +151,15 @@
   ]
  },
 
+ "conversation": {
+  "_doc": "Conversations as people go about the day (life.gd _talks, docs/simulation.md §6.3): once a second each grown-up free to talk (at home, awake, out of doors, at a job in `jobs`, not fleeing) falls into one with the chance 1 - e^(-start) with someone free within r, picked by their bond plus a draw of up to `pick` (rivals never). It lasts `time` seconds while both stay free and within break_r, their work going on, and ends as a chat does: the bond grows by bonds.chat, or a quarrel (bonds.quarrel). While two talk, news passes between them alone (gossip.gd rate.chat).",
+  "jobs": ["", "gather", "field", "tend", "build", "meal", "life", "warm", "keep_order", "train", "art", "ritual"],
+  "r": 50,
+  "break_r": 110,
+  "start": 0.03,
+  "pick": 40,
+  "time": [5, 10]
+ },
  "speech": {
   "_doc": "Speech marks over people's heads: shown for `time` seconds, at most max_shown at once, a person speaks at most once per `gap` seconds. Each second someone with a need (hungry, cold, sick, tired) says so with need_chance. Lines are picked from `talk` by situation; a '<situation>:<trait>' list is used half the time for people of that trait. '%s' is the other person's name.",
   "time": 3.5,

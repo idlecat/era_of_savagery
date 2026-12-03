@@ -183,6 +183,11 @@ func update(dt: float) -> void:
 		_bond_tick(alive, step)
 		sim.part("  of life: the bonds' pass (once a second)", Time.get_ticks_usec() - t0)
 	else: _bond_tick(alive, step)
+	if sim._cache_parts_on:
+		var t1 := Time.get_ticks_usec()
+		_talks(alive, step)
+		sim.part("  of life: conversations (once a second)", Time.get_ticks_usec() - t1)
+	else: _talks(alive, step)
 	_watch_passers(alive)
 	_wanderers(alive)
 	_strife(alive, step)
@@ -847,6 +852,14 @@ func _indoors(u: E.Unit, j: Dictionary) -> bool:
 
 ## The end of a talk: closer, or a quarrel.
 func _end_chat(u: E.Unit, p: E.Unit) -> void:
+	chat_outcome(u, p)
+	_done(u)
+	_done(p)
+
+## How a talk between u and p ends: their bond grows by bonds.chat, or it turns into a quarrel
+## (more likely for the belligerent, the low in spirits and rivals), which costs the bond and
+## spirits and is news of ill fame (gossip.gd). The idle chat and a conversation both end here.
+func chat_outcome(u: E.Unit, p: E.Unit) -> void:
 	var b: Dictionary = C["bonds"]
 	var q: Dictionary = b["quarrel"]
 	var ch: float = float(q["base"])
@@ -862,8 +875,62 @@ func _end_chat(u: E.Unit, p: E.Unit) -> void:
 		sim.gossip.quarrel(u, p) # (word of it gets round: ill fame, gossip.gd)
 	else:
 		add_bond(u, p, float(b["chat"]))
-	_done(u)
-	_done(p)
+
+# ------------------------------------------------------------ conversations (docs/simulation.md §6.3)
+## Whether u is free to talk as they go about the day: a grown-up at home, awake and out of
+## doors, at a job of conversation.jobs (work that leaves the mouth free, a meal, an idle act),
+## not fleeing.
+func can_talk(u: E.Unit) -> bool:
+	if u.dead or u.sleeping or u.role != "" or sim.in_hut(u) or u.job.get("flee", false): return false
+	return String(u.job.get("type", "")) in C["conversation"]["jobs"]
+
+## Who u is talking with now (null: nobody).
+func talking(u: E.Unit) -> Variant:
+	if u.talk_with < 0: return null
+	var p = sim.unit_by_id(u.talk_with)
+	return p if p != null and not p.dead and p.talk_with == u.id else null
+
+## Once a second: conversations that have run their time end (chat_outcome(): a stronger bond or
+## a quarrel); those whose pair has parted (beyond break_r), can no longer talk or is gone just
+## stop; and each person free to talk falls into one with the chance 1 - e^(-start x step) with
+## someone free within r, picked by bond (bond + a draw of up to `pick`), never a rival. Their
+## work goes on. While two talk, gossip.gd passes news between them alone.
+func _talks(alive: Array, step: float) -> void:
+	var cc: Dictionary = C["conversation"]
+	for u in alive:
+		if u.talk_with < 0: continue
+		var p = talking(u)
+		if p == null:
+			u.talk_with = -1
+			continue
+		if u.id > p.id: continue # (each pair once)
+		var done: bool = sim.time >= u.talk_until
+		if done or not can_talk(u) or not can_talk(p) or u.pos.distance_to(p.pos) > float(cc["break_r"]):
+			u.talk_with = -1
+			p.talk_with = -1
+			if done: chat_outcome(u, p)
+	var r := float(cc["r"])
+	var rival_at := float(C["bonds"]["rival_at"])
+	var chance := 1.0 - exp(-float(cc["start"]) * step)
+	for u in alive:
+		if randf() >= chance or u.talk_with >= 0 or not can_talk(u): continue # (the cheap roll first: a town is a thousand)
+		var best = null
+		var bs := -INF
+		for o in sim.units_near(u.pos, r):
+			if o == u or o.talk_with >= 0 or o.pos.distance_to(u.pos) > r or not can_talk(o): continue
+			var v := bond(u, o)
+			if v <= rival_at: continue
+			var sc := v + randf() * float(cc["pick"])
+			if sc > bs:
+				bs = sc
+				best = o
+		if best == null: continue
+		u.talk_with = best.id
+		best.talk_with = u.id
+		u.talk_until = sim.time + Config.rand_in(cc["time"])
+		best.talk_until = u.talk_until
+		if bond(u, best) >= float(C["bonds"]["close_at"]) and randf() < 0.5: say(u, "friend", tr(best.name))
+		else: say(u, "chat", tr(best.name))
 
 # ------------------------------------------------------------ small things around them
 ## Idle people standing about look round at a leader walking past.

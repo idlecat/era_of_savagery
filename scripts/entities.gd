@@ -108,6 +108,8 @@ class Unit:
 	var morale: float = 60.0 # spirits, 0..100
 	var fatigue: float = 0.0 # weariness, 0..100 (sleep clears it)
 	var bonds: Dictionary = {} # other person's id -> -100..100 (friends above, rivals below)
+	var talk_with: int = -1 # who they are talking with as they go about the day (-1 none; life.gd conversations)
+	var talk_until: float = 0.0 # when that conversation ends
 	var company: int = 0 # friends (+) or rivals (-) working nearby, this second
 	var grief: float = 0.0
 	var mourn_id: int = -1 # whose grave they visit

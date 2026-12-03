@@ -238,12 +238,15 @@ Still designed: newcomers arriving as kin, absorbed clans keeping their families
   dead, kin always, the closer the deeper. Bonds carry news: kin and close friends tell each
   other almost everything, rivals nothing (§14.9). Hearing of someone's deed or quarrel
   shifts one's bond with them (§14.9 rule 8).
-- **Talk (designed):** people talk as they go about their day, not only when idle. Two
+- **Talk (built):** people talk as they go about their day, not only when idle. Two
   grown-ups a few steps apart (working side by side, eating, at the fire, at an idle act),
   neither fighting, fleeing, asleep or indoors, may fall into a conversation: friends
   sooner, strangers less often, rivals never. It lasts a few seconds while they stay close,
-  and their work goes on. When it ends their bond grows, or it turns into a quarrel. Seeking
-  someone out to talk, the idle act, remains.
+  and their work goes on. When it ends their bond grows, or it turns into a quarrel; if one
+  walks off first, nothing comes of it. Seeking someone out to talk, the idle act, remains.
+  In 20 seeded games of 12 days a tribe has about 43 conversations, nearly half broken off
+  by work moving the two apart, and about 3 quarrels. Before this the idle chat alone almost
+  never found anyone free to talk with, and nobody quarrelled.
 - **Speech:** people say short things as they live (over a meal, at work, in a chat, in
   grief, wary of a feared place), heard over their heads.
 
@@ -901,7 +904,10 @@ ill fame (rule 8) the second; others (a rich find) can ride the same rules later
    and above all talking (§6.3). Each meeting gives a chance for each piece of news one of
    them has and the other lacks to pass, per second of the meeting: talk most, meals next,
    working side by side least. A conversation is a private channel: while two talk, news
-   passes between them alone, and nobody near overhears it. In camp (off work at home: eating, idle, at an idle act) each
+   passes between them alone, and nobody near overhears it. Measured against no
+   conversations (20 seeded games of 12 days): births fall (in steward games 47 → 32),
+   because fame and trust travel further; deaths 35 → 47 on those seeds but level on 20
+   others (49, 49), within the games' spread. In camp (off work at home: eating, idle, at an idle act) each
    person talks every second with someone else in camp, picked at random: this is where
    those who work apart hear each other. People of an outpost live, eat and work there, so
    its news reaches the village only with someone who passes, and the other way round.
@@ -921,8 +927,11 @@ ill fame (rule 8) the second; others (a rich find) can ride the same rules later
    beast, a saber-tooth most; repelling a raid; an invention; a masterpiece; opening an age;
    an alliance) makes every family that hears of it think better of the doer: its grown-ups'
    bond with the doer rises, by more for a rarer deed. A quarrel makes those who hear of it
-   think a little worse of both. Hearsay is no meeting: it shifts regard quietly, nobody
-   "becomes friends" by it. Fame is forgotten after a few days, like old news. Since trust
+   think a little worse of both. Hearsay is no meeting: it shifts regard quietly and only
+   between the rival line and the friend line, so it makes nobody a friend or a rival by
+   itself and deepens no friendship (being friends has its weight: grief, running to help,
+   working together). Uncapped, talk spread fame so fast that whole villages became
+   "friends" with every hero they had never met, and births halved. Fame is forgotten after a few days, like old news. Since trust
    follows bonds, a hero becomes a channel news flows through, and a quarreller hears late.
    In 20 seeded games of 12 days (about 13 deeds a game): the average bond 7.4 → 11.4, friend
    pairs 115 → 134, rival pairs 22 → 17.

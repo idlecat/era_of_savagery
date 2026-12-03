@@ -208,6 +208,7 @@ Everyday life (`life.gd`, `sim.life`). Each person stands for one family line; a
 - `praise`: cheer from one's own deeds (level up, kill, masterpiece, coming of age).
 - `leave`: a family in despair asks to leave: the `discontent` dilemma in `dilemmas.json`.
 - `bonds`: friends, rivals and kin between families: how they start, grow (shared work, fights, festivals, chats, meals), help (work bonus) and grieve.
+- `conversation` (docs/simulation.md §6.3): talk as people go about the day. Once a second each grown-up free to talk (at home, awake, out of doors, at a job in `jobs`, not fleeing) falls into one with the chance 1 − e^(−`start`) with someone free within `r`, picked by their bond plus a draw of up to `pick` (never a rival). It lasts `time` seconds while both stay free and within `break_r`, their work going on, and ends as the idle chat does (`bonds.chat`, or a quarrel: `bonds.quarrel`). While two talk, news passes between them alone (gossip.json `rate.chat`).
 - `idle`: the acts people pick when nobody needs them: `weight` plus `more` per condition, `needs`, `when` (tribe conditions as in scenario scripts). Verbs: `sit` (at `fire`, `here`, `shelter`, `grave`, `edge`), `chat`, `work`, `water`, `watch`, `gaze`, `ritual`, `art`, `wander`. `pose` is the drawn pose (`sit`, `talk`, `build`, `gather`).
 - `speech` and `talk`: speech marks over heads; `talk` holds lines per situation, `<situation>:<trait>` for a trait's own.
 

@@ -7,7 +7,8 @@
 ##   who knows at once (`post()`: the witnesses' families); `tell()` adds a family.
 ## - Once every `every` seconds each awake person off work in camp (`camp`: at their home
 ##   settlement eating, idle or at an idle act) talks with one of the others in camp there, at
-##   random; and each person at work who meets others (the pairs the bonds' pass found this
+##   random; two talking (life.gd conversations, the idle chat) pass news between them alone
+##   (`_private()`: the private channel); and each person at work who meets others (the pairs the bonds' pass found this
 ##   second, life.gd: within its `near`; found here with gossip's own near/max_near when
 ##   everyday life is off) may hear from them each piece of news their family lacks
 ##   and the other's has, at `rate(listener, teller)` a second: the setting's rate (a chat
@@ -91,16 +92,22 @@ func learn(id: String, fid: int) -> void:
 	if n.has("about"): _regard(fid, n["about"], float(n["bond"]))
 
 ## The grown members of family fid think better (bond > 0) or worse of each of `about` (ids),
-## none of their own family: quietly, hearsay is not a meeting (no "became friends").
+## none of their own family. Hearsay is not a meeting: it moves regard only between the rival
+## and the friend lines (life.json bonds), so it makes nobody a friend or a rival by itself
+## and deepens no friendship or rivalry (being friends has its weight: grief, help, company).
 func _regard(fid: int, about: Array, bond: float) -> void:
 	var f = sim.fam.by_id(fid)
 	if f == null: return
+	var hi := float(sim.life.C["bonds"]["friend_at"]) - 0.5
+	var lo := float(sim.life.C["bonds"]["rival_at"]) + 0.5
 	for m in sim.fam.living_members(f):
 		if m.role == "child": continue
 		for d_id in about:
 			var d = sim.unit_by_id(int(d_id))
 			if d == null or d.dead or d == m or fam_id(d) == fid: continue
-			sim.life.set_bond(m, d, sim.life.bond(m, d) + bond)
+			var was: float = sim.life.bond(m, d)
+			var now: float = minf(was + bond, maxf(was, hi)) if bond > 0.0 else maxf(was + bond, minf(was, lo))
+			if now != was: sim.life.set_bond(m, d, now)
 
 ## Whether family `fid` knows news `id` (everyone knows what isn't gossip, and with gossip off).
 func knows(fid: int, id: String) -> bool:
@@ -153,6 +160,7 @@ func trust(a: E.Unit, b: E.Unit) -> float:
 ## Where the two are together: "chat" (talking with each other), "meal" (eating side by side),
 ## "near" (anything else; "camp" is camp talk, update()).
 func setting(a: E.Unit, b: E.Unit) -> String:
+	if a.talk_with == b.id and b.talk_with == a.id: return "chat"
 	var ja: Dictionary = a.job
 	var jb: Dictionary = b.job
 	if int(ja.get("with", -1)) == b.id or int(jb.get("with", -1)) == a.id: return "chat"
@@ -203,6 +211,8 @@ func weight(listener: E.Unit, teller: E.Unit) -> float:
 	return rate(listener, teller) / (float(C["rate"]["near"]) * stranger)
 
 ## News passes between those who meet, once every `every` seconds.
+const BITS := 62 # (open news per word of a family's mask in update(); under 63 so a shift never reaches the sign)
+
 func update(dt: float) -> void:
 	if not on() or news.is_empty(): return
 	spread_t -= dt
@@ -215,6 +225,7 @@ func update(dt: float) -> void:
 	for id in news:
 		if float(news[id]["share"]) < 1.0 - 1e-6: open.append(id)
 	if not open.is_empty():
+		_private(open, step)
 		_camp_talk(open, step)
 		var awake: Array
 		var pairs: Array
@@ -226,6 +237,19 @@ func update(dt: float) -> void:
 			var here := {}
 			for u in awake: here[u.id] = true
 			pairs = sim.life.pairs_of(awake, float(C["near"]), here, int(C["max_near"]))
+		# What each family knows of the open news as bits (BITS a word), so a pair that knows the
+		# same is passed over with one xor a word; the news are still gone through in their order.
+		var words := (open.size() + BITS - 1) / BITS
+		var masks := {} # family id -> PackedInt64Array of words
+		for j in open.size():
+			for f in news[open[j]]["known"]:
+				if not masks.has(f):
+					var m := PackedInt64Array()
+					m.resize(words)
+					masks[f] = m
+				masks[f][j / BITS] |= 1 << (j % BITS)
+		var none := PackedInt64Array()
+		none.resize(words)
 		for i in awake.size(): # (each pair once, from the one with the lower id: news may pass either way)
 			var u: E.Unit = awake[i]
 			if u.dead: continue
@@ -234,21 +258,66 @@ func update(dt: float) -> void:
 				if o.dead: continue
 				var fo := fam_id(o)
 				if fo == fu: continue
+				var mu: PackedInt64Array = masks.get(fu, none)
+				var mo: PackedInt64Array = masks.get(fo, none)
+				var differ := false
+				for w in words:
+					if mu[w] != mo[w]:
+						differ = true
+						break
+				if not differ or _in_talk(u, o): continue # (nothing to tell; or those two talk in private: _private())
 				var ru := -1.0 # (worked out once a pair and way, if there is anything to tell)
 				var ro := -1.0
-				for id in open:
-					var k: Dictionary = news[id]["known"]
-					var ku := k.has(fu)
-					if ku == k.has(fo): continue
-					var listener: E.Unit = o if ku else u
-					var r := ro if ku else ru
-					if r < 0.0:
-						r = rate(listener, u if ku else o)
-						if ku: ro = r
-						else: ru = r
-					if r > 0.0 and randf() < 1.0 - exp(-r * step): learn(id, fo if ku else fu)
+				for w in words:
+					var diff: int = mu[w] ^ mo[w]
+					var b := 0
+					while diff != 0:
+						if diff & 1:
+							var j := w * BITS + b
+							var ku: bool = (mu[w] >> b) & 1 == 1
+							var listener: E.Unit = o if ku else u
+							var r := ro if ku else ru
+							if r < 0.0:
+								r = rate(listener, u if ku else o)
+								if ku: ro = r
+								else: ru = r
+							if r > 0.0 and randf() < 1.0 - exp(-r * step):
+								var learner := fo if ku else fu
+								learn(open[j], learner)
+								if not masks.has(learner):
+									var m := PackedInt64Array()
+									m.resize(words)
+									masks[learner] = m
+								masks[learner][w] |= 1 << b
+								if ku: mo = masks[learner]
+								else: mu = masks[learner]
+						diff >>= 1
+						b += 1
 	var made := {} # (the grown-ups by family, once a pass for each settlement asked)
 	for id in news: _measure(id, made)
+
+## Whether a and b are talking with each other: a conversation (life.gd) or the idle chat.
+func _in_talk(a: E.Unit, b: E.Unit) -> bool:
+	return (a.talk_with == b.id and b.talk_with == a.id) or int(a.job.get("with", -1)) == b.id or int(b.job.get("with", -1)) == a.id
+
+## The private channel: two talking (a conversation or the idle chat) pass news between them
+## alone, either way, at rate.chat x the trust.
+func _private(open: Array, step: float) -> void:
+	for u in sim.living():
+		var o = null
+		if u.talk_with > u.id: o = sim.life.talking(u)
+		elif u.job.get("type", "") == "life" and int(u.job.get("with", -1)) > u.id: o = sim.unit_by_id(int(u.job["with"]))
+		if o == null or o.dead or o.sleeping or not _in_talk(u, o): continue
+		var fu := fam_id(u)
+		var fo := fam_id(o)
+		if fu == fo: continue
+		for id in open:
+			var k: Dictionary = news[id]["known"]
+			var ku := k.has(fu)
+			if ku == k.has(fo): continue
+			var listener: E.Unit = o if ku else u
+			var r := float(C["rate"]["chat"]) * trust(listener, u if ku else o)
+			if r > 0.0 and randf() < 1.0 - exp(-r * step): learn(id, fo if ku else fu)
 
 ## Camp talk: everyone awake and off work at their home settlement (within camp.r of it, at a
 ## job of camp.jobs) talks with one other in camp there, picked at random, and may hear from
