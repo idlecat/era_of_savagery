@@ -84,6 +84,9 @@ func set_threads(n: int, force := false) -> void:
 func run(job: Callable, ctx: Dictionary, n: int) -> Array:
 	var t0 := Time.get_ticks_usec()
 	var t := spread(job, n)
+	if t > 1:
+		_start_workers()
+		t = mini(t, 1 + _cache_workers.size())
 	var out := _run(job, ctx, n, t)
 	var us := Time.get_ticks_usec() - t0
 	if sim and sim._cache_parts_on: sim.part("  of all: kernel phases (%d threads)" % t, us)
@@ -111,8 +114,6 @@ func _run(job: Callable, ctx: Dictionary, n: int, t: int) -> Array:
 	if t <= 1:
 		for c in chunks: _cache_out[c] = job.call(ctx, c * CHUNK, mini(n, (c + 1) * CHUNK))
 		return _take()
-	_start_workers()
-	t = mini(t, 1 + _cache_workers.size())
 	_cache_job = job
 	_cache_ctx = ctx
 	_cache_n = n
