@@ -119,6 +119,7 @@ func practice(u: E.Unit, id: String, amt: float) -> void:
 	var top := int(m["max_lv"])
 	if not u.arms.has(id): u.arms[id] = {"lv": 0, "xp": 0.0}
 	var a: Dictionary = u.arms[id]
+	a["t"] = sim.time # (practised: it doesn't fade for a while, fade())
 	if int(a["lv"]) >= top: return
 	a["xp"] = float(a["xp"]) + amt * knack(u, id)
 	while int(a["lv"]) < top and float(a["xp"]) >= xp_need(int(a["lv"])):
@@ -128,6 +129,21 @@ func practice(u: E.Unit, id: String, amt: float) -> void:
 		sim.popup(u.pos + Vector2(0, -42), tr(str(m["popup"])) % [wname, a["lv"]], Color("#ffcf7f"))
 		if int(a["lv"]) == int(m["master_lv"]): _mastered(u, id)
 	if int(a["lv"]) >= top: a["xp"] = 0.0
+
+## Unused weapons fade, like skills (rules.json skills.fade, its `arms` numbers over the rest;
+## sim.fade_skills() calls this once a game day): never below master_lv once mastered, nor
+## below the peak × retain. Returns the levels lost.
+func fade(u: E.Unit, days: float) -> int:
+	var fc: Dictionary = sim.SKILL_RULES.get("fade", {})
+	var c: Dictionary = fc.duplicate()
+	c.merge(fc.get("arms", {}), true)
+	var master := int(C["mastery"]["master_lv"])
+	var n := 0
+	for id in u.arms:
+		var a: Dictionary = u.arms[id]
+		var lo := master if maxi(int(a.get("peak", 0)), int(a["lv"])) >= master else 0
+		n += sim.fade_one(a, days, c, lo, xp_need)
+	return n
 
 ## A blow or shot with what u wields (and a kill: `kill`).
 func used(u: E.Unit, kill := false) -> void:

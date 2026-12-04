@@ -105,7 +105,7 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
   so a run of the same happening, a raid's deaths or the winters, doesn't wash out the rest
   of a life; a witness remembers a killing once, and the same memory is kept once).
 - **Abilities (built):** five skills (foraging and hunting, crafting, combat and leadership,
-  lore, trade), each with a level of 0 to 10; ranks won by trials (§11.5); a mastery level
+  lore, trade), each with a level of 0 to 10, which fade when unused (§11.4); ranks won by trials (§11.5); a mastery level
   in each weapon and a knack for each weapon fixed from birth; a **calling** (points toward
   each trade from the work they have done) and perhaps a **career** (a trade they live by).
 - **Ties (built):** a bond with each person they know (−100 to 100: friends above, rivals
@@ -532,14 +532,18 @@ wears).
   takes more experience than the last.
 - Past a rank's band a skill waits, full, for the next rank's trial (§11.5).
 
-### 11.4 Skills fade when unused (designed)
+### 11.4 Skills fade when unused (built)
 
-- After a grace period without use, a skill slowly loses experience, more slowly at high
-  levels. When the experience is gone, it drops a level.
-- **The floor:** it never falls below the rank band the person holds, nor below 80% of the
-  highest level it ever reached.
-- **What never fades:** ranks and the tribe's methods.
+- After a grace period without use (six game days), a skill slowly loses experience, more
+  slowly at high levels. When the experience is gone, it drops a level. Lore fades slower
+  than the rest. A weapon's mastery fades the same way.
+- **The floor:** it never falls below the lowest level of the rank the person holds, nor
+  below 80% of the highest level it ever reached. A weapon once mastered stays mastered.
+- **What never fades:** ranks and the tribe's methods. Grown-ups only: a child's skills
+  wait for them.
 - A specialist keeps rising in their trade while their other skills settle at their floors.
+  Measured over three 120-day games: a grown-up's mean level 1.27 → 0.80 with fading,
+  and their best skill stands further above their second (0.92 → 1.26 levels).
 
 ### 11.5 Ranks (built; storyteller layer)
 

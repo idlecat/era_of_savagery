@@ -72,7 +72,17 @@
   "xp_per_lv": 20,
   "max_lv": 10,
   "tradition_xp": {"warrior_initiation": {"combat": 1.25}},
-  "aura": {"rank": "proven", "radius": 110, "def_mult": 1.2}
+  "aura": {"rank": "proven", "radius": 110, "def_mult": 1.2},
+  "fade": {
+   "_doc": "Unused skills fade (sim.fade_skills(), once a game day; docs/families.md 4.9): a skill (or a weapon's mastery, `arms`) not practised for `grace` days loses `rate` XP a day, divided by (1 + hold x its level), so a high level fades slower; when the XP is gone the level drops by one with its XP full less the rest. Never below the lowest level of the rank held (a rank, once won, is never lost; for a weapon: master_lv once mastered) nor below floor(the highest level it reached x retain). `skills` gives a skill its own numbers (any of grace, rate, hold, retain). on: false turns it off.",
+   "on": true,
+   "grace": 6,
+   "rate": 20.0,
+   "hold": 0.25,
+   "retain": 0.8,
+   "skills": {"lore": {"rate": 12.0}},
+   "arms": {"rate": 12.0}
+  }
  },
  "births": {
   "_doc": "Births (sim._update_births, sim.birth_rate()): one child per `every` seconds for every `per_lines` grown family lines (never slower than one per `every`), while there are beds free and the stores hold `min_food` (a count: a number or {base, per_pop}); each costs `cost` food and lifts the mood by `mood`. Past beds.crowd_at of the beds the rate tapers to nothing at full (beds.crowd_k), in winter it is `winter` times, and with the tribe's mood under `low_mood` it is `low_mood_mult` times.",

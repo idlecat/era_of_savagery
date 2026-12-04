@@ -1103,8 +1103,10 @@ func xp_need(lv: int) -> float: return float(SKILL_RULES["xp_base"]) + lv * floa
 ## full, for the next rank's trial. Plain level-ups are quiet: a small popup, no log line.
 func gain_xp(u: E.Unit, skill: String, amt: float) -> void:
 	var s: Dictionary = u.skills[skill]
+	if u.dead: return
+	s["t"] = time # (practised: it doesn't fade for a while, fade_skills())
 	var top := ranks.cap(u, skill)
-	if s["lv"] >= MAX_LV or u.dead or (s["lv"] >= top and s["xp"] >= xp_need(s["lv"])): return
+	if s["lv"] >= MAX_LV or (s["lv"] >= top and s["xp"] >= xp_need(s["lv"])): return
 	var trads: Dictionary = SKILL_RULES["tradition_xp"]
 	for t in trads:
 		if trads[t].has(skill) and evo.has_trad(t): amt *= float(trads[t][skill])
@@ -1120,6 +1122,47 @@ func gain_xp(u: E.Unit, skill: String, amt: float) -> void:
 		if u.role == "contract": contracts.on_level(u)
 	if s["lv"] >= top and s["lv"] < MAX_LV: s["xp"] = minf(s["xp"], xp_need(s["lv"])) # (it fills, and waits for the trial)
 	if reached and s["lv"] < MAX_LV: ranks.on_full(u, skill)
+
+## Unused skills fade (rules.json skills.fade, docs/families.md §4.9): called once a game day
+## (`days` = how many have passed), it lowers what each living grown-up hasn't practised for
+## `grace` days: their skills, never below the lowest level of the rank they hold (a rank is
+## never lost) nor below their peak × retain, and their weapons' mastery (arms.fade()).
+## Proficiency only: ranks, methods and deeds stay. Returns how many levels were lost.
+var fade_t := 0.0 # (game seconds since the last fading)
+func fade_skills(days := 1.0) -> int:
+	var fc: Dictionary = SKILL_RULES.get("fade", {})
+	if not fc.get("on", false) or not (days > 0.0): return 0
+	var lost := 0
+	for u in living():
+		if u.role == "child": continue
+		for k in u.skills:
+			var s: Dictionary = u.skills[k]
+			var c: Dictionary = fc.duplicate()
+			c.merge(fc.get("skills", {}).get(k, {}), true)
+			var lo := ranks.min_lv(ranks.rank(u, k))
+			lost += fade_one(s, days, c, lo, xp_need)
+		lost += arms.fade(u, days)
+	return lost
+
+## One skill's (or weapon's) fading over `days` by the numbers `c` (grace, rate, hold, retain):
+## `s` is its {lv, xp, t, peak}, `lo` the level it may not go under on its own account,
+## `need` the XP a level takes (a Callable of the level). Returns the levels lost.
+func fade_one(s: Dictionary, days: float, c: Dictionary, lo: int, need: Callable) -> int:
+	var lv := int(s["lv"])
+	s["peak"] = maxi(int(s.get("peak", 0)), lv)
+	if not s.has("t"): s["t"] = time # (never practised in this game: its grace starts now)
+	if lv <= 0 or time - float(s["t"]) < float(c["grace"]) * D.DAY_LEN: return 0
+	var bottom := maxi(lo, int(floor(float(s["peak"]) * float(c["retain"]))))
+	if lv <= bottom: return 0
+	var xp := float(s["xp"]) - days * float(c["rate"]) / (1.0 + float(c["hold"]) * lv)
+	var n := 0
+	while xp < 0.0 and lv > bottom:
+		lv -= 1
+		n += 1
+		xp += float(need.call(lv))
+	s["lv"] = lv
+	s["xp"] = maxf(xp, 0.0)
+	return n
 
 ## Memory stream: the rules.json memory `keep` most impactful events, at most `per_kind` (or
 ## `kinds`) of one kind, so that a run of the same happening (a raid's deaths) doesn't wash out
@@ -3223,6 +3266,10 @@ func _tick(dt: float) -> void:
 	ticks_since_llm += 1
 	fam.ensure() # (whoever joined since the last tick founds a family)
 	fam.update(dt)
+	fade_t += dt
+	if fade_t >= D.DAY_LEN: # (once a game day: unused skills fade)
+		fade_t -= D.DAY_LEN
+		fade_skills()
 	if storyteller: story.tick(dt) # (a scenario's script is the storyteller's)
 	if _cache_parts_on: _mark("story.tick")
 	soc.tick(dt)

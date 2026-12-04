@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -7383,6 +7383,54 @@ func test_families() -> void:
 	check(sim3.soc.purse_of(u3) == 12.5 and float(sim3.fam.of(u3).goods.get("cloth", 0.0)) == 1.0, "taking their purse and goods with them")
 
 ## Families step 4 (docs/families.md §6): colours, the chieftain's questions, the game master's verbs.
+func test_skills_fade() -> void:
+	var sp = _new_sim()
+	var u = sp.living().filter(func(x): return x.role == "")[0]
+	var day: float = preload("res://scripts/data.gd").DAY_LEN
+	var fc: Dictionary = sp.SKILL_RULES["fade"]
+	var grace := float(fc["grace"])
+	# practised: nothing fades within the grace
+	u.skills["forage"] = {"lv": 4, "xp": 10.0}
+	sp.gain_xp(u, "forage", 1.0)
+	sp.time += day * (grace - 1.0)
+	check(sp.fade_skills(1.0) == 0 and u.lv("forage") == 4, "a skill practised lately doesn't fade")
+	# unused past the grace: XP falls, then a level
+	sp.time += day * 2.0
+	var xp0 := float(u.skills["forage"]["xp"])
+	sp.fade_skills(1.0)
+	check(float(u.skills["forage"]["xp"]) < xp0, "unused past the grace, its XP falls")
+	var lost := 0
+	for i in 40: lost += sp.fade_skills(1.0)
+	var floor_lv := int(floor(4 * float(fc["retain"])))
+	check(lost > 0 and u.lv("forage") == floor_lv and int(u.skills["forage"]["peak"]) == 4, "it falls to its peak x retain and no lower (%d)" % u.lv("forage"))
+	# practice again: grace again
+	sp.gain_xp(u, "forage", 1.0)
+	check(sp.fade_skills(5.0) == 0, "practice starts the grace again")
+	# a rank is never lost: a master stays a master
+	u.skills["craft"] = {"lv": 10, "xp": 0.0, "t": sp.time - day * 100.0}
+	for i in 200: sp.fade_skills(1.0)
+	check(sp.ranks.rank(u, "craft") == "master" and u.lv("craft") >= sp.ranks.min_lv("master"), "a master keeps their rank (lv %d)" % u.lv("craft"))
+	# a high level fades slower than a low one
+	var a = {"lv": 2, "xp": 30.0, "t": -1e9}
+	var b = {"lv": 8, "xp": 30.0, "t": -1e9}
+	var c: Dictionary = fc.duplicate()
+	sp.fade_one(a, 1.0, c, 0, sp.xp_need)
+	sp.fade_one(b, 1.0, c, 0, sp.xp_need)
+	check(30.0 - float(a["xp"]) > 30.0 - float(b["xp"]), "a high level fades slower")
+	# weapons fade too, but mastery stays
+	var m := int(sp.arms.C["mastery"]["master_lv"])
+	u.arms["club"] = {"lv": m, "xp": 0.0, "t": -1e9}
+	u.arms["sling"] = {"lv": 5, "xp": 0.0, "t": -1e9}
+	for i in 200: sp.arms.fade(u, 1.0)
+	check(int(u.arms["club"]["lv"]) == m and int(u.arms["sling"]["lv"]) == int(floor(5 * float(fc["retain"]))), "a mastered weapon stays mastered, another fades to its floor")
+	# children and the dead don't fade; nor anything when fading is off
+	var off: Dictionary = sp.SKILL_RULES.duplicate(true)
+	off["fade"]["on"] = false
+	sp.SKILL_RULES = off
+	u.skills["combat"] = {"lv": 6, "xp": 0.0, "t": -1e9}
+	check(sp.fade_skills(10.0) == 0 and u.lv("combat") == 6, "fading off: nothing fades")
+	sp.dispose()
+
 func test_family_verbs() -> void:
 	var sp = _new_sim()
 	sp.fam.C = sp.fam.C.duplicate(true)

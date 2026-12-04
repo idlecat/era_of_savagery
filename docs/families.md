@@ -1,7 +1,8 @@
 # Families: a person is one life, a family is many (design, 2026-12-01)
 
-**Step 1 built (2026-12-02): families of one** (§6). The rest is the design, decided as
-D2 on 2026-12-01; marriage (§4.8) is still yours to confirm.
+**Steps 1–4 and 6 built (2026-12-02/03)** (§6): families of one, born into, branches,
+made visible, skills that fade. The rest is the design, decided as D2 on 2026-12-01;
+marriage (§4.8) is still yours to confirm.
 This design gives several people shared property while each continues to choose work.
 The [vision](VISION.md) describes the current unit and the [roadmap](vision_plan.md)
 tracks the decision as D2.
@@ -417,6 +418,28 @@ unchanged) and the metrics (where it should move).
 6. **Skills fade** (§4.9): independent of steps 1–5 and can come at any point. Metrics: the
    spread of levels in a 120-day city game, on and off; the balance canary (a band's
    12-day games should barely move: little goes unused for long).
+   *Built 2026-12-03* (`sim.fade_skills()`/`fade_one()`, `arms.fade()`;
+   `rules.json skills.fade`; `test_skills_fade`). As built:
+   - Once a game day from the tick (not from the families' pass: it doesn't need them),
+     for each living grown-up. `gain_xp` and `arms.practice` stamp `t` even at a full band
+     (practice is practice, whether or not it adds XP). `peak` is kept lazily: each pass
+     first raises it to the level, and nothing but fading lowers a level, so it is exact.
+     A skill never practised in this game starts its grace at the first pass.
+   - The rank floor is the lowest level of the rank held (`ranks.min_lv(ranks.rank())`):
+     ranks are read from the level, so the floor is what keeps them. A weapon once at
+     `master_lv` never falls below it (its feat and log aren't told twice).
+   - A level lost is quiet (no popup, no log): the sheet's level is the news.
+   - Numbers: grace 6 days, rate 20 XP a day / (1 + 0.25 × level), retain 0.8; lore
+     and weapons fade at 12.
+   - Measured (3 seeds × 120 days on The Ford with a Steward, fading off → on, at day 121):
+     the mean skill level of a grown-up 1.27 → 0.80, the gap between a person's best skill
+     and their second 0.92 → 1.26 levels, people with two or more skills at level 5+ 8 → 5
+     (of ~170–200 grown-ups a game). So fading does make specialists. But the premise of
+     §4.9 doesn't hold yet: even with no fading, nobody ends near the top in everything.
+     In a 120-day game only a handful reach level 5 at all, and almost nobody reaches 8,
+     because most grown-ups are new (born or arrived in the last month or two) and
+     routine XP stops at level 4 until a trial. Fading matters more as games run longer.
+     The balance canary did not move (8 days: within the grace, little fades).
 7. **Marriage and alliances** (§4.8), after step 3. Metrics: how many families are allied,
    and whether allied families end less often.
 
