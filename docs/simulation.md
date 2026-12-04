@@ -1110,7 +1110,8 @@ They arise from conditions, not from a timer or a size:
 - **Discontent:** a family that wants to leave.
 - **Newcomers:** asking to stay.
 - **A family's split** (a big house) and **a disputed heir** (two claims close together),
-  routine matters a Steward settles by the rule (§5).
+  routine matters a Steward settles by the rule (§5), and **a match across a feud**
+  (a routine matter: a Steward forbids it).
 - **The clans:** first contact, a demand for food, an ally's call to war, a beaten clan's
   submission (§16).
 - **The first day's fever** (§15.6) and **the last stand** (§18).
@@ -1133,6 +1134,35 @@ is a plain summary: the society, the families, the clans, the hazards, the cultu
 remembered danger and who has heard what.
 Input from outside is checked: unknown ids are refused, numbers are clamped, and nothing
 bypasses the rules.
+
+### 17.5 The automated mode (built)
+
+The tribe can run with nobody in the chieftain's seat. A switch in the top bar turns it on
+and off at any time (and `--auto` starts a game with it on); it is saved with the game.
+
+- **Nothing waits.** A dilemma, a contract's emergency or an envoy at a clan's fire no
+  longer pauses the game. The mode answers at the next moment by a policy, the same rules
+  the balance runs' game masters follow:
+  - **A dilemma:** its routine answer if it has one (what a Steward would do), else its
+    first option that can be taken.
+  - **A contract's emergency:** the first thing the contract may be told to do.
+  - **An envoy:** offers peace; the clan's chief answers by the clan's own rules, and only
+    an acceptance is sealed. The envoy comes home either way.
+  - **The Steward's choice of what to build:** the first.
+- **Once a day:** an empty office gets the ablest who may take it (the Steward by lore, the
+  War Chief by combat), the policy's standing rules run, and every few days, when no
+  contract runs, a settlement or a research contract is sealed with the offline persona's
+  plan.
+- **The Steward lays out improvements** while the mode is on; the player's own setting comes
+  back when it is turned off.
+- **Achievements** show as banners, not as dialogs that wait.
+- **Endings:** a victory is told and the chronicle goes on. At a defeat (or when the tribe
+  is taken in by another) the ending is shown for a few seconds and a new chronicle begins
+  on the same land (a random map with a new seed), still automated and remembering the last.
+- **What the player does by hand** (orders, building, the Council's policies) still works
+  while the mode is on: the mode only answers what would otherwise wait.
+- The choices are made inside the game's tick, so an automated game is the same game for
+  the same seed.
 
 ---
 

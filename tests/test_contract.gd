@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade, test_marriage]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade, test_marriage, test_automated_mode]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -726,7 +726,7 @@ func test_translations() -> void:
 	# culture packs carry their own Chinese (zh.json)
 	for id in Cultures.ids():
 		for k in Cultures.missing_zh(Cultures.by_id(id)): missing.append("[%s] %s" % [id, k])
-	for cfg in ["events", "reactions", "dilemmas", "rivals", "rules", "legacy", "policies", "emergency", "director", "lands", "roads", "discovery", "life", "structures", "ranks", "contract_log", "hunt", "weapons", "challenges", "careers", "weigh", "society", "techs", "warfare", "battle", "danger", "gossip"]: # the rule configs' texts
+	for cfg in ["events", "reactions", "dilemmas", "rivals", "rules", "legacy", "policies", "emergency", "director", "lands", "roads", "discovery", "life", "structures", "ranks", "contract_log", "hunt", "weapons", "challenges", "careers", "weigh", "society", "techs", "warfare", "battle", "danger", "gossip", "autopilot"]: # the rule configs' texts
 		for k in preload("res://scripts/config.gd").texts(preload("res://scripts/config.gd").load_cfg(cfg)):
 			if not ZH.STRINGS.has(k) or ZH.STRINGS[k] == "": missing.append("[config/%s] %s" % [cfg, k])
 			elif ZH.STRINGS[k].count("%") != k.count("%"): missing.append("[config/%s] placeholders: %s" % [cfg, k])
@@ -7481,6 +7481,78 @@ func test_marriage() -> void:
 	check(int(sm["married"]) >= 1 and not (sm["alliances"] as Array).is_empty() and sp.fam.row_of(fd).has("allies"), "the summary tells marriages and alliances")
 	sp.story.run([{"marry": "all", "who": "all"}, {"ally": 1e9, "who": "all"}], null)
 	check(sp.check_invariants().is_empty(), "junk changes nothing it shouldn't (%s)" % str(sp.check_invariants()))
+
+func test_automated_mode() -> void:
+	var sim = _new_sim()
+	sim.stock["food"] = 200
+	var asked := []
+	sim.event_fired.connect(func(id): asked.append(id))
+	# off: a dilemma waits for the player
+	sim._fire_event("overpop")
+	check(sim.paused and sim.pending_event == "overpop", "off: a dilemma pauses the game and waits")
+	sim.auto.set_on(true)
+	check(sim.improve.on and sim.auto.on, "on: the Steward lays out improvements")
+	sim.tick(0.05)
+	check(sim.pending_event == "" and not sim.paused and int(sim.auto.tally["decided"]) == 1, "turned on, it answers what was waiting and the game runs on")
+	check(sim.unit_by_id(sim.vice["steward"]) != null, "it appoints a Steward when there is none")
+	check(sim.log_lines.any(func(e): return "Automated" in e["text"]), "what it decided is in the chronicle")
+	# a new dilemma never pauses
+	sim._fire_event("chosen")
+	check(not sim.paused and sim.pending_event == "chosen", "on: a dilemma doesn't pause the game")
+	sim.tick(0.05)
+	check(sim.pending_event == "", "it is answered at the next tick")
+	# a routine dilemma takes its routine answer
+	sim.steward_routine = false
+	var st = sim.unit_by_id(sim.vice["steward"])
+	sim._fire_event("festival")
+	check(sim.auto.decide("festival") == int(sim.DILEMMAS["festival"]["routine"]["prefer"][0]), "a routine matter takes the routine answer")
+	sim.tick(0.05)
+	check(sim.pending_event == "", "and is answered")
+	sim.steward_routine = true
+	# a contract's emergency
+	var u = sim.contracts.available_helpers()[0]
+	var r: Dictionary = sim.contracts.seal(u, "settle", "Found a new settlement")
+	var c = r["contract"]
+	c.abort_reason = "enemy_attack"
+	c.status = "interrupted"
+	sim.tick(0.05)
+	check(c.status != "interrupted" and not sim.paused and int(sim.auto.tally["emergencies"]) == 1, "an interrupted contract is answered (%s)" % c.status)
+	# an envoy at a clan's fire
+	var cid: String = sim.rivals.clans.keys()[0]
+	var e = sim.contracts.available_helpers()[0]
+	sim.rivals.clans[cid]["envoy"] = e.id
+	e.role = "envoy"
+	sim.rivals.envoy_arrived(e, cid)
+	check(not sim.paused and e.role == "" and int(sim.auto.tally["parleys"]) == 1 and sim.rivals.clans[cid]["envoy"] == -1, "an envoy's parley is held without the player, and they come home")
+	# endings: a victory goes on; a defeat waits for the HUD
+	check(sim.auto.pick("overpop", "last") == (sim.event_def("overpop")["options"] as Array).size() - 1, "pick: first or last")
+	sim.legacy.pending = "defeat"
+	sim._fire_event("defeat")
+	sim.tick(0.05)
+	check(sim.pending_event == "defeat", "a defeat is left to the screen (a new chronicle)")
+	sim.pending_event = ""
+	# daily: rules and contracts
+	var times := {}
+	sim.auto.run_rules({"rules": [{"when": {}, "do": [{"mood": 1}], "once": true}]}, times)
+	check(times.has(0), "the policy's rules run")
+	# off again: decisions are the player's
+	sim.auto.set_on(false)
+	sim._fire_event("overpop")
+	check(sim.paused, "off: a dilemma pauses again")
+	sim.resolve_event("overpop", 0)
+	check(sim.auto.summary().has("tally") and sim.check_invariants().is_empty(), "summary and invariants (%s)" % str(sim.check_invariants()))
+	sim.dispose()
+	# a whole automated day: nothing ever waits
+	var g = _new_sim()
+	g.hz.level = "normal"
+	g.director.on = true
+	g.auto.set_on(true)
+	var waits := 0
+	for i in int(preload("res://scripts/data.gd").DAY_LEN * 2 / 0.1):
+		g.tick(0.1)
+		if g.paused: waits += 1
+	check(waits == 0 and g.check_invariants().is_empty(), "two automated days: the game never paused (%d) and holds together" % waits)
+	g.dispose()
 
 func test_skills_fade() -> void:
 	var sp = _new_sim()

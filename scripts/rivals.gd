@@ -864,6 +864,9 @@ func envoy_arrived(u: E.Unit, id: String) -> void:
 		sim.alert(tr("The %s beat our envoy %s and drove them off. There is blood between us.") % [tr(c["name"]), tr(u.name)], c["pos"], "danger", [u])
 		end_parley(u, id)
 		return
+	if sim.auto.on: # (nobody at the parley: the automated mode offers its terms)
+		sim.auto.parley(u, id)
+		return
 	sim.paused = true
 	sim.envoy_arrived.emit(u, id)
 

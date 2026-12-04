@@ -19,6 +19,7 @@ var SAVE_CFG: Dictionary = preload("res://scripts/config.gd").load_cfg("save")
 
 ## A save to load when the scene restarts (static: survives reload_current_scene).
 static var pending_load := ""
+static var last_settings := {} # the settings of the last world made (an automated new chronicle reuses them)
 
 const STEP := 0.05
 const NIGHT_FF := 12.0 # game-speed multiplier while the whole tribe sleeps
@@ -85,6 +86,7 @@ func _ready() -> void:
 		data = SaveGame.read(settings["load"])
 		settings = data.get("settings", {"map": Scenarios.DEFAULT, "tribes": 0, "seed": 0, "culture": Scenarios.culture_of(Scenarios.DEFAULT)})
 	if not data.is_empty(): settings = data["settings"]
+	last_settings = settings.duplicate(true)
 	Cultures.apply(settings.get("culture", "")) # before the map: a random tribe takes the culture's names
 	if MapGen.SIZES.has(settings["map"]): # a random map
 		MapGen.generate(settings["map"], settings["tribes"], settings["seed"], str(settings.get("land", "random" if not settings.has("load") else "parkland")))
@@ -101,6 +103,9 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--storyteller="): st = arg.trim_prefix("--storyteller=") != "off"
 	sim.set_storyteller(bool(st)) # (a loaded game's own flags come back with it below)
+	var Auto = preload("res://scripts/autopilot.gd")
+	if Auto.carry_on or "--auto" in OS.get_cmdline_user_args(): sim.auto.set_on(true) # (the automated mode: kept across a new chronicle, or asked for on the command line)
+	Auto.carry_on = false
 	if not data.is_empty():
 		SaveGame.decode_into(sim, data["sim"])
 		sim.walls.migrate() # (an older save's ring walls become walls of pieces)
@@ -153,6 +158,10 @@ func _new_game_settings() -> Dictionary:
 		get_tree().quit()
 		return {"map": Scenarios.DEFAULT, "tribes": 6, "seed": 0, "culture": Cultures.DEFAULT}
 	if args.has("load"): return {"load": args["load"]} # (a saved game: --load=autosave1)
+	if preload("res://scripts/autopilot.gd").carry_on and not last_settings.is_empty(): # (the automated mode's new chronicle: the same land, nobody at the New Game screen)
+		var again: Dictionary = last_settings.duplicate(true)
+		if MapGen.SIZES.has(str(again.get("map", ""))): again["seed"] = randi() % 1000000
+		return again
 	if args.has("map") or args.has("shot"):
 		var m: String = args.get("map", Scenarios.DEFAULT)
 		if m == "classic": m = Scenarios.DEFAULT

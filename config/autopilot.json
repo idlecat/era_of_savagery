@@ -1,0 +1,22 @@
+{
+ "_doc": "The fully automated mode (scripts/autopilot.gd, sim.auto; docs/simulation.md §17.5): while it is on, nothing waits for a person. It sits in the chieftain's seat and answers every question by `policy`, the format of the metrics game-master policies (tests/policies/*.json, tools/metrics.gd). `policy.steward`/`warchief`: it appoints a Steward (the best at lore) and a War Chief (the best at combat, when a slot is free and they may take it) whenever the office is empty. `dilemmas`: \"first\" or \"last\", the option it takes when a dilemma has no routine answer (a routine one takes its `routine.prefer`, as a Steward would). `emergency`: \"first\" or \"last\" allowed effect for an interrupted contract. `contracts`: every `every_days` days, when no contract runs, it seals one of `kinds` (the first that can be), led by the free person best at it, with the offline persona's plan. `rules`: conditions -> story actions / improvement orders / Council choices, as a policy's. `parley`: an envoy that reaches a clan's fire offers `offer` (rivals.empty_terms() with these keys over it); the clan's own chief answers (rivals.chief_reply()) and only an acceptance is sealed. `ending`: at a victory the chronicle goes on; at a defeat (or the tribe taken in) a new chronicle begins after `restart_secs` real seconds (hud.gd), still in automated mode. `feats_as_notices`: achievements show as a banner instead of a dialog that waits.",
+ "policy": {
+  "steward": true,
+  "warchief": true,
+  "dilemmas": "first",
+  "emergency": "first",
+  "contracts": {"every_days": 3, "kinds": ["settle", "research"], "directive": "Do what the tribe needs"},
+  "rules": []
+ },
+ "parley": {"offer": {"treaty": "peace", "days": 15}},
+ "ending": {"restart_secs": 12},
+ "feats_as_notices": true,
+ "texts": {
+  "decided": "Automated: %s — %s.",
+  "emergency": "Automated: the %s contract is told to %s.",
+  "parley_sealed": "Automated: %s seals with the %s: %s.",
+  "parley_none": "Automated: the %s would not agree; %s comes home.",
+  "on": "Automated mode is on: the tribe runs itself, nothing waits for you.",
+  "off": "Automated mode is off: the decisions are yours again."
+ }
+}

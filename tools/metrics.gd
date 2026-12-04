@@ -388,43 +388,13 @@ func _pick(sim, id: String, how: String) -> int:
 	for kv in str(a.get("choose", "")).split(",", false):
 		var p: PackedStringArray = kv.split(":")
 		if p.size() == 2 and p[0] == id and int(p[1]) < opts.size() and opts[int(p[1])].get("enabled", true): return int(p[1])
-	var ok: Array = []
-	for i in opts.size():
-		if opts[i].get("enabled", true): ok.append(i)
-	if ok.is_empty(): return 0
-	return ok[-1] if how == "last" else ok[0]
+	return sim.auto.pick_from(opts, how) # (the automated mode's own answer: autopilot.gd; the dilemma read once)
 
-func _rules(sim, pol: Dictionary, rule_t: Dictionary) -> void:
-	var rules: Array = pol.get("rules", [])
-	for i in rules.size():
-		var ru: Dictionary = rules[i]
-		var last: float = rule_t.get(i, -1e9)
-		if ru.get("once", false) and rule_t.has(i): continue
-		if sim.time - last < float(ru.get("every_days", 1)) * D.DAY_LEN - 1.0: continue
-		if not sim.story.holds(ru.get("when", {})): continue
-		rule_t[i] = sim.time
-		if ru.has("do"): sim.story.run(ru["do"], null, {})
-		if ru.has("order"): sim.improve.order(str(ru["order"]))
-		for pid in ru.get("set", {}): sim.policy.set_choice(pid, str(ru["set"][pid]), "policy")
+## The policy's rules and contracts: the automated mode's (autopilot.gd), so a policy plays
+## the same here as in the game.
+func _rules(sim, pol: Dictionary, rule_t: Dictionary) -> void: sim.auto.run_rules(pol, rule_t)
 
-## Seal a contract of the next kind in the list, led by the free person best at it.
-func _seal(sim, cp: Dictionary) -> bool:
-	var skill := {"settle": "craft", "research": "lore", "seek": "forage", "war": "combat"}
-	for kind in cp.get("kinds", ["settle"]):
-		if kind == "research" and sim.evo.candidates().is_empty(): continue
-		var terms := {}
-		if kind == "war":
-			var met: Array = sim.rivals.clans.keys().filter(func(id): return sim.rivals.clans[id]["met"])
-			if met.is_empty(): continue
-			terms = {"kind": "war", "target": met[0], "objective": "loot"}
-		var best = null
-		for u in sim.contracts.available_helpers():
-			if kind == "war" and not sim.ranks.may(u, "lead_war"): continue
-			if best == null or u.lv(skill[kind]) > best.lv(skill[kind]): best = u
-		if best == null: continue
-		var res: Dictionary = sim.contracts.seal(best, kind, str(cp.get("directive", "")), terms)
-		if res["ok"]: return true
-	return false
+func _seal(sim, cp: Dictionary) -> bool: return sim.auto.seal_one(cp)
 
 # ------------------------------------------------------------ report
 func _short(r: Dictionary) -> String:

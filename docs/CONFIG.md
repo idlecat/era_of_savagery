@@ -7,6 +7,7 @@ The forces of nature, the hardships and how people respond to them are data, in 
 | `config/events.json` | `hazards.gd`, `nature.gd` | seasons, weather, wolves, tiger raids, sickness, famine, lightning, wildfire, house fires leaping between packed buildings (`house_fire`, `nat.set_alight(s)`), flood, Fire Mountain, earthquake, eclipse: when they happen, how strong they are, what the tribe is told; the kinds of winter (`winters`: their signs, their effects in winter, and the stats the tribe can prepare) |
 | `config/reactions.json` | `reactions.gd` (`sim.react`) | for each happening, what people do about it |
 | `config/hunt.json` | `hunt.gd` (`sim.hunt`) | how a band goes at a dangerous beast (muster, charge together; the fight itself is a battle) and how a saber-tooth stalks people (`stalk`) |
+| `config/autopilot.json` | `autopilot.gd` (`sim.auto`), `hud.gd`, `main.gd` | the fully automated mode: the policy it answers by (offices, dilemmas, emergencies, contracts, rules), the envoy's offer, the new chronicle after a defeat, its chronicle texts |
 | `config/threat.json` | `threat.gd` (`sim.threat`) | how many hands a pack of beasts or a war band is worth, and which of the people meet it |
 | `config/weigh.json` | `weigh.gd` (`sim.weigh`) | the cost, risk and outcome of an errand, weighed before going and while it lasts (the cold of the way back to a fire, beasts, need) |
 | `config/weapons.json` | `arms.gd` (`sim.arms`) | the weapons (club, spear, stone axe, sling, bow): what opens each, how it fights; weapon mastery (levels, XP, what a level gives, masters); each person's knack for each weapon |
@@ -330,6 +331,16 @@ How the buildings look (presentation only: no rule reads it). Every building is 
 - `yard`: the spots round a home where its trade prop and yard props stand.
 
 `soc.summary()["households"]["standing"]` counts our homes by standing and names the commons'.
+
+## autopilot.json
+
+The fully automated mode (`scripts/autopilot.gd`, `sim.auto`, docs/simulation.md §17.5), switched in the top bar (`hud.set_auto()`), by `--auto`, or by a game master (`sim.auto.set_on(b)`; `sim.auto.summary()`); saved with the game. While it is on a dilemma, a contract's emergency and an envoy's parley don't pause the game (`sim._fire_event`, `contracts`, `rivals.envoy_arrived`), and `auto.step()`, at the start of every tick, answers them.
+
+- `policy`: the format of a metrics game-master policy (`tests/policies/*.json`; `tools/metrics.gd` calls the same `auto.pick_from()`, `run_rules()`, `seal_one()`). `steward`/`warchief`: fill an empty office once a game day (the best at lore / combat who may take it). `dilemmas`: `"first"`/`"last"` option when a dilemma has no routine answer (a routine one takes its `routine.prefer`). `emergency`: `"first"`/`"last"` allowed effect. `contracts`: `every_days`, `kinds`, `directive` (sealed with the offline persona's plan). `rules`: `{when, do, order, set, every_days, once}`.
+- `parley.offer`: the terms an envoy offers (over `rivals.empty_terms()`, then `sanitize_terms()`); only the chief's acceptance (`rivals.chief_reply()`) is sealed.
+- `ending.restart_secs`: after a defeat, the ending shows this many real seconds and a new chronicle begins on the same land (a random map with a new seed), still automated (`autopilot.carry_on`, `main.last_settings`).
+- `feats_as_notices`: achievements show as banners instead of waiting dialogs.
+- `texts`: the chronicle's lines for what it decided (`decided`: title, option; `emergency`: contract, effect; `parley_sealed`: envoy, clan, what; `parley_none`: clan, envoy) and the switch (`on`, `off`).
 
 ## notices.json
 

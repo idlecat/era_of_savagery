@@ -35,6 +35,7 @@ const Weigh = preload("res://scripts/weigh.gd")
 const Arms = preload("res://scripts/arms.gd")
 const Life = preload("res://scripts/life.gd")
 const Families = preload("res://scripts/families.gd")
+const Autopilot = preload("res://scripts/autopilot.gd")
 const Challenges = preload("res://scripts/challenges.gd")
 const Scenarios = preload("res://scripts/scenarios.gd")
 const Turn = preload("res://scripts/turn/turn.gd")
@@ -151,6 +152,7 @@ var battle: Battle # how a fight goes once the sides meet: sides, groups, cohesi
 var weigh: Weigh # the cost, risk and outcome of an errand, weighed before going (weigh.gd)
 var arms: Arms # weapons, who carries which, and weapon mastery (arms.gd)
 var fam: Families # the families: who owns the purses, goods and homes (families.gd, docs/families.md)
+var auto: Autopilot # the fully automated mode: nothing waits for a person (autopilot.gd)
 var life: Life # meals, idle acts, bonds, spirits and weariness, speech (life.gd)
 var cause_hint := "" # how the next death happened (lightning, fire...), set around hurt_unit
 var rivals: Rivals
@@ -220,6 +222,7 @@ func _init() -> void:
 	arms = Arms.new(self)
 	life = Life.new(self)
 	fam = Families.new(self)
+	auto = Autopilot.new(self)
 	rivals = Rivals.new(self)
 	legacy = Legacy.new(self)
 
@@ -3264,6 +3267,7 @@ func _tick(dt: float) -> void:
 	if _cache_parts_on: _cache_mark = Time.get_ticks_usec()
 	time += dt
 	ticks_since_llm += 1
+	auto.step() # (the automated mode answers what waits, before anything else moves)
 	fam.ensure() # (whoever joined since the last tick founds a family)
 	fam.update(dt)
 	fade_t += dt
@@ -4149,7 +4153,7 @@ func _fire_event(id: String) -> void:
 	if _decide_routine(id): return
 	last_posed_t = time
 	pending_event = id
-	paused = true
+	if not auto.on: paused = true # (the automated mode answers it at the next tick: autopilot.gd)
 	event_fired.emit(id)
 
 ## A routine dilemma (config "routine": {"prefer": [option indexes]}) is the Steward's to

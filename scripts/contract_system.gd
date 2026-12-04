@@ -1450,7 +1450,7 @@ func _check_aborts(c: E.Contract) -> bool:
 	_clog(c, tr("ABORT CONDITION: %s at %d%% progress.") % [tr(reason), roundi(c.progress * 100)])
 	field_say(c, ("foreseen:" + reason) if foresaw(c, reason) else "unforeseen", "", false, true)
 	sim.add_log(tr("Contract '%s' interrupted (%s). The leader's LLM node is re-awakening...") % [title(c.plan), tr(reason)], "danger")
-	sim.paused = true
+	if not sim.auto.on: sim.paused = true # (the automated mode answers it at the next tick)
 	sim.contract_interrupted.emit(c)
 	return true
 

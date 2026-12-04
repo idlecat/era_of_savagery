@@ -15,6 +15,7 @@ var top_stats: RichTextLabel
 var top_title: Label
 var bbcode_tag := RegEx.create_from_string("\\[[^\\]]*\\]") # strips bbcode to measure text
 var pause_btn: Button
+var auto_btn: Button # the automated mode's switch (sim.auto)
 var speed_btns: Array = []
 var left_title: Label
 var roster_box: VBoxContainer
@@ -118,7 +119,8 @@ func setup(s, w, l) -> void:
 	world.selection_changed.connect(_refresh_left)
 	world.structure_clicked.connect(func(s): if s.type == "burial_ground": open_graves(s))
 	_refresh_left()
-	_show_intro()
+	if sim.auto.on: sim.paused = false # (the automated mode: no welcome to wait on, the game runs)
+	else: _show_intro()
 
 ## The Steward weighs which improvement to build: ask its LLM node (offline: the rules'
 ## first choice, at once). The answer goes through the same operation a game master uses.
@@ -276,6 +278,10 @@ func toast(text: String) -> void:
 
 ## After a game is loaded: bring back the decision that was open, if any.
 func after_load() -> void:
+	if sim.auto.on: # (nothing waits: the mode answers what was open, and the game runs on)
+		sim.paused = false
+		toast(tr("Game loaded: Day %d") % sim.day())
+		return
 	if sim.pending_event != "": _on_event(sim.pending_event)
 	else:
 		for c in sim.contracts.list:
@@ -449,6 +455,8 @@ func _build_top(root: Control) -> void:
 	h.add_child(top_stats)
 	pause_btn = _button("Pause", func(): sim.paused = not sim.paused, "Space")
 	h.add_child(pause_btn)
+	auto_btn = _button("Automated", func(): set_auto(not sim.auto.on), "Fully automated mode. The tribe runs itself: dilemmas, emergencies, envoys and contracts are decided by the Steward's rules, and nothing waits for you")
+	h.add_child(auto_btn)
 	for sp in [1, 2, 4]:
 		var b := _button(tr("%dx") % sp, func(): sim.speed = sp)
 		speed_btns.append(b)
@@ -818,6 +826,8 @@ func _refresh_top() -> void:
 		top_stats.tooltip_text += "\n" + tr("Oxen: %d of %d (pens). Care %d%%. Each ox eats food and lets one gatherer carry 50%% more.") % [sim.oxen, sim.ox_cap(), roundi(sim.ox_care)]
 	_fit_top_stats(top_stats.text)
 	pause_btn.text = "Resume" if sim.paused else "Pause"
+	auto_btn.modulate = COL_ACCENT if sim.auto.on else Color.WHITE
+	auto_btn.text = tr("Automated: on") if sim.auto.on else tr("Automated: off")
 	for i in speed_btns.size():
 		speed_btns[i].modulate = COL_ACCENT if sim.speed == [1, 2, 4][i] else Color.WHITE
 
@@ -1979,6 +1989,7 @@ func _neg_confirm() -> void:
 
 # ------------------------------------------------------------ Phase 4: emergency awakening
 func _on_interrupt(c) -> void:
+	if sim.auto.on: return # (the automated mode answers it at the next tick)
 	var ld = sim.unit_by_id(c.leader_id)
 	var sm: Dictionary = sim.contracts.summary(c)
 	var v := _open_modal(tr("⚠ EMERGENCY AWAKENING · %s") % sim.contracts.title(c.plan), 900, true)
@@ -2044,6 +2055,9 @@ func _toast_contract_done(c) -> void:
 var trader_wait := {} # a trader's market waiting behind a notice: {"id", "until"}
 
 func _on_event(id: String, open_now := false) -> void:
+	if sim.auto.on and not (sim.legacy.owns_event(id) and sim.legacy.path_of(id) in ["defeat", "merged"]):
+		if sim.legacy.owns_event(id): toast(sim.event_def(id).get("title", "")) # (a victory: told, and the chronicle goes on)
+		return # (the automated mode answers it at the next tick: autopilot.gd)
 	if sim.legacy.owns_event(id):
 		_show_ending(id)
 		return
@@ -2910,7 +2924,7 @@ func _set_feat_pref(on: bool) -> void:
 ## others a banner that shows where it happened.
 func _on_feat(f: Dictionary) -> void:
 	if not feat_popups: return
-	if f.get("kind", "") in NOTICES.get("feat_dialog", []): feat_queue.append(f)
+	if f.get("kind", "") in NOTICES.get("feat_dialog", []) and not (sim.auto.on and sim.auto.C.get("feats_as_notices", true)): feat_queue.append(f)
 	else: _on_alert({"level": "feat", "text": "%s %s" % [FEAT_SYMBOLS.get(f.get("kind", ""), "★"), f.get("text", "")], "pos": f.get("at", Vector2.ZERO) if f.get("at") is Vector2 else Vector2.ZERO})
 
 ## Once a frame: notice when the achievement dialog was closed (button or Esc), and show
@@ -3113,18 +3127,44 @@ func _show_ending(id: String) -> void:
 	var i := 0
 	for o in d["options"]:
 		var idx := i
-		bh.add_child(_button(tr(o["label"]), func():
-			var res: Dictionary = sim.resolve_event(id, idx)
-			_close_modal()
-			if res.get("restart", false):
-				preload("res://scripts/save_game.gd").write_heritage(sim.legacy.heritage()) # (the next chronicle remembers this one)
-				get_tree().reload_current_scene()
-			else: sim.paused = false))
+		bh.add_child(_button(tr(o["label"]), func(): _end_choice(id, idx)))
 		i += 1
+	if sim.auto.on: # (the automated mode: a new chronicle begins by itself, still automated)
+		var secs := float(sim.auto.C["ending"]["restart_secs"])
+		v.add_child(_label(tr("Automated mode: a new chronicle begins in %d seconds.") % roundi(secs), 14, COL_ACCENT))
+		get_tree().create_timer(secs).timeout.connect(func():
+			if modal != null and modal_token == token and sim.auto.on: _end_choice(id, (d["options"] as Array).size() - 1))
 	var r: Dictionary = await llm.saga(ctx, L.saga_offline(ctx))
 	if modal == null or modal_token != token: return
 	saga.text = tr("[color=#e6b8ff][b]%s:[/b][/color] %s\n[color=#8a9aa8](%s)[/color]") % [teller.get("name", tr("An elder")), r["saga"], r.get("source", "")]
 
+
+## The choice made at an ending: the chronicle goes on, or a new one begins (remembering this
+## one, and keeping the automated mode if it is on).
+func _end_choice(id: String, idx: int) -> void:
+	var res: Dictionary = sim.resolve_event(id, idx)
+	_close_modal()
+	if res.get("restart", false):
+		preload("res://scripts/save_game.gd").write_heritage(sim.legacy.heritage()) # (the next chronicle remembers this one)
+		preload("res://scripts/autopilot.gd").carry_on = sim.auto.on
+		get_tree().reload_current_scene()
+	else: sim.paused = false
+
+## The automated mode on or off (the top bar's switch). Turning it on closes a
+## dialog that waits for a decision (an envoy's parley is handed to the mode) and lets the
+## game run; turning it off gives the decisions back.
+func set_auto(b: bool) -> void:
+	if b == sim.auto.on: return
+	sim.auto.set_on(b)
+	if b:
+		feat_queue.clear()
+		if not par.is_empty() and par.get("u") != null and modal != null and modal_token == int(par.get("token", -1)):
+			sim.auto.parley(par["u"], par["id"])
+			par = {}
+		var ending: bool = sim.legacy.owns_event(sim.pending_event) and sim.legacy.path_of(sim.pending_event) in ["defeat", "merged"]
+		if modal != null and not ending: _close_modal()
+		if not ending: sim.paused = false
+	toast(tr(str(sim.auto.C["texts"]["on" if b else "off"])))
 
 ## The settlements for the top bar's tooltip: name, tier, people and beds, and what the next tier needs.
 func _places_tip() -> String:
