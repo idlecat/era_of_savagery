@@ -16,6 +16,12 @@
 ## leaves it (the `family_split` dilemma), and a house whose heir is unclear asks who speaks
 ## for it (`family_heir`); story actions found_family, family_split, join_family and
 ## family_head, and the condition `family` (holds()), are the verbs a game master uses.
+## Step 7: marriage and alliances (§4.8). Two unmarried grown-ups of different families whose
+## bond has stayed high for some days may wed (marriages(), once a game day, config/families.json
+## marriage): they are kin to each other, and their families' alliance (E.Family.ties) rises.
+## Nobody moves and nothing merges. A match across a feud asks the chieftain (family_marriage).
+## Allied members bond faster at work, come to each other's defence, and an allied family is
+## the heir of last resort. Alliances drift toward what the living marriages hold up.
 ##
 ## Families are founded in the order of sim.units by ensure() (at the start of every tick,
 ## and before any question about a person), so the founding order is the people's.
@@ -34,6 +40,10 @@ var _cache_seen := 0 # how many of sim.units ensure() has looked at
 var pending := "" # "family_split" / "family_heir": a family's question for the chieftain (sim.check_events)
 var pending_vars := {} # the dilemma's names: person, house, who (and rival, rival_who for an heir)
 var asked_day := -1000 # the day a family's question was last put
+var courting := {} # "lo:hi" (two people's ids) -> the day their bond first stood at marriage.bond (marriages())
+var _cache_allied := {} # Vector2i(lo, hi) family ids -> true for the allied pairs (rebuilt when ties change)
+var _cache_allied_ver := -1
+var ties_ver := 0 # bumped at every change of a tie
 
 func _init(s) -> void:
 	sim = s
@@ -146,6 +156,8 @@ func update(dt: float) -> void:
 	if _split_t >= D.DAY_LEN:
 		_split_t = 0.0
 		splits()
+		drift_ties()
+		marriages()
 
 ## How many beds the homes f owns hold (built ones; a family with none counts split.homeless_beds).
 func beds_of(f: E.Family) -> int:
@@ -310,7 +322,7 @@ func _ask_heir(f: E.Family, h: E.Unit, ms: Array) -> void:
 	asked_day = sim.day()
 
 # ------------------------------------------------------------ the chieftain's questions
-func owns_event(id: String) -> bool: return id in ["family_split", "family_heir"]
+func owns_event(id: String) -> bool: return id in ["family_split", "family_heir", "family_marriage"]
 
 func event_def(id: String) -> Dictionary:
 	return sim.story.dilemma_view(sim.DILEMMAS[id], pending_vars)
@@ -333,11 +345,13 @@ func adopt(u: E.Unit, to: E.Unit) -> void:
 
 ## Whether the condition `family` holds ({key: at least}): living (families), ended, largest
 ## (the largest family's living members), share (the largest's share of the people, 0..1),
-## branches (living families split from another). An unknown key never holds.
+## branches (living families split from another), married (living couples), allied (pairs of
+## living families allied). An unknown key never holds.
 func holds(w: Dictionary) -> bool:
 	var live: Array = list.filter(func(f): return alive(f))
 	var have := {"living": float(live.size()), "ended": float(list.size() - live.size()), "largest": 0.0, "share": 0.0,
-		"branches": float(live.filter(func(f): return f.parent_family >= 0).size())}
+		"branches": float(live.filter(func(f): return f.parent_family >= 0).size()),
+		"married": float(couples().size()), "allied": float(alliances().size())}
 	var tot := 0
 	for f in live:
 		var n := living_members(f).size()
@@ -367,7 +381,8 @@ func _end(f: E.Family, last: E.Unit) -> void:
 	sim.add_log(line, "story", [hh] if hh != null else [])
 
 ## Who inherits from f when it ends: the living family of the first living kin of its members,
-## in the order they joined (kin by id within each), else null (the commons).
+## in the order they joined (kin by id within each; a spouse isn't an heir), else the living
+## family most allied with it (allied_at or more; ties by id), else null (the commons).
 func heir_of(f: E.Family) -> E.Family:
 	for id in f.members:
 		var m = sim.unit_by_id(int(id))
@@ -375,9 +390,18 @@ func heir_of(f: E.Family) -> E.Family:
 		var kin: Array = sim.life.kin_of(m)
 		kin.sort_custom(func(a, b): return a.id < b.id)
 		for k in kin:
+			if k.id == m.spouse_id: continue
 			var kf := of(k)
 			if kf != f and alive(kf): return kf
-	return null
+	var best: E.Family = null
+	var bt := float(C["alliance"]["allied_at"])
+	var ids: Array = f.ties.keys()
+	ids.sort()
+	for oid in ids:
+		var o := by_id(int(oid))
+		if o != null and o != f and alive(o) and float(f.ties[oid]) >= bt and (best == null or float(f.ties[oid]) > tie(f, best)):
+			best = o
+	return best
 
 ## u joins family f (born into it, or an explicit act: adoption, a game master). They leave
 ## the family they had; a family left empty ends at its next settling.
@@ -455,15 +479,16 @@ func summary(top := 5) -> Dictionary:
 	return {"living": live.size(), "ended": list.size() - live.size(), "people": tot,
 		"mean_size": float(tot) / maxf(1.0, float(live.size())),
 		"largest": by_size.slice(0, top).map(row), "richest": by_purse.slice(0, top).map(row),
-		"asking": pending}
+		"asking": pending, "married": couples().size(), "alliances": alliances().slice(0, top * 2)}
 
 ## One family as a plain row: id, name, head (name and id), size, purse, homes, origin, the
-## family it split from, its colour.
+## family it split from, its colour, the living families allied with it.
 func row_of(f: E.Family, size := -1) -> Dictionary:
 	var h := head(f)
 	return {"id": f.id, "name": f.name, "head": h.name if h != null else "", "head_id": h.id if h != null else -1,
 		"size": size if size >= 0 else living_members(f).size(), "purse": snappedf(f.purse, 0.1),
-		"homes": homes_of(f).size(), "origin": f.origin, "branch_of": f.parent_family, "color": f.color.to_html(false)}
+		"homes": homes_of(f).size(), "origin": f.origin, "branch_of": f.parent_family, "color": f.color.to_html(false),
+		"allies": allies_of(f).map(func(o): return o.id)}
 
 ## The homes and workshops f owns (built, ours).
 func homes_of(f: E.Family) -> Array:
@@ -493,3 +518,182 @@ func convert_old(legacy: Dictionary) -> void:
 		f.purse = float(old.get("purse", 0.0))
 		var g = old.get("goods", {})
 		if g is Dictionary: f.goods = g.duplicate()
+
+# ------------------------------------------------------------ marriage and alliances (step 7)
+## The alliance between two families, -100..100 (0 for none, or the same family).
+func tie(a: E.Family, b: E.Family) -> float:
+	if a == null or b == null or a == b: return 0.0
+	return float(a.ties.get(b.id, 0.0))
+
+## Set the alliance between two families (both ways, clamped); 0 forgets it.
+func set_tie(a: E.Family, b: E.Family, v: float) -> void:
+	if a == null or b == null or a == b: return
+	v = clampf(v, -100.0, 100.0)
+	if absf(v) < 0.01:
+		a.ties.erase(b.id)
+		b.ties.erase(a.id)
+	else:
+		a.ties[b.id] = v
+		b.ties[a.id] = v
+	ties_ver += 1
+
+## Change the alliance between two families: the verb of marriages, quarrels and the story
+## action `ally`.
+func add_tie(a: E.Family, b: E.Family, d: float) -> void:
+	set_tie(a, b, tie(a, b) + d)
+
+## Whether the families with these ids are allied (alliance.allied_at or more): a table, for the
+## bonds' pass (life.gd) that asks it of thousands of pairs a second.
+func allied_ids(fa: int, fb: int) -> bool:
+	if fa == fb or fa < 0 or fb < 0: return false
+	if _cache_allied_ver != ties_ver:
+		_cache_allied_ver = ties_ver
+		_cache_allied = {}
+		var at := float(C["alliance"]["allied_at"])
+		for f in list:
+			for oid in f.ties:
+				if float(f.ties[oid]) >= at: _cache_allied[Vector2i(mini(f.id, int(oid)), maxi(f.id, int(oid)))] = true
+	return _cache_allied.has(Vector2i(mini(fa, fb), maxi(fa, fb)))
+
+## Whether a's family and b's are allied (two people of the same family are not: they are kin).
+func allied(a: E.Unit, b: E.Unit) -> bool:
+	return a != null and b != null and allied_ids(a.family_id, b.family_id)
+
+## The living families allied with f, the most allied first (ties by id).
+func allies_of(f: E.Family) -> Array:
+	var out: Array = []
+	for oid in f.ties:
+		var o := by_id(int(oid))
+		if o != null and alive(o) and allied_ids(f.id, o.id): out.append(o)
+	out.sort_custom(func(x, y): return tie(f, x) > tie(f, y) or (tie(f, x) == tie(f, y) and x.id < y.id))
+	return out
+
+## The pairs of living families allied, as rows {a, b, tie} (a < b), strongest first.
+func alliances() -> Array:
+	var out: Array = []
+	for f in list:
+		if not alive(f): continue
+		for oid in f.ties:
+			if int(oid) <= f.id or not allied_ids(f.id, int(oid)): continue
+			var o := by_id(int(oid))
+			if o != null and alive(o): out.append({"a": f.id, "b": o.id, "tie": snappedf(float(f.ties[oid]), 0.1)})
+	out.sort_custom(func(x, y): return x["tie"] > y["tie"] or (x["tie"] == y["tie"] and (x["a"] < y["a"] or (x["a"] == y["a"] and x["b"] < y["b"]))))
+	return out
+
+## u's spouse while both live (null: unmarried, or widowed).
+func spouse_of(u: E.Unit) -> E.Unit:
+	if u == null or u.spouse_id < 0 or u.dead: return null
+	var s = sim.unit_by_id(u.spouse_id)
+	return s if s != null and not s.dead and s.spouse_id == u.id else null
+
+## The living couples, as [a, b] with a's id the lower, in the order of the people.
+func couples() -> Array:
+	var out: Array = []
+	for u in sim.living():
+		var s := spouse_of(u)
+		if s != null and u.id < s.id: out.append([u, s])
+	return out
+
+## Why a and b may not wed ("" = they may): both grown and living, unmarried, of different
+## families, not kin, nor children of the same parent.
+func why_not_wed(a: E.Unit, b: E.Unit) -> String:
+	if a == null or b == null or a == b or a.dead or b.dead: return "who"
+	if a.role == "child" or b.role == "child": return "child"
+	if spouse_of(a) != null or spouse_of(b) != null: return "married"
+	if a.family_id == b.family_id: return "family"
+	if sim.life.kin(a, b) or (a.parent_id >= 0 and a.parent_id == b.parent_id): return "kin"
+	return ""
+
+## a and b wed (the story action `marry`, a match, the chieftain's blessing): they are kin to
+## each other from now on, their families' alliance rises by marriage.ally and their morale by
+## marriage.morale; a chronicle line, a memory each and a history line in both families.
+## Nobody moves. Returns false if they may not (why_not_wed()).
+func marry(a: E.Unit, b: E.Unit) -> bool:
+	ensure()
+	if why_not_wed(a, b) != "": return false
+	var mc: Dictionary = C["marriage"]
+	a.spouse_id = b.id
+	b.spouse_id = a.id
+	courting.erase(_pair_key(a, b))
+	var fa := of(a)
+	var fb := of(b)
+	add_tie(fa, fb, float(mc["ally"]))
+	for p in [[a, b, fa, fb], [b, a, fb, fa]]:
+		p[0].morale = clampf(p[0].morale + float(mc["morale"]), 0.0, 100.0)
+		sim.remember(p[0], sim.tr("married %s of the house of %s on Day %d") % [sim.tr(p[1].name), sim.tr(p[3].name), sim.day()], 7, "married", [p[1]])
+		p[2].history.append({"t": sim.time, "what": "married", "who": p[0].id, "to": p[1].id, "with": p[3].id})
+	sim.add_log(sim.tr("%s of the house of %s and %s of the house of %s are wed.") % [sim.tr(a.name), sim.tr(fa.name), sim.tr(b.name), sim.tr(fb.name)], "story", [a, b])
+	return true
+
+## The marriage of u ends while both live (the story action `divorce`, a game master's only):
+## no longer kin; the alliance stays where it is and drifts as alliances do.
+func divorce(u: E.Unit) -> bool:
+	var s := spouse_of(u)
+	if s == null: return false
+	u.spouse_id = -1
+	s.spouse_id = -1
+	return true
+
+## Once a game day: who may wed. A pair whose bond has stood at marriage.bond or more for
+## marriage.days days weds with marriage.chance; across a feud (their families' alliance at
+## feud_at or under) the chieftain is asked with the storyteller on, and with it off they don't.
+func marriages() -> Array:
+	var mc: Dictionary = C["marriage"]
+	var need := float(mc["bond"])
+	var seen := {}
+	var out: Array = []
+	for u in sim.living():
+		if u.role == "child" or spouse_of(u) != null: continue
+		var ids: Array = u.bonds.keys()
+		ids.sort()
+		for oid in ids:
+			if int(oid) <= u.id or float(u.bonds[oid]) < need: continue
+			var o = sim.unit_by_id(int(oid))
+			if o == null or why_not_wed(u, o) != "": continue
+			var k := _pair_key(u, o)
+			seen[k] = true
+			if not courting.has(k): courting[k] = sim.day()
+			if sim.day() - int(courting[k]) < int(mc["days"]) or randf() >= float(mc["chance"]): continue
+			if spouse_of(u) != null or spouse_of(o) != null: continue # (one of them wed today already)
+			if tie(of(u), of(o)) <= float(mc["feud_at"]):
+				if sim.storyteller: _ask_marriage(u, o)
+				continue
+			if marry(u, o): out.append([u, o])
+			break
+	for k in courting.keys():
+		if not seen.has(k): courting.erase(k)
+	return out
+
+func _pair_key(a: E.Unit, b: E.Unit) -> String: return "%d:%d" % [mini(a.id, b.id), maxi(a.id, b.id)]
+
+func _ask_marriage(a: E.Unit, b: E.Unit) -> void:
+	if not _may_ask() or not sim.DILEMMAS.has("family_marriage"): return
+	pending = "family_marriage"
+	pending_vars = {"person": sim.tr(a.name), "spouse": sim.tr(b.name), "house": sim.tr(of(a).name), "other_house": sim.tr(of(b).name),
+		"who": "id:%d" % a.id, "spouse_who": "id:%d" % b.id}
+	asked_day = sim.day()
+
+## Once a game day: each alliance drifts alliance.fade toward alliance.hold x the living
+## marriages between the two families (a marriage holds it up; when a spouse dies it fades).
+func drift_ties() -> void:
+	var ac: Dictionary = C["alliance"]
+	var held := {}
+	for c in couples():
+		var k := Vector2i(mini(c[0].family_id, c[1].family_id), maxi(c[0].family_id, c[1].family_id))
+		held[k] = int(held.get(k, 0)) + 1
+	for f in list:
+		var ids: Array = f.ties.keys()
+		ids.sort()
+		for oid in ids:
+			if int(oid) <= f.id: continue
+			var o := by_id(int(oid))
+			if o == null: continue
+			var v := tie(f, o)
+			var to := float(ac["hold"]) * int(held.get(Vector2i(f.id, int(oid)), 0))
+			if v > to: set_tie(f, o, maxf(to, v - float(ac["fade"])))
+			elif v < to: set_tie(f, o, minf(to, v + float(ac["fade"])))
+
+## A quarrel between a and b (life.gd) wears their families' alliance by alliance.quarrel.
+func on_quarrel(a: E.Unit, b: E.Unit) -> void:
+	if a == null or b == null or a.family_id == b.family_id: return
+	add_tie(of(a), of(b), -float(C["alliance"]["quarrel"]))

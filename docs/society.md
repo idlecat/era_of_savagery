@@ -1794,7 +1794,8 @@ everyone cares for the whole, so nothing that works today has to be thrown away.
   member still chooses their own work by §15.3. A family of one is the old one-person
   household. The rules that read a household (Gini, envy, homes, ventures) count families
   (`fam.households()`), and per head where it matters (`gini_per_head()`,
-  `purse_per_head()`). No marriages yet (families.md §4.8).
+  `purse_per_head()`). A marriage allies two families but merges nothing: each keeps its
+  own purse (families.md §4.8).
 
 ### 15.2 Income: the share kept
 

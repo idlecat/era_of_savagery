@@ -111,9 +111,9 @@ func on_birth(u: E.Unit) -> void:
 	u.morale = sim.folk.mood
 	if u.parent_id >= 0: set_bond(u, sim.unit_by_id(u.parent_id), float(C["bonds"]["kin"]))
 
-## Is b of a's kin (one line came from the other)?
+## Is b of a's kin: parent and child, the same family, or married (families.gd)?
 func kin(a: E.Unit, b: E.Unit) -> bool:
-	return a != null and b != null and a != b and (a.parent_id == b.id or b.parent_id == a.id or (a.family_id >= 0 and a.family_id == b.family_id))
+	return a != null and b != null and a != b and (a.parent_id == b.id or b.parent_id == a.id or (a.family_id >= 0 and a.family_id == b.family_id) or (a.spouse_id == b.id and b.spouse_id == a.id))
 
 func _people(u: E.Unit, test: Callable) -> Array:
 	var out: Array = []
@@ -145,11 +145,13 @@ func _kids_index() -> Dictionary:
 				else: _cache_kids[o.parent_id] = [o]
 	return _cache_kids
 
-## u's living kin: their children, their parent, and the others of their family.
+## u's living kin: their children, their parent, their spouse, and the others of their family.
 func kin_of(u: E.Unit) -> Array:
 	var out: Array = _kids_index().get(u.id, []).duplicate()
 	var p: E.Unit = sim.unit_by_id(u.parent_id) if u.parent_id >= 0 else null
 	if p and not p.dead: out.append(p)
+	var sp: E.Unit = sim.fam.spouse_of(u)
+	if sp != null and not sp in out: out.append(sp)
 	var f = sim.fam.by_id(u.family_id) if u.family_id >= 0 else null
 	if f != null and f.members.size() > 1:
 		for m in sim.fam.living_members(f):
@@ -163,6 +165,7 @@ func _kin_count(u: E.Unit) -> int:
 	var n: int = _kids_index().get(u.id, []).size()
 	var p: E.Unit = sim.unit_by_id(u.parent_id) if u.parent_id >= 0 else null
 	if p and not p.dead: n += 1
+	if u.spouse_id >= 0 and sim.fam.spouse_of(u) != null: n += 1
 	return n
 
 # ------------------------------------------------------------ the tick
@@ -315,6 +318,7 @@ func _apply_pairs(workers: Array, pairs: Array, b: Dictionary, step: float) -> v
 	var g_work := float(b["work"])
 	var g_fight := float(b["fight"])
 	var g_dance := float(b["festival"])
+	var ally_mult := float(sim.fam.C["alliance"]["bond_mult"]) # (allied families bond faster: families.gd)
 	for wi in workers.size():
 		var a: E.Unit = workers[wi]
 		var ja: Dictionary = a.job
@@ -334,6 +338,7 @@ func _apply_pairs(workers: Array, pairs: Array, b: Dictionary, step: float) -> v
 			if ta == "attack" and ja.get("target_id", -1) == jo.get("target_id", -2): gain = g_fight
 			if a.doing == "dance" and o.doing == "dance": gain = g_dance
 			if gain <= 0.0 or a == o: continue
+			if a.family_id != o.family_id and sim.fam.allied_ids(a.family_id, o.family_id): gain *= ally_mult
 			var nv := clampf(v + gain * step, -100.0, 100.0) # (add_bond(a, o, gain * step): set_bond both ways)
 			a_bonds[o.id] = nv
 			o.bonds[a.id] = nv
@@ -873,6 +878,7 @@ func chat_outcome(u: E.Unit, p: E.Unit) -> void:
 		say(u, "quarrel")
 		say(p, "quarrel", "", true)
 		sim.gossip.quarrel(u, p) # (word of it gets round: ill fame, gossip.gd)
+		sim.fam.on_quarrel(u, p) # (it wears their families' alliance)
 	else:
 		add_bond(u, p, float(b["chat"]))
 

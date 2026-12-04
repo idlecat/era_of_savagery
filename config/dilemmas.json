@@ -1041,6 +1041,24 @@
    ]
   }
  },
+ "family_marriage": {
+  "_doc": "Two of different houses whose families are at feud want to wed (families.gd marriages(), config/families.json marriage.feud_at; asked only with the storyteller on). Vars: person, spouse, house (person's), other_house, who, spouse_who. A routine matter: a Steward forbids it, as the rule would.",
+  "title": "A Match Across a Feud",
+  "text": ["%s of the house of %s and %s of the house of %s wish to wed, but their houses are at odds.", "person", "house", "spouse", "other_house"],
+  "options": [
+   {"label": "Bless the match", "desc": "A marriage may mend the feud, or deepen it.",
+    "do": [{"marry": "$spouse_who", "who": "$who"}],
+    "result": ["%s and %s are wed, and the houses of %s and %s eye each other across the feast.", "person", "spouse", "house", "other_house"]},
+   {"label": "Bless it with a feast", "desc": "The tribe hosts the wedding, and the houses share its table.",
+    "cost": {"food": 20},
+    "do": [{"marry": "$spouse_who", "who": "$who"}, {"ally": 25, "who": "$who", "with": "$spouse_who"}, {"mood": 1}],
+    "result": ["%s and %s are wed at the tribe's own fire. The houses of %s and %s eat together.", "person", "spouse", "house", "other_house"]},
+   {"label": "Forbid it", "desc": "The feud stands. They will not forget it.",
+    "do": [{"morale": -15, "who": "$who"}, {"morale": -15, "who": "$spouse_who"}, {"bond": -25, "who": "$who", "with": "$spouse_who"}],
+    "result": ["The houses of %s and %s keep their feud; %s and %s go their ways.", "house", "other_house", "person", "spouse"]}
+  ],
+  "routine": {"prefer": [2]}
+ },
  "wanderers": {
   "_doc": "Wanderers ask to stay (life.gd _wanderers, rules.json migration wanderers). Vars: count (how many), half (half of them). A routine matter: with a Steward, it is the Steward's to decide.",
   "title": "Wanderers at the Fire",

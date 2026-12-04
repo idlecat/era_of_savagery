@@ -3753,6 +3753,10 @@ func check_invariants() -> Array:
 		if u.morale < -0.01 or u.morale > 100.01: bad.append("%s has morale %.1f" % [u.name, u.morale])
 		if u.fatigue < -0.01 or u.fatigue > 100.01: bad.append("%s has fatigue %.1f" % [u.name, u.fatigue])
 		if u.career != "" and (careers.def(u.career).is_empty() or u.role == "child"): bad.append("%s has career %s" % [u.name, u.career])
+		if u.spouse_id >= 0:
+			var sp = unit_by_id(u.spouse_id)
+			if sp == null or sp == u: bad.append("%s is married to a missing person %d" % [u.name, u.spouse_id])
+			elif not sp.dead and sp.spouse_id != u.id: bad.append("%s is married to %s, who is married to %d" % [u.name, sp.name, sp.spouse_id])
 		if u.role == "contract" and contracts.by_id(u.contract_id) == null: bad.append("%s is on missing contract %d" % [u.name, u.contract_id])
 		for j in [u.job, u.resume_job]:
 			var dc = contracts.by_id(int(j.get("dropoff", -1)))

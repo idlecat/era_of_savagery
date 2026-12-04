@@ -1,8 +1,8 @@
 # Families: a person is one life, a family is many (design, 2026-12-01)
 
-**Steps 1–6 built (2026-12-02/03)** (§6): families of one, born into, branches,
-made visible, the docs, skills that fade. The rest is the design, decided as D2 on 2026-12-01;
-marriage (§4.8) is still yours to confirm.
+**All seven steps built (2026-12-02/03)** (§6): families of one, born into, branches,
+made visible, the docs, skills that fade, marriage and alliances (confirmed 2026-12-03).
+The design was decided as D2 on 2026-12-01; §6 notes where the build differs from it.
 This design gives several people shared property while each continues to choose work.
 The [vision](VISION.md) describes the current unit and the [roadmap](vision_plan.md)
 tracks the decision as D2.
@@ -190,7 +190,7 @@ family line going. Now a family leaves when its head is in despair, or when most
 members are. That's a bigger loss and a sharper dilemma. A single member in despair founds
 a branch instead (§4.3) if there's room, or leaves alone.
 
-### 4.8 Marriage: a bond between two people that ties two families
+### 4.8 Marriage: a bond between two people that ties two families (built, step 7)
 
 Three kinds of tie, kept apart:
 
@@ -445,6 +445,41 @@ unchanged) and the metrics (where it should move).
      The balance canary did not move (8 days: within the grace, little fades).
 7. **Marriage and alliances** (§4.8), after step 3. Metrics: how many families are allied,
    and whether allied families end less often.
+   *Built 2026-12-03* (`families.gd` marriages/marry/divorce/why_not_wed/spouse_of/couples,
+   tie/set_tie/add_tie/allied/allies_of/alliances/drift_ties/on_quarrel, `heir_of`;
+   `E.Unit.spouse_id`, `E.Family.ties`; `life.gd` kin/kin_of and the bonds' pass;
+   `threat.gd score`; `story.gd` actions `marry`/`divorce`/`ally`; `config/families.json`
+   marriage, alliance; `dilemmas.json family_marriage`; `hud.gd`; `test_marriage`). As built:
+   - A match: two unmarried grown-ups of different families, not kin nor children of the
+     same parent (siblings in different branches), whose bond has stood at 60 (close
+     friends) for 3 days (`fam.courting`), wed with 0.15 a day; each pair once a day, in
+     the order of the people. A widow or widower may marry again: `spouse_of(u)` is the
+     spouse while both live, and `u.spouse_id` keeps the dead one for the sheet.
+   - Across a feud (alliance −30 or under): with the storyteller on, the `family_marriage`
+     dilemma (bless; bless with a feast, food 20, alliance +25; forbid, which cools the
+     pair's bond so they aren't asked again at once), routine: forbid. With it off, no
+     match. That keeps the rule the same for a Steward and for the storyteller off.
+   - The alliance is one number per pair of families, the same both ways (−100..100), not
+     per head; it starts at 0 for any two. A wedding adds 30; each game day it drifts 2
+     toward 25 × the living marriages between them, so a marriage holds an alliance at about
+     25 and a death lets it fade in a couple of weeks, and a feud cools the same way. A
+     quarrel between members of the two families costs 5.
+   - What alliances do: bonds at work grow 1.5× between members of allied families (allied:
+     20 or more), defence (`threat.json score.ally` 0.2, after kin and friends' 0.4), and
+     the purse of a family that ends goes to the most allied family after its members' kin
+     (a spouse isn't an heir). Homes still pass by the old rule.
+   - The condition `allied` of the design became two keys of the `family` condition,
+     `married` and `allied`, so no new condition key was needed.
+   - Not built: children of a marriage, divorce of their own accord, inheritance between
+     spouses, a death one family caused the other (our people don't kill each other).
+   - Measured (3 seeds × 120 days on The Ford with a Steward, at day 121): 6, 8 and 6
+     weddings a game (5–8 living couples among 160–260 people, 84–111 living families), 5–7
+     pairs of houses allied. No match ever crossed a feud: quarrels are rare (§14.9 found
+     few chats), so no alliance fell to −30 and the dilemma was never asked. Families ever
+     allied ended 0 of 30, the others 8 of 266 (3%): too few ends to say alliances keep a
+     house alive, and the allied are mostly old houses that had time to make friends. The
+     balance canary did not move. Knobs if weddings should be commoner: marriage.bond,
+     marriage.chance.
 
 ## 7. Cost
 
@@ -456,8 +491,8 @@ end. No family rule runs per tick per person. `family_by_id()` is a table.
 ## 8. Still open
 
 1. **Branch feuds:** a family's quarrel with another as its own state, or only the members'
-   bonds summed? (Proposed: the sum at first, and alliances (§4.8) going below zero. A feud
-   state only if the stories need it.)
+   bonds summed? *Settled by step 7:* a feud is an alliance below zero (`E.Family.ties`),
+   worn down by quarrels between the two families' members; no separate feud state.
 2. **Should children's names carry the family name** ("Toma of Aru's kin") in the sheet and
    chronicle? It's presentation only, and the translation checks apply.
 3. **Owning things personally** within a family (§4.5): not in this design; the ledger
@@ -473,6 +508,6 @@ end. No family rule runs per tick per person. `family_by_id()` is a table.
 | An absorbed clan | Keeps its own families (a few, with their clan origin) |
 | Joining an existing family | Only by birth or an explicit act (adoption, a game master) |
 | What a family owns | Everything (purse, goods, homes, ventures), shared; a ledger of who brought what (§4.5) |
-| Marriage (open) | A lasting bond between two people of different families that makes or strengthens an alliance between the families; no merger, nobody moves (§4.8). **Reverses "no mates" of 2026-11-18: yours to confirm** |
+| Marriage | A lasting bond between two people of different families that makes or strengthens an alliance between the families; no merger, nobody moves (§4.8). Reverses "no mates" of 2026-11-18: **confirmed by the user 2026-12-03** |
 | Friendship / marriage / alliance | Kept apart: people, people with family consequences, families |
 | Skills | Fade slowly when unused, slower at high levels, never below a floor set by rank and peak; ranks and methods never fade (§4.9) |

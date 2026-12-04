@@ -111,6 +111,7 @@ func score(u: E.Unit, ps: Array, victim = null) -> float:
 	if victim is E.Unit and not victim.dead:
 		if sim.life.kin(u, victim) or (sim.life.on and sim.life.bond(u, victim) >= float(sim.life.C["bonds"]["friend_at"])):
 			s *= 1.0 + float(sc["bond"])
+		elif sim.fam.allied(u, victim): s *= 1.0 + float(sc.get("ally", 0.0)) # (their family is allied with the victim's)
 	return s / (1.0 + _near_dist(u, ps) / float(sc["distance"]))
 
 ## Whether `u` can be sent at all: a grown-up of the village, not sick or badly hurt, not

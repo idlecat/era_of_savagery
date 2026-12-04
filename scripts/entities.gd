@@ -90,6 +90,7 @@ class Unit:
 	var walked: float = 0.0 # distance walked since the last meal tick (walking makes people hungry)
 	var born_t: float = -9999.0 # (children)
 	var parent_id: int = -1
+	var spouse_id: int = -1 # who they married (families.gd marry(); married while the spouse lives: fam.spouse_of())
 	var watch_id: int = -1 # the grown-up a child is watching
 	var ox: bool = false # leads one of the tribe's pack oxen while gathering (+50% load)
 	var kills: int = 0
@@ -147,8 +148,9 @@ class Family:
 	var founded_t: float = 0.0
 	var ended_t: float = -1.0 # when its last member died or left (-1: it lives)
 	var end_cause: String = "" # "died out", "left", "merged" (its last member taken into another family) ("" while it lives)
-	var history: Array = [] # [{t, what, ...}] short records: "head" (who), "inherited" (from), "ended", "split", "founded", "joined"
+	var history: Array = [] # [{t, what, ...}] short records: "head" (who), "inherited" (from), "ended", "split", "founded", "joined", "married" (who, to, with)
 	var color: Color = Color(0, 0, 0, 0) # the family's colour: its members' clothes and the cloth by its door (unset: transparent; families.colour_of())
+	var ties: Dictionary = {} # other family id -> alliance, -100..100 (made by marriages, a game master; worn by quarrels; families.gd)
 
 class Predator:
 	var id: int

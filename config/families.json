@@ -32,6 +32,23 @@
   "heir_min": 3,
   "every_days": 5
  },
+ "marriage": {
+  "_doc": "Marriage (families.marriages(), once a game day; docs/families.md 4.8): two unmarried grown-ups of different families, not kin nor of the same parent, whose bond has stayed at `bond` or more for `days` days, wed with `chance` a day. Their families' alliance must be above `feud_at`; at or below it, with the storyteller on the chieftain is asked (the family_marriage dilemma), and with it off they don't wed. A wedding lifts the families' alliance by `ally` and the pair's morale by `morale`. Spouses are kin to each other (grief, defence, trust); a widow or widower may marry again. No merger: each stays in their own family, and a child is still born into one parent's family.",
+  "bond": 60,
+  "days": 3,
+  "chance": 0.15,
+  "feud_at": -30,
+  "ally": 30,
+  "morale": 10
+ },
+ "alliance": {
+  "_doc": "Alliances between families (E.Family.ties, -100..100, the same both ways; families.gd). Two families are allied at `allied_at` or more. Once a game day each alliance drifts `fade` toward `hold` x the living marriages between them (so a marriage holds it up and a death lets it fade). A quarrel between members of two families costs them `quarrel`. Members of allied families bond `bond_mult` times as fast at work together; they come to each other's defence (threat.json score.ally); an allied family is the heir of last resort of a family that ends, after its members' kin (the most allied first).",
+  "allied_at": 20,
+  "fade": 2.0,
+  "hold": 25,
+  "quarrel": 5,
+  "bond_mult": 1.5
+ },
  "colours": {
   "_doc": "A family's colour is its members' clothes and the cloth by its door: a founder's own, a child's their family's; a branch takes a shade of its parent's, its hue turned by `hue` (0..1 of the colour wheel) and its brightness by `value`, one way or the other by the branch's id.",
   "hue": 0.07,

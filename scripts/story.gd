@@ -27,7 +27,10 @@
 ##         {"family_split": true, "who"} (each leaves for a branch with what they brought and
 ##         their young children), {"found_family": true, "who"} (the same, taking nothing),
 ##         {"join_family": people spec, "who"} (taken into the family of the first named),
-##         {"family_head": true, "who"} (the first named speaks for their family) (families.gd)
+##         {"family_head": true, "who"} (the first named speaks for their family),
+##         {"marry": people spec, "who"} (the first of who weds the first of marry, if they may),
+##         {"divorce": true, "who"} (their marriages end), {"ally": n, "who", "with"} (the alliance
+##         between the families of the first of who and the first of with changes by n) (families.gd)
 ## The culture system (culture.gd) runs its events and tales through holds() and run() too.
 ##
 ## Dilemmas share one data format, run by dilemma_view()/dilemma_choose() for culture
@@ -163,7 +166,7 @@ const ACTIONS := ["event", "log", "arg", "kind", "alert", "at", "level", "spawn"
 	"react", "feat", "tale", "join", "great_flood", "open", "hurt", "chosen", "festival", "births", "newcomers", "from", "guests",
 	"relation", "reason", "clan", "raid", "raid_delay_days", "vassal", "relation_min", "relation_max", "clear_treaties",
 	"grudge", "peace_days", "clan_pop", "clan_era", "absorb", "sound", "morale", "bond", "with", "say", "depart", "prepare", "slaughter", "ledger", "wield", "arms_xp", "merge", "career", "lay_out", "move_out", "share_out", "policy", "choice", "appoint", "battle_order", "battle_dials", "battle_preset",
-	"family_split", "found_family", "join_family", "family_head"]
+	"family_split", "found_family", "join_family", "family_head", "marry", "divorce", "ally"]
 
 ## What each action key and condition key takes. Input from outside (a scenario, a config,
 ## a game master) is checked against these before it runs: an action with a value of the wrong
@@ -177,7 +180,7 @@ const ACTION_TYPES := {"event": "str", "log": "text", "arg": "str", "kind": "str
 	"clan": "str", "raid": "any", "raid_delay_days": "num", "vassal": "num", "relation_min": "num", "relation_max": "num",
 	"clear_treaties": "any", "grudge": "text", "peace_days": "num", "clan_pop": "num", "clan_era": "num", "absorb": "any", "sound": "str", "morale": "num", "bond": "num",
 	"with": "str", "say": "text", "depart": "any", "prepare": "nums", "slaughter": "num", "ledger": "str", "wield": "str", "arms_xp": "nums", "merge": "any", "career": "str", "newcomers": "any", "from": "str", "lay_out": "str", "move_out": "num", "share_out": "num", "policy": "str", "choice": "str", "appoint": "str", "battle_order": "str", "battle_dials": "nums", "battle_preset": "str",
-	"family_split": "any", "found_family": "any", "join_family": "str", "family_head": "any"}
+	"family_split": "any", "found_family": "any", "join_family": "str", "family_head": "any", "marry": "str", "divorce": "any", "ally": "num"}
 const COND_TYPES := {"contract": "any", "time": "num", "day": "num", "pop": "num", "flag": "str", "found": "str", "met_any": "bool",
 	"met": "str", "tech": "str", "invention": "str", "find": "str", "era": "num", "season": "str", "built": "str", "devotion": "num",
 	"mood": "num", "food_frac": "num", "homeless": "num", "village_full": "num", "beds_free_below": "any", "wood": "num", "fewer": "counts", "deaths": "num", "culture": "nums",
@@ -379,7 +382,7 @@ func run(actions: Array, c, vars: Dictionary = {}) -> void:
 ## Actions on families (families.gd), for the people named by "who" (never "all": a family's
 ## matters are one person's or a few named).
 func _family_actions(a: Dictionary, vars: Dictionary) -> void:
-	if not (a.has("family_split") or a.has("found_family") or a.has("join_family") or a.has("family_head")): return
+	if not (a.has("family_split") or a.has("found_family") or a.has("join_family") or a.has("family_head") or a.has("marry") or a.has("divorce") or a.has("ally")): return
 	var w := str(a.get("who", ""))
 	if w == "" or w == "all": return
 	var ppl: Array = people(w, vars)
@@ -393,6 +396,14 @@ func _family_actions(a: Dictionary, vars: Dictionary) -> void:
 	if a.has("family_head") and not ppl.is_empty():
 		var u: E.Unit = ppl[0]
 		sim.fam.set_head(sim.fam.of(u), u)
+	if a.has("marry") and not ppl.is_empty() and str(a["marry"]) not in ["", "all"]:
+		var to: Array = people(str(a["marry"]), vars)
+		if not to.is_empty(): sim.fam.marry(ppl[0], to[0])
+	if a.has("divorce"):
+		for u in ppl: sim.fam.divorce(u)
+	if a.has("ally") and not ppl.is_empty() and str(a.get("with", "")) not in ["", "all"]:
+		var to: Array = people(str(a["with"]), vars)
+		if not to.is_empty(): sim.fam.add_tie(sim.fam.of(ppl[0]), sim.fam.of(to[0]), clampf(float(a["ally"]), -200.0, 200.0))
 
 ## Actions on a rival clan: vars[a.clan] ("clan" by default) is its id.
 func _clan_actions(a: Dictionary, vars: Dictionary) -> void:

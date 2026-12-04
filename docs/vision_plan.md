@@ -181,7 +181,7 @@ it exists.
 | # | Decision | Default we proceed on |
 |---|----------|-----------------------|
 | D1 | **The time scale.** Does a game year stand for a generation once past the band (shown at a rate that grows with the society), or stay literal? | Unchanged until phase 2; the phases don't depend on it |
-| D2 | Should multiple people share a household? | Decided 2026-12-01: yes, as [families.md](families.md) designs it (a family pools ownership, each person still chooses work; marriage open). Steps 1–4 and 6 built 2026-12-02/03: `E.Family` owns the purse, goods and homes; children are born into their parent's family; crowded families split into branches; heads succeed; families wear a colour and are asked about in dilemmas; unused skills fade. Marriage (step 7) awaits confirmation |
+| D2 | Should multiple people share a household? | Decided 2026-12-01: yes, as [families.md](families.md) designs it (a family pools ownership, each person still chooses work; marriage open). Steps 1–4 and 6 built 2026-12-02/03: `E.Family` owns the purse, goods and homes; children are born into their parent's family; crowded families split into branches; heads succeed; families wear a colour and are asked about in dilemmas; unused skills fade; marriage between families allies them (step 7, confirmed 2026-12-03) |
 | D3 | **Realism or a visible climb.** Do food shares move toward history's 60–80%, or keep society.md's faster curve? | Keep the faster curve; match history's shapes, not its numbers (VISION.md §4) |
 | D4 | **The PRD features.** Contracts, ranks, crisis command, victory paths: optional layer, trimmed, or retired? | Optional storyteller layer, kept working, not extended (§2) |
 

@@ -84,7 +84,7 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
 | Actor | What it is |
 |---|---|
 | **A person** | one human life: walks, works, fights, talks, feels. The only agent that acts in the world (§4) |
-| **A family** | owns the purse, goods and homes; is born into, splits, leaves together, wears one colour, and is the unit that knows (built: §5, §14.9) |
+| **A family** | owns the purse, goods and homes; is born into, splits, leaves together, wears one colour, marries into and allies with other families, and is the unit that knows (built: §5, §14.9) |
 | **The tribe** | everyone of ours: its stores, its prices, its methods, its culture, its Council (§8, §11, §17) |
 | **A settlement** | the village and each outpost: its homes, fire, beds and people (§13) |
 | **A rival clan** | a society beyond the river, living by the same model at a coarser grain (§16) |
@@ -109,8 +109,8 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
   in each weapon and a knack for each weapon fixed from birth; a **calling** (points toward
   each trade from the work they have done) and perhaps a **career** (a trade they live by).
 - **Ties (built):** a bond with each person they know (−100 to 100: friends above, rivals
-  below, §6.3), kinship through parentage, and a family (§5), whose knowledge they share
-  (§14.9).
+  below, §6.3), kinship through parentage, perhaps a spouse in another family, and a
+  family (§5), whose knowledge they share (§14.9).
 - **No ageing (built, kept).** A person is a child for 3 days, then grown, and stays grown.
   Nobody dies of age.
 
@@ -133,14 +133,15 @@ After a day they are counted lost and remembered by a name-stone.
 
 ---
 
-## 5. Families (partly built: families.md)
+## 5. Families (built: families.md)
 
 - **A family begins with one person** and grows when children are born into it. It ends
   when its last member dies or leaves.
 - **A family owns** its purse, goods, homes and workshops, shared by all its members, and
   keeps a ledger of what each member brought in. **A person keeps** their own body, mind,
   skills, ranks, weapons, calling and career, and personal bonds.
-- **Kin** are the members of one family, and the families that split from one another.
+- **Kin** are the members of one family, the families that split from one another, and a
+  husband and wife.
   Kin grieve for each other, come to each other's defence first, and inherit offices and
   property.
 - **The head** speaks for the family: buying or enlarging a home, founding a workshop,
@@ -159,11 +160,26 @@ After a day they are counted lost and remembered by a name-stone.
 - **Newcomers.** A wanderer founds a family of one. Clan migrants found a family each,
   unless they arrive as kin. An absorbed clan's people keep their own families. Nobody
   joins a family except by birth or an explicit act (adoption, a game master).
-- **Marriage (proposed, awaiting the user's decision).** A lasting bond between two people
-  of different families. Neither moves, and nothing merges. It counts as kin for the two,
-  and it makes or strengthens an **alliance** between the two families. Allied families
-  bond faster, come to each other's defence (less than kin) and inherit from each other
-  last. It reverses the earlier "no couples" decision.
+- **Marriage (built; decided 2026-12-03).** A lasting bond between two people of different
+  families. Neither moves, and nothing merges: each keeps their own family, purse and home,
+  and a child is still born into one parent's family. No romance, no courtship scenes.
+  - **How it comes about:** two unmarried grown-ups of different families, not kin nor
+    children of the same parent, whose bond has stood high (close friends) for a few days
+    may wed, with a small chance a day.
+  - **Across a feud:** if their families are at odds, the chieftain is asked whether to
+    bless the match, bless it with a feast, or forbid it (a routine matter: a Steward
+    forbids it, as the rule does with the storyteller off, where such a pair never weds).
+  - **What it does:** the two are kin to each other (they grieve, defend and tell each
+    other everything as kin do), their spirits rise, the chronicle tells it, and their
+    families' **alliance** rises.
+  - **Widowed:** when one dies the other grieves as for kin and may marry again; the
+    alliance the marriage held up fades.
+- **Alliances (built).** Between two families, from −100 (a feud) to 100. Weddings raise it,
+  a game master may change it, and every quarrel between members of the two families wears
+  it. Each day it drifts toward what the living marriages between the two families hold up
+  (none: back toward nothing, so a feud also cools in time). Allied families' members bond
+  faster working together and come to each other's defence (less than kin or friends), and
+  an allied family is the heir of last resort of a family that ends.
 - **A trade in the blood.** A child who comes of age starts with a share of their parent's
   calling, so a potter's child leans to pottery but chooses by price like anyone else.
 - **What a family knows (built).** A family is the unit that knows: what one member saw or
@@ -181,10 +197,14 @@ After a day they are counted lost and remembered by a name-stone.
 - despair: one member alone in despair founds a branch, while a family whose head or most of whose grown-ups are in despair asks to leave, and leaves together;
 - the chieftain's questions: a big house's split (four or more) and an unclear heir (two claims within a margin) are dilemmas, routine matters a Steward decides by the rule;
 - a family's colour on its members' clothes and by its door, a branch a shade of its parent's; the sheet names a person's house, its head and the house it branched from, a Families panel lists the houses, and the chronicle names the house a child is born into;
-- for a game master: the story actions `family_split`, `found_family`, `join_family`, `family_head` and the condition `family`;
+- for a game master: the story actions `family_split`, `found_family`, `join_family`, `family_head`, `marry`, `divorce`, `ally` and the condition `family` (with `married` and `allied` among its keys);
+- marriage and alliances (step 7): matches from lasting close bonds, a match across a feud asked of the chieftain, spouses as kin, alliances raised by weddings, worn by quarrels, drifting toward what the living marriages hold up; allies bond faster, defend each other and inherit last; the sheet names a spouse and the house's allies, the Families panel counts couples and alliances;
 - what a family knows: news and remembered danger held per family and passed by gossip (§14.9).
 
-Still designed: newcomers arriving as kin, absorbed clans keeping their families, and marriage. The end of a family passes its homes by the inheritance rule that already existed (kin of its last head, else a family living there, else the commons), not to an allied family, since alliances are not built.
+Still designed: newcomers arriving as kin, absorbed clans keeping their families. The end of a family passes its purse to its members' kin, else to the house most allied with it, else to the public purse; its homes still pass by the inheritance rule that already existed (kin of its last head, else a family living there, else the commons), not yet to an allied family. Not in the first cut of marriage: children of a marriage, divorce of their own accord, inheritance between spouses, and a death one family caused the other wearing their alliance (our people don't kill each other yet).
+
+Measured over three 120-day games on The Ford: 6–8 weddings a game, 5–7 pairs of houses
+allied at the end; no match crossed a feud (quarrels are rare, so no alliance fell that low).
 
 ---
 
@@ -233,6 +253,8 @@ Still designed: newcomers arriving as kin, absorbed clans keeping their families
   fighting the same foe, dancing at a festival, eating at the same fire, and each chat. A chat
   can turn into a quarrel instead, which costs the bond and spirits; quarrels are likelier
   for the belligerent, for those in low spirits and between rivals.
+- **Between allied families** bonds grow half again as fast at work, and a quarrel between
+  two of them wears their families' alliance (§5).
 - **What bonds do:** friends and kin working near each other work a little faster (a few
   per cent each, up to a cap), and rivals nearby slower. A death grieves those bonded to the
   dead, kin always, the closer the deeper. Bonds carry news: kin and close friends tell each
@@ -1149,7 +1171,8 @@ own chance.
 - **The world:** no stock is ever negative; no one is in two places; a dead person never
   acts; an office and its title agree; every job is of a known kind.
 - **The books:** the food ledger balances.
-- **Families:** every person belongs to exactly one family.
+- **Families:** every person belongs to exactly one family; a living person's living spouse
+  is married to them.
 - **Determinism:** the same seed and decisions give the same history at any speed, frame
   rate or core count.
 
@@ -1160,7 +1183,6 @@ own chance.
 | # | Question | Where |
 |---|---|---|
 | D1 | How long a game year stands for in history once the tribe outgrows a band | vision_plan.md |
-| F1 | Marriage between people of different families: keep, or alliances only by gifts and deeds | families.md §4.8 |
 | F2 | Feuds between families as their own state, or the sum of their members' bonds | families.md §8 |
 | S1 | **Scale:** how coarsely people may be simulated when nothing is happening to them (update rate by relevance, then group simulation of routine work), keeping every person an individual | to be designed |
 | B1 | The battle design's later phases | battle.md |

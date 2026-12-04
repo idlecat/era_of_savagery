@@ -56,8 +56,9 @@ levers change the rules' parameters, never the outcome directly.
   the household: it owns the purse, the goods and the homes, and outlives each of its
   members. A family begins with one person, grows as children are born into it, splits
   when it outgrows its homes, is led by a head who is succeeded at a death, and ends when
-  its last member dies or leaves, its purse passing to kin. Nobody ages; the open question
-  is marriage (families.md §4.8).
+  its last member dies or leaves, its purse passing to kin. Nobody ages. Two people of
+  different families may marry, which allies their families; nobody moves and nothing
+  merges (families.md §4.8).
 
 - **The day's rhythm is drawn, the society's course is slow.** Meals, nights, seasons
   and the walk make the world readable and give the rules their costs. How long a game

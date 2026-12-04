@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade, test_marriage]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -7383,6 +7383,105 @@ func test_families() -> void:
 	check(sim3.soc.purse_of(u3) == 12.5 and float(sim3.fam.of(u3).goods.get("cloth", 0.0)) == 1.0, "taking their purse and goods with them")
 
 ## Families step 4 (docs/families.md §6): colours, the chieftain's questions, the game master's verbs.
+func test_marriage() -> void:
+	var sp = _new_sim()
+	sp.fam.C = sp.fam.C.duplicate(true)
+	var mc: Dictionary = sp.fam.C["marriage"]
+	var grown: Array = sp.living().filter(func(x): return x.role == "")
+	var a = grown[0]
+	var b = grown[1]
+	var c = grown[2]
+	var fa = sp.fam.of(a)
+	var fb = sp.fam.of(b)
+	check(fa != fb, "the founders are of different houses")
+	# a match: a bond high for marriage.days, then a chance a day
+	mc["chance"] = 1.0
+	sp.life.set_bond(a, b, 90.0)
+	for o in grown:
+		for p in grown:
+			if p != o and not (o in [a, b] and p in [a, b]): sp.life.set_bond(o, p, minf(sp.life.bond(o, p), 10.0))
+	sp.fam.marriages()
+	check(sp.fam.spouse_of(a) == null, "not on the first day the bond stands high")
+	sp.time += preload("res://scripts/data.gd").DAY_LEN * (int(mc["days"]) + 1)
+	var wed: Array = sp.fam.marriages()
+	check(wed.size() == 1 and sp.fam.spouse_of(a) == b and sp.fam.spouse_of(b) == a, "after marriage.days they wed")
+	check(sp.life.kin(a, b) and b in sp.life.kin_of(a), "spouses are kin to each other")
+	check(is_equal_approx(sp.fam.tie(fa, fb), float(mc["ally"])) and sp.fam.allied(a, b), "the families are allied")
+	check(sp.fam.of(a) == fa and sp.fam.of(b) == fb, "nobody moves: each stays in their own house")
+	check(sp.fam.why_not_wed(a, c) == "married" and not sp.fam.marry(a, c), "one married can't marry again")
+	check(sp.check_invariants().is_empty(), "the invariants hold (%s)" % str(sp.check_invariants()))
+	# allies come to each other's defence
+	var ps: Array = sp.predators.slice(0, 1)
+	if not ps.is_empty():
+		var x = grown[3]
+		sp.fam.set_tie(sp.fam.of(x), fa, 0.0)
+		var s0: float = sp.threat.score(x, ps, a)
+		sp.fam.set_tie(sp.fam.of(x), fa, 50.0)
+		check(sp.threat.score(x, ps, a) > s0, "an ally comes to the defence sooner")
+		sp.fam.set_tie(sp.fam.of(x), fa, 0.0)
+	# the alliance drifts toward what the marriages hold up
+	sp.fam.set_tie(fa, fb, 80.0)
+	sp.fam.drift_ties()
+	check(sp.fam.tie(fa, fb) < 80.0 and sp.fam.tie(fa, fb) >= float(sp.fam.C["alliance"]["hold"]), "a strong alliance drifts down to what a marriage holds")
+	# a quarrel wears it
+	var t0: float = sp.fam.tie(fa, fb)
+	sp.fam.on_quarrel(a, b)
+	check(sp.fam.tie(fa, fb) < t0, "a quarrel wears the alliance")
+	# widowed: no longer married, may marry again; the alliance fades
+	sp.kill_unit(b, null)
+	check(sp.fam.spouse_of(a) == null and sp.fam.why_not_wed(a, c) == "", "a widow may marry again")
+	sp.fam.set_tie(fa, fb, 30.0)
+	sp.fam.drift_ties()
+	check(sp.fam.tie(fa, fb) < 30.0, "with the spouse dead the alliance fades")
+	# the heir of last resort: an allied house
+	var d = grown[4]
+	var fd = sp.fam.of(d)
+	sp.fam.set_tie(fd, fa, 50.0)
+	check(sp.fam.heir_of(fd) == fa, "an allied house is the heir of last resort")
+	# kin may not wed, nor two of the same parent
+	var k1 = sp.folk.make_child("Kid1", a)
+	sp.units.append(k1)
+	k1.role = ""
+	check(sp.fam.why_not_wed(a, k1) != "", "parent and child may not wed")
+	var k2 = sp.folk.make_child("Kid2", a)
+	sp.units.append(k2)
+	k2.role = ""
+	sp.fam.split(k2, false)
+	check(sp.fam.why_not_wed(k1, k2) == "kin", "two of the same parent may not wed, though of different houses")
+	# across a feud: asked with the storyteller on, never with it off
+	var e = grown[5]
+	var fe = sp.fam.of(e)
+	sp.fam.set_tie(fa, fe, -60.0)
+	sp.life.set_bond(a, e, 90.0)
+	sp.fam.courting.clear()
+	sp.fam.marriages()
+	sp.time += preload("res://scripts/data.gd").DAY_LEN * (int(mc["days"]) + 1)
+	sp.fam.asked_day = -1000
+	sp.set_storyteller(false)
+	sp.fam.marriages()
+	check(sp.fam.spouse_of(a) == null and sp.fam.pending == "", "storyteller off: no match across a feud")
+	sp.set_storyteller(true)
+	sp.fam.marriages()
+	check(sp.fam.pending == "family_marriage" and sp.fam.spouse_of(a) == null, "storyteller on: the chieftain is asked (%s)" % sp.fam.pending)
+	var view: Dictionary = sp.event_def("family_marriage")
+	check((view["options"] as Array).size() == 3 and tr(e.name) in str(view["text"]), "the question names the pair")
+	sp.fam.pending = ""
+	sp.pending_event = "family_marriage"
+	sp.resolve_event("family_marriage", 1)
+	check(sp.fam.spouse_of(a) == e and sp.fam.tie(fa, fe) > -60.0 + float(mc["ally"]), "blessing it with a feast weds them and mends the feud")
+	# the game master's verbs and the condition
+	sp.story.run([{"divorce": true, "who": "id:%d" % a.id}], null)
+	check(sp.fam.spouse_of(a) == null and sp.fam.spouse_of(e) == null, "divorce ends a marriage")
+	sp.story.run([{"marry": "id:%d" % c.id, "who": "id:%d" % e.id}], null)
+	check(sp.fam.spouse_of(c) == e, "marry weds two")
+	sp.story.run([{"ally": 40, "who": "id:%d" % c.id, "with": "id:%d" % d.id}], null)
+	check(sp.fam.tie(sp.fam.of(c), fd) >= 40.0, "ally raises an alliance")
+	check(sp.story.holds({"family": {"married": 1, "allied": 1}}) and not sp.story.holds({"family": {"married": 99}}), "the family condition counts couples and alliances")
+	var sm: Dictionary = sp.fam.summary()
+	check(int(sm["married"]) >= 1 and not (sm["alliances"] as Array).is_empty() and sp.fam.row_of(fd).has("allies"), "the summary tells marriages and alliances")
+	sp.story.run([{"marry": "all", "who": "all"}, {"ally": 1e9, "who": "all"}], null)
+	check(sp.check_invariants().is_empty(), "junk changes nothing it shouldn't (%s)" % str(sp.check_invariants()))
+
 func test_skills_fade() -> void:
 	var sp = _new_sim()
 	var u = sp.living().filter(func(x): return x.role == "")[0]

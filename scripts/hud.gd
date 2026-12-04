@@ -1414,6 +1414,11 @@ func _family_line(u) -> String:
 	elif ms.size() > 1 and h != null: t += tr(" · %d living, %s speaks for it") % [ms.size(), _name_link(h.id, tr(h.name))]
 	var pf = sim.fam.by_id(f.parent_family) if f.parent_family >= 0 else null
 	if pf != null: t += tr(" · a branch of the house of %s") % _name_link(pf.founder_id, tr(pf.name))
+	var sp = sim.fam.spouse_of(u)
+	if sp != null: t += tr(" · married to %s of the house of %s") % [_name_link(sp.id, tr(sp.name)), tr(sim.fam.of(sp).name)]
+	elif u.spouse_id >= 0 and sim.unit_by_id(u.spouse_id) != null and sim.unit_by_id(u.spouse_id).spouse_id == u.id: t += tr(" · widowed")
+	var al: Array = sim.fam.allies_of(f)
+	if not al.is_empty(): t += tr(" · allied with %s") % ", ".join(al.slice(0, 3).map(func(o): return tr("the house of %s") % _name_link(o.founder_id, tr(o.name))))
 	return t + "\n"
 
 ## A person's home on their sheet: the one their family owns, or whose home they live in.
@@ -2802,6 +2807,7 @@ func open_families() -> void:
 	var top: Array = sm["largest"]
 	var head := _rich(0, true)
 	head.text = tr("%d houses live, %d have ended. The largest holds %d%% of the people.") % [sm["living"], sm["ended"], roundi(100.0 * (float(top[0]["size"]) if not top.is_empty() else 0.0) / maxf(1.0, float(sm["people"])))]
+	head.text += " " + tr("%d couples are married; %d pairs of houses are allied.") % [int(sm["married"]), sim.fam.alliances().size()]
 	v.add_child(head)
 	const SHOWN := 40
 	var fs: Array = sim.fam.ranked()
@@ -2816,6 +2822,8 @@ func open_families() -> void:
 		if int(r["homes"]) > 0: more.append(tr("%d buildings of its own") % int(r["homes"]))
 		var pf = sim.fam.by_id(int(r["branch_of"])) if int(r["branch_of"]) >= 0 else null
 		if pf != null: more.append(tr("a branch of the house of %s") % tr(pf.name))
+		var al: Array = (r["allies"] as Array).map(func(id): return tr(sim.fam.by_id(int(id)).name))
+		if not al.is_empty(): more.append(tr("allied with %s") % ", ".join(al.slice(0, 3)))
 		if not more.is_empty(): line += "\n[color=#a89878]" + ", ".join(more) + "[/color]"
 		t.text = line
 		row.add_child(t)
