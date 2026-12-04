@@ -33,9 +33,9 @@ order. Progress is recorded in society.md §14 (the model's findings) and the co
 7. **The time scale is unstated.** A season is 2 days, a year 8, so a 150-day game goes
    from band to ~650 people in ~19 game years, while births are a timer
    (`rules.json` births: one per 45 s per 8 lines).
-8. **Person or household.** One unit is one family line, but much of the code treats it
-   as an individual (knacks, ranks, fatigue, speech). Households (society.md §15) need the
-   household reading.
+8. **Person or household.** Resolved by D2 (families.md): a unit is a person, the
+   household is their family, which owns and inherits; knacks, ranks, fatigue and speech
+   stay the person's.
 9. **The tuning targets an outcome.** The calculator and the metrics tune toward
    society.md's table of hands per need. Nothing checks that policies make different
    societies.
@@ -181,7 +181,7 @@ it exists.
 | # | Decision | Default we proceed on |
 |---|----------|-----------------------|
 | D1 | **The time scale.** Does a game year stand for a generation once past the band (shown at a rate that grows with the society), or stay literal? | Unchanged until phase 2; the phases don't depend on it |
-| D2 | Should multiple people share a household? | Decided 2026-12-01: yes, as [families.md](families.md) designs it (a family pools ownership, each person still chooses work; marriage open). Step 1 built 2026-12-02 (families of one: `E.Family` owns the purse, goods and homes); until births join families (step 2), each family has one member |
+| D2 | Should multiple people share a household? | Decided 2026-12-01: yes, as [families.md](families.md) designs it (a family pools ownership, each person still chooses work; marriage open). Steps 1–4 and 6 built 2026-12-02/03: `E.Family` owns the purse, goods and homes; children are born into their parent's family; crowded families split into branches; heads succeed; families wear a colour and are asked about in dilemmas; unused skills fade. Marriage (step 7) awaits confirmation |
 | D3 | **Realism or a visible climb.** Do food shares move toward history's 60–80%, or keep society.md's faster curve? | Keep the faster curve; match history's shapes, not its numbers (VISION.md §4) |
 | D4 | **The PRD features.** Contracts, ranks, crisis command, victory paths: optional layer, trimmed, or retired? | Optional storyteller layer, kept working, not extended (§2) |
 

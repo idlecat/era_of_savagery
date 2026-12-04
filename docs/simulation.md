@@ -170,7 +170,7 @@ After a day they are counted lost and remembered by a name-stone.
   heard, all of it knows. News reaches other families by gossip (§14.9), and a branch takes
   what its house knew. Each family fears the places it has heard were deadly (§14.8).
 
-**Built (steps 1 to 4 of families.md §6):**
+**Built (steps 1 to 4 of families.md §6; step 6, skills that fade, is §11.4):**
 - the family as an entity (`E.Family`, `sim.fam`) that owns the purse, the goods and the homes, with a ledger of what each member brought in, and old saves converted;
 - kin read through the family;
 - births into the parent's family, the parent drawn first from families with room at home;

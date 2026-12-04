@@ -51,12 +51,13 @@ levers change the rules' parameters, never the outcome directly.
 
 ## 3. What a unit is, and what a day is
 
-- **Today, one person represents one household.** A worker's skills, calling and
-  relationships influence the work they choose. That worker holds the household's
-  purse and property.
-- **The family model (designed, not built).** Each person would still choose their work. Several people
-  could share a family purse and home, and inherit property across individual lives.
-  Ownership, succession and the one open question, marriage, are in [families.md](families.md).
+- **A person is one life; a family is many** (built, [families.md](families.md)). Each
+  person chooses their own work, by their skills, calling, taste and ties. The family is
+  the household: it owns the purse, the goods and the homes, and outlives each of its
+  members. A family begins with one person, grows as children are born into it, splits
+  when it outgrows its homes, is led by a head who is succeeded at a death, and ends when
+  its last member dies or leaves, its purse passing to kin. Nobody ages; the open question
+  is marriage (families.md §4.8).
 
 - **The day's rhythm is drawn, the society's course is slow.** Meals, nights, seasons
   and the walk make the world readable and give the rules their costs. How long a game

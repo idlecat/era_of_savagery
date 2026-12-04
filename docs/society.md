@@ -53,8 +53,8 @@ Six ideas carry it:
 
 ## 2. Labour, time and consumption
 
-- **N, the people.** A person in the simulation stands for a family line (one unit; no
-  ageing, no mates). **N always counts these units**, children included, and every "per
+- **N, the people.** A unit in the simulation is one person (no ageing), who belongs to
+  a family (families.md). **N always counts these units**, children included, and every "per
   head" in the model is per unit. Workers are the units of working age who are not sick,
   badly hurt or away; **d** is computed inside the simulation from those counts, not an
   abstract demographic multiplier.
@@ -696,7 +696,7 @@ section named; `git log -p -- docs/society.md` has the argument):
 
 **Units and counting**
 
-- **N counts units** (each a family line, children included); **d is adult-equivalent
+- **N counts units** (each a person, children included); **d is adult-equivalent
   mouths per worker** (a child 0.6 of c); food's demand is c × d × workers (§2, §4.1).
 - **l is person-days per unit**, `1 / (rate × h)`, so S × l sums to the workers (§4).
 - **R is the inverse of the food share**: share = (1 + m) / R (§3.2).
@@ -1789,16 +1789,19 @@ everyone cares for the whole, so nothing that works today has to be thrown away.
   the one signal everyone reads; no rule is added for one case (the invisible hand, §8).
 - **Changes:** *who* weighs the price and *what share of it is theirs*. The Steward goes from
   placing every idle hand to running the commons: public works paid from tribute (§15.5).
-- **One person is one household** (each person is a family line already, children
-  included): no separate household entity, no marriages. A household's state is on the
-  person and is saved like the rest (lowercase vars).
+- **A household is a family** (`E.Family`, families.md, built 2026-12-02): it owns the
+  purse, the goods and the homes and keeps a ledger of what each member brought; each
+  member still chooses their own work by §15.3. A family of one is the old one-person
+  household. The rules that read a household (Gini, envy, homes, ventures) count families
+  (`fam.households()`), and per head where it matters (`gini_per_head()`,
+  `purse_per_head()`). No marriages yet (families.md §4.8).
 
 ### 15.2 Income: the share kept
 
 Work is valued at the price of what it supplies: a hand's day on need j is worth
 `p_j × s_u(j)`, the price times their own supply. Of that:
 
-- the worker **keeps** `keep`: it goes to their purse (`u.wealth`, in the same value units
+- the worker **keeps** `keep`: it goes to their family's purse (`f.purse`, `soc.purse_of(u)`; it was `u.wealth` before families, in the same value units
   as §10's wealth). Until goods are owned (stage 4) **a purse is a claim on the commons**,
   a ledger of credit, not goods: whatever a household's private project draws from the
   common stores (wood, stone, the food and tools of the hands it hires) is charged to its
@@ -1938,7 +1941,7 @@ level if wanted (`work.by_challenge`).
   No rule loops over everyone for each person (purses for the Gini are summed once a round).
   `test_perf` guards it.
 - **Determinism:** the soft choice draws from the sim's seeded RNG; `test_determinism`.
-- **Saving:** `u.wealth` and the public purse are lowercase and saved; the config is
+- **Saving:** a family's purse (`f.purse`) and the public purse are lowercase and saved; the config is
   UPPERCASE or `Config` data.
 
 ### 15.9 For a game master

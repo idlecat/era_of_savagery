@@ -1,7 +1,7 @@
 # Families: a person is one life, a family is many (design, 2026-12-01)
 
-**Steps 1–4 and 6 built (2026-12-02/03)** (§6): families of one, born into, branches,
-made visible, skills that fade. The rest is the design, decided as D2 on 2026-12-01;
+**Steps 1–6 built (2026-12-02/03)** (§6): families of one, born into, branches,
+made visible, the docs, skills that fade. The rest is the design, decided as D2 on 2026-12-01;
 marriage (§4.8) is still yours to confirm.
 This design gives several people shared property while each continues to choose work.
 The [vision](VISION.md) describes the current unit and the [roadmap](vision_plan.md)
@@ -415,6 +415,9 @@ unchanged) and the metrics (where it should move).
      names the house a child is born into. `--demo=town --families [--select=branch]`.
 5. **Docs.** VISION.md §3, vision_plan D2, `society.md` §15.1, CLAUDE.md's `life` and
    `folk` descriptions.
+   *Done 2026-12-03*: VISION.md §3 (a person is one life, a family many), vision_plan.md
+   D2 and gap 8, society.md (N counts people; §15.1 a household is a family; the purse
+   is the family's), CLAUDE.md (`life`, `folk`, `fam`).
 6. **Skills fade** (§4.9): independent of steps 1–5 and can come at any point. Metrics: the
    spread of levels in a 120-day city game, on and off; the balance canary (a band's
    12-day games should barely move: little goes unused for long).
