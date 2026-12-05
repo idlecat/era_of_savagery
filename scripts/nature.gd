@@ -373,6 +373,26 @@ func flood_half() -> float:
 	elif flood_at > 0 and sim.time >= flood_at - warn: k = clampf(1.0 - (flood_at - sim.time) / warn, 0.0, 1.0) * 0.5
 	return D.RIVER_HALF + float(C["flood"]["extra_width"]) * k
 
+## Whether p is under the risen water now: within flood_half() of a river (wider than the
+## river while the spring flood rises, peaks and falls back), but not on a bridge or its
+## causeway, which stand above it. People keep out of it as they keep out of the river:
+## sim.step_move slides them along its edge or waits on it, and wades out whoever it caught.
+func flooded(p: Vector2) -> bool:
+	if flood_left <= 0.0 and flood_at <= 0.0: return false # (no flood coming: the cheap answer)
+	var half := flood_half()
+	if half <= D.RIVER_HALF or D.river_dist(p) >= half: return false
+	for f in D.BRIDGES:
+		var q: Vector2 = p - f["p"]
+		if absf(q.dot(f["t"])) < D.BRIDGE_HALF_W + 6.0 and absf(q.dot(f["n"])) < half + 10.0: return false
+	return true
+
+## The nearest point out of the risen water from p, `margin` past its edge, on p's side of
+## the river (p itself when it is dry).
+func flood_edge(p: Vector2, margin := 8.0) -> Vector2:
+	if not flooded(p): return p
+	var info := D.river_info(p)
+	return info["c"] + info["n"] * (flood_half() + margin)
+
 ## How far from a river's centre the spring flood reaches buildings at its height
 ## (events.json flood: the river, its extra_width, building damage reach): homes kept
 ## beyond it stay dry.

@@ -260,12 +260,15 @@ func note_refused(u: E.Unit, why := "cold") -> void:
 	refused += 1
 	sim.life.say(u, str(refusal(why).get("talk_as", "too_far_cold")))
 
-## The river is in flood and u's next step would take them into it: they wait on the bank
-## (sim.step_move asks; a popup now and then says so), or go round by a bridge if one leads
-## where they are going.
+## The river is in flood and u's next step would take them into the risen water on their way
+## across it (or to a place under it): they wait at its edge (sim.step_move asks; a popup now
+## and then says so), or go round by a bridge if one leads where they are going. Someone only
+## walking along the bank is not held: step_move slides them along the water's edge.
 func hold_at_flood(u: E.Unit, next: Vector2) -> bool:
-	if not on() or not sim.nat.flooding() or D.wading(u.pos) or not D.wading(next): return false
-	if u.dest is Vector2 and not D.BRIDGES.is_empty() and D.dry_way(u.pos, u.dest):
+	if not on() or not sim.nat.flooded(next) or sim.nat.flooded(u.pos) or D.wading(u.pos): return false
+	var bound_across: bool = u.dest is Vector2 and (not D.same_side(u.pos, u.dest) or sim.nat.flooded(u.dest))
+	if not bound_across and not D.wading(next): return false
+	if sim.nat.flooding() and u.dest is Vector2 and not D.BRIDGES.is_empty() and D.dry_way(u.pos, u.dest):
 		sim.set_dest(u, u.dest) # (the way by the bridge: no water to wade)
 		return true
 	if sim.time >= float(_cache_flood_said.get(u.id, -1.0)):

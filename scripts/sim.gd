@@ -1205,6 +1205,7 @@ func remember(u: E.Unit, text: String, impact: int, kind := "", who: Array = [])
 func walk_target(target: Vector2) -> Vector2:
 	var t := Vector2(clampf(target.x, 10, D.W - 10), clampf(target.y, 10, D.H - 10))
 	if D.is_water(t): t = D.shore(t, 8.0)
+	if nat.flooded(t): t = nat.flood_edge(t) # (nor into the spring flood: to its edge)
 	return t
 
 func set_dest(e, target: Vector2) -> void:
@@ -1245,11 +1246,23 @@ func _step_move_raw(e, dt: float, spd: float) -> bool:
 			if e is E.Unit: e.walked += minf(dd, st) * (1.5 if e.carry_amt > 0 else 1.0)
 			e.pos = q
 			return false
-	var sp := spd * (0.55 if D.wading(e.pos) else 1.0) # (wading is slow; a bridge's deck is not)
+	var wet: bool = e is E.Unit and nat.flooded(e.pos) # (caught by the spring flood)
+	var sp := spd * (0.55 if D.wading(e.pos) or wet else 1.0) # (wading is slow; a bridge's deck is not)
 	var d: float = e.pos.distance_to(wp)
 	var step := sp * dt
+	if wet: # (the water rose round them: out of it first, then on their way)
+		var out: Vector2 = nat.flood_edge(e.pos, 2.0)
+		var od: float = e.pos.distance_to(out)
+		var q: Vector2 = out if od <= step else e.pos + (out - e.pos) / od * step
+		if not D.is_water(q) and not (by_wall and walls.crossing(e.pos, q, e) != null):
+			e.walked += minf(od, step)
+			e.pos = q
+			return false
 	if d <= step:
 		if e is E.Unit and weigh.hold_at_flood(e, wp): return false
+		if e is E.Unit and not wet and nat.flooded(wp): # (a waypoint the flood rose over: passed by, not waded to)
+			e.path.pop_front()
+			return e.path.is_empty()
 		if by_wall and walls.crossing(e.pos, wp, e) != null:
 			walls.stuck(e)
 			return false
@@ -1263,6 +1276,7 @@ func _step_move_raw(e, dt: float, spd: float) -> bool:
 		var sh := D.shore(np, 1.0)
 		var info := D.river_info(e.pos)
 		np = sh if info["d"] >= D.RIVER_HALF else e.pos
+	if e is E.Unit and not wet and nat.flooded(np): np = nat.flood_edge(np, 1.0) # (and along the spring flood's edge: hold_at_flood above kept those bound across it waiting)
 	if by_wall and walls.crossing(e.pos, np, e) != null:
 		walls.stuck(e)
 		return false
@@ -1367,6 +1381,7 @@ func _find_node_raw(res: String, from: Vector2, bank: int, max_dist: float, kind
 		if n.kind == "boulder" and not quarry: continue
 		if D.FINDS.has(n.kind) and not _can_gather_find(n): continue
 		if bank >= 0 and D.region_at(n.pos) != bank: continue
+		if nat.flooded(n.pos): continue # (under the spring flood)
 		var claims: int = claims_of.get(n.id, 0)
 		if not prefer.has(n.kind): prefer[n.kind] = inv.add("prefer", n.kind)
 		var score := d * 1.4 + claims * 70.0 + (60.0 if n.kind == "deer" else 0.0) + (0.0 if is_explored(n.pos) else 900.0) - float(prefer[n.kind])
@@ -1701,6 +1716,7 @@ func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 				jobs_changed(u) # (food_kind() reads it)
 		return
 	var n := node_by_id(j["node_id"]) if j["node_id"] >= 0 else null
+	if n != null and nat.flooded(n.pos): n = null # (the flood rose over it: another, out of the water)
 	if n != null and time >= float(j.get("weigh_t", 0.0)): # (weighed again now and then: the cold, their health)
 		j["weigh_t"] = time + float(weigh.C["recheck"])
 		if not weigh.fits(weigh.plan(u, j["res"]), n.pos): n = null

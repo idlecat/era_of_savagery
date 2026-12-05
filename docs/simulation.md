@@ -264,7 +264,11 @@ allied at the end; no match crossed a feud (quarrels are rare, so no alliance fe
   for its owner's people (and the clans' traders). Raiders with no way in hack at the wall.
 - **While a river is in flood nobody wades it.** People wait on the bank, or go round by a
   bridge if one leads where they are going. An errand across the river is refused unless a
-  bridge reaches it.
+  bridge reaches it. **Nor walks under the risen water:** while the spring flood is up (and
+  rising after its warning) the land within its reach of a river is water too
+  (`nat.flooded()`; a bridge and its causeway stand above it). A walk along the bank keeps
+  to the water's edge, a place under it is reached from its edge, someone it rose round
+  wades out first, and nobody is sent to gather under it.
 
 ### 6.3 Bonds between people (built)
 
