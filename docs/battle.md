@@ -132,7 +132,9 @@ battle (a neutral that wandered in) is not a side: it is never created. With thr
 side's foes are the sides hostile to it, the tide bar shows all of them, and the battle ends when
 there is **no pair of fighters, from any two sides that are hostile to each other, within
 `leave_r` of one another**. Every pair of sides in the battle is checked, not only the pairs
-that came together.
+that came together. Once nobody in the battle has landed a blow for `stall_secs`, the pair must
+be within `engage_r` instead (nobody picks a foe beyond it): sides left standing apart out of
+reach have stopped fighting.
 
 `hostile(a, b)` is a function of the unordered pair: `hostile(a, b) == hostile(b, a)` always
 (`test_battle_hostile` checks it over every kind of side). So no rule ever has to ask both ways,
@@ -1205,6 +1207,7 @@ fights). `test_battle_melee`.
 | blows are struck together: after everyone has moved, every fighter with a foe in reach and a blow ready strikes, all harms worked out first, then dealt (`_resolve_strikes`) | whoever acted later in a tick won: with the order of two identical bands swapped, the winner swapped (77 % to the later side) |
 | wounds cost a group morale (`morale.wounds`), not only deaths | a band was cut up and died before it broke: morale moved only when men fell, all at once at the end |
 | a battle ends after `over_secs` with no two fighters still fighting near each other; winners with nobody to strike go back to hold the field (`hold_r`) | winners stood beside the losers' rally point for ever: nobody could rally and nobody could end it |
+| once no blow has landed for `stall_secs`, only sides within `engage_r` keep a battle going | a wolf pack rallied ~300 paces off (beyond `engage_r`, inside `leave_r`): its leader kept to a centre held by a wolf stepped back, our two stood with nobody to strike, and the battle held all four for minutes while people walked past |
 | a group's first facing is no turn | one band arrived 180° "turned" and ragged from its first second |
 | each fighter's own `fighter.grit` (±0.1 on their nerve, rolled at joining) | every seed was the same fight: a tiny edge, amplified by the chain morale → nerve → stepping back → spent → break, decided it 100 % of the time |
 | a fighter in reach stands and strikes rather than walking to its exact place | a spear kept stepping to its full reach and a club could never close: they circled for ever |

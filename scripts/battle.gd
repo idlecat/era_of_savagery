@@ -754,6 +754,7 @@ func _apply_events() -> void:
 		var g := _group(int(f["b"]), int(f["g"]))
 		if b.is_empty() or g.is_empty(): continue
 		if ev["k"] == "blow":
+			b["blow_t"] = sim.time # (the fight is still being fought: _over)
 			g["hits"].append([sim.time, ev["from"]])
 			var hurt = _ent(int(ev["id"]))
 			if hurt != null: # (a band being cut up loses heart before its first man falls)
@@ -2009,9 +2010,13 @@ func _merge_into(a: Dictionary, b: Dictionary) -> void:
 	a["log"].sort_custom(func(x, y): return float(x["t"]) < float(y["t"]))
 	_moment(a, "merged", {})
 
-## A battle is over when no two fighters of hostile sides in it are within leave_r.
+## A battle is over when no two fighters of hostile sides in it are within leave_r, or, once
+## nobody in it has landed a blow for stall_secs, within engage_r: two sides standing off
+## beyond the reach of a fight have stopped fighting (a pack that rallied out of reach, the
+## fighters left facing it with nobody to strike).
 func _over(b: Dictionary) -> bool:
-	var r := float(C["leave_r"])
+	var stalled: bool = sim.time - float(b.get("blow_t", b["t0"])) >= float(C["stall_secs"])
+	var r := float(C["engage_r"] if stalled else C["leave_r"])
 	var es: Array = _all(b).filter(func(e): return not fighters[e.id]["st"] in ["routed", "down"]) # (those running do not keep a fight going: a band that rallies comes back to a new one)
 	for i in es.size():
 		for j in range(i + 1, es.size()):

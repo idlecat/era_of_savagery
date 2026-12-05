@@ -8686,6 +8686,15 @@ func test_battle_rules() -> void:
 	check(g["state"] == "formed" and int(g["rallies"]) == 1 and absf(float(g["morale"]) - float(B.C["rally"]["rally_at"])) < 1e-6, "it rallies at its threshold (%s, %d)" % [g["state"], g["rallies"]])
 	check(B.state_of(u) == "in", "the routed rejoin at the anchor with no enemy near")
 	check(not B.summary()["battles"].is_empty(), "a game master can read the battle")
+	# standing off out of reach: a fight still going holds the battle, a stalled one ends it
+	var apart := (float(B.C["engage_r"]) + float(B.C["leave_r"])) / 2.0 # (too far to pick a foe, too near to wander off)
+	w.pos = u.pos + Vector2(apart, 0)
+	bt["blow_t"] = sim.time
+	check(not B._over(bt), "sides a little apart in a fight still being fought: the battle goes on")
+	bt["blow_t"] = sim.time - float(B.C["stall_secs"])
+	check(B._over(bt), "no blow for stall_secs and nobody within engage_r: the battle is over (a pack rallied out of reach no longer holds the field)")
+	w.pos = u.pos + Vector2(float(B.C["engage_r"]) * 0.5, 0)
+	check(not B._over(bt), "stalled, but the sides within engage_r: it goes on")
 
 func test_battle_model() -> void:
 	print("\n== Battles played out (the lab's bench): invariants, an end, the same fight from the same seed ==")
