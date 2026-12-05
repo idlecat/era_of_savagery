@@ -3997,7 +3997,9 @@ func _sync_items() -> void:
 			if off:
 				off.stale = true
 				continue
-		var it := _item(key, 0, n, np, anim)
+		var flat: bool = n.kind == "fish" # (a shoal lies in the water: under a bridge's or a dock's deck, not over it)
+		var it := _item(key, 0, n, np, anim, ground_objects if flat else null)
+		if flat: it.show_behind_parent = true
 		if it.stale:
 			it.stale = false
 			it.sig = -999
