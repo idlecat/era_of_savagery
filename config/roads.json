@@ -5,6 +5,8 @@
  "fade_days": 4,
  "trail_discount": 0.5,
  "max_cells": 160,
+ "routing": {"_doc": "How people pick their way (roads.way(), sim.set_dest): a least-cost path over the foot-wear grid, so walkers bend toward ground others have worn and a shared way wears in deeper: trails and roads emerge where people go instead of straight lines fanning out from every door. A cell costs `open` per pace on untouched ground, falling toward `worn` as its wear rises to `wear_full` (a trail or road counts as fully worn), plus `building` where a building stands (but the kinds in walk_over), divided by the level's speed; deep water is closed: people go round buildings, so the ways between them wear into streets. open / worn is the detour a walker accepts to stay on worn ground (2: twice as far). Trips shorter than min_len paces go straight.",
+  "on": true, "open": 2.0, "worn": 1.0, "wear_full": 1.0, "building": 3.0, "walk_over": ["roadworks", "bonfire", "council_ring", "fishing_dock", "bridge"], "min_len": 90},
  "levels": [
   {"id": "trail", "name": "Trail", "speed": 1.1, "look": 1},
   {"id": "packed", "name": "Packed-earth road", "desc": "Stamped earth with ditches at its sides: people walk a quarter faster.", "speed": 1.25, "look": 2,

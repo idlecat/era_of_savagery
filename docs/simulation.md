@@ -96,6 +96,13 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
   gate, wall piece or breach. There the band meets the line only as many abreast as the
   passage is wide. Each kind's distance and chronicle line are data
   (`config/warfare.json defence.ground.passages`).
+- **Picking a way (built).** A person walks the least-cost way over the land, not a straight
+  line: a pace on untouched ground costs twice one on ground worn bare (a trail or road
+  counts as worn, a road's speed lowers it further), a building's ground costs more, deep
+  water is closed (`config/roads.json routing`, `roads.way()`). So walkers bend toward the
+  ways others have worn, those wear deeper and draw more feet, and the scattered tracks
+  fanning out from every door gather into a few trails, which the Steward may then pave;
+  the gaps between buildings wear into streets. Short trips and a fighter's dash go straight.
 
 ---
 

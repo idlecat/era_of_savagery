@@ -6,7 +6,9 @@
 ##   2+    built roads (packed earth, stone): laid out with lay() along a route (over the
 ##         fords), paid per cell, built cell by cell by workers on a "roadworks" site;
 ##         they never fade
-## People walk faster on them (speed_at()). The terrain shader paints them from the wear
+## People walk faster on them (speed_at()), and they pick their way over the grid by way():
+## the least-cost path, worn ground costing less, so a way others have walked draws more feet
+## and wears in deeper (config/roads.json routing). The terrain shader paints them from the wear
 ## texture's red channel (world_view), so a road is part of the ground.
 extends RefCounted
 
@@ -29,6 +31,8 @@ func setup() -> void:
 	level.fill(0)
 	life.resize(n)
 	life.fill(0.0)
+	ground = PackedFloat32Array()
+	_cache_grid = null
 
 ## The levels as configured (index + 1 = level: 1 is the trail).
 func defs() -> Array: return C.get("levels", [])
@@ -65,6 +69,7 @@ func update(dt: float) -> void:
 		elif level[k] == 1 and w < keep:
 			life[k] -= fade
 			if life[k] <= 0.0: level[k] = 0
+		_reground(k)
 
 ## Why roads of level `lv` can't be built now ("" = they can).
 func build_block(lv: int) -> String:
@@ -163,7 +168,193 @@ func progress(s: E.Structure) -> void:
 	for i in done:
 		var k: int = s.cells[i][0]
 		var lv: int = s.cells[i][1]
-		if level[k] < lv: level[k] = lv
+		if level[k] < lv:
+			level[k] = lv
+			_reground(k)
+
+# ------------------------------------------------------------------ picking a way
+# What a pace across each cell costs a walker, the ground's part (wear, trail, road): saved,
+# and changed only once a second (update()) and as a road is built (progress()), so a loaded
+# game finds exactly the ways the saved one would have.
+var ground := PackedFloat32Array()
+# The grid people find their way over: one point per wear cell, deep water closed, each
+# weighted by weight_of(). Made at the first way asked for, kept in step as `ground` and the
+# buildings change; not saved (made again from them after a load).
+var _cache_grid: AStarGrid2D = null
+var _cache_bld := PackedByteArray() # (1 for a cell a building stands on)
+var _cache_bld_cells := PackedInt32Array() # (those cells)
+var _cache_bld_rev := -1
+var _cache_ways := {} # (from cell * cells + to cell -> the way's inner points; emptied whenever a weight changes)
+
+func _routing() -> Dictionary: return C.get("routing", {})
+
+## Whether people pick their way by the worn ground (else straight to each waypoint).
+func routing_on() -> bool: return bool(_routing().get("on", false)) and sim.wear_w > 0
+
+## The ground's cost of a pace across cell `k` as it is now: `open` on untouched ground,
+## falling toward `worn` as feet wear it (a trail or road counts as fully worn), divided by
+## the level's speed; in steps of 0.05 (a change too small to matter changes nothing).
+func ground_now(k: int) -> float:
+	var r := _routing()
+	var lv := int(level[k]) if k < level.size() else 0
+	var w := 1.0 if lv >= 1 else clampf(float(sim.wear[k]) / maxf(0.01, float(r.get("wear_full", 1.0))), 0.0, 1.0)
+	var c := lerpf(float(r.get("open", 2.0)), float(r.get("worn", 1.0)), w)
+	c /= float(def_of(lv).get("speed", 1.0)) if lv >= 1 else 1.0
+	return snappedf(c, 0.05)
+
+## What a pace across cell `k` costs a walker: its ground, plus `building` where one stands.
+func weight_of(k: int) -> float:
+	var c: float = ground[k]
+	if k < _cache_bld.size() and _cache_bld[k] == 1: c += float(_routing().get("building", 0.0))
+	return c
+
+## Weigh every cell afresh (after the routing numbers change: a test, a tool, a game master).
+func reweigh_all() -> void:
+	ground = PackedFloat32Array()
+	_cache_grid = null
+
+func _ground_ready() -> void:
+	var n: int = sim.wear_w * sim.wear_h
+	if ground.size() == n: return
+	ground.resize(n) # (a new game, or a save from before ways were picked)
+	for k in n: ground[k] = ground_now(k)
+
+## Cell `k`'s ground as it is now (update(), progress()): true if its cost changed.
+func _reground(k: int) -> bool:
+	if ground.size() != level.size(): return false
+	var c := ground_now(k)
+	if c == ground[k]: return false
+	ground[k] = c
+	if _cache_grid != null: _cache_grid.set_point_weight_scale(Vector2i(k % sim.wear_w, k / sim.wear_w), weight_of(k))
+	_cache_ways = {}
+	return true
+
+## The cells buildings stand on (structures.json r, from the centre), made again when one is
+## added, finished or lost (sim.structures_rev()): walkers go round them, so the ways between
+## buildings are where feet wear in streets. Types in routing.walk_over are not in the way.
+func _place_buildings() -> void:
+	if _cache_bld_rev == sim.structures_rev() and _cache_bld.size() == ground.size(): return
+	_cache_bld_rev = sim.structures_rev()
+	_cache_ways = {}
+	var old := _cache_bld_cells
+	_cache_bld_cells = PackedInt32Array()
+	if _cache_bld.size() != ground.size():
+		_cache_bld.resize(ground.size())
+		old = PackedInt32Array()
+	_cache_bld.fill(0)
+	var over: Array = _routing().get("walk_over", [])
+	var cs: float = sim.WEAR_CELL
+	for st in sim.structures:
+		if not st.built or st.a != st.b or over.has(st.type) or not D.STRUCTURES.has(st.type): continue
+		var r: float = sim.struct_r(st)
+		for gy in range(maxi(0, int((st.pos.y - r) / cs)), mini(sim.wear_h, int((st.pos.y + r) / cs) + 1)):
+			for gx in range(maxi(0, int((st.pos.x - r) / cs)), mini(sim.wear_w, int((st.pos.x + r) / cs) + 1)):
+				var k: int = gx + gy * sim.wear_w
+				if _cache_bld[k] == 0 and Vector2((gx + 0.5) * cs, (gy + 0.5) * cs).distance_to(st.pos) <= r:
+					_cache_bld[k] = 1
+					_cache_bld_cells.append(k)
+	for k in old: _cache_grid.set_point_weight_scale(Vector2i(k % sim.wear_w, k / sim.wear_w), weight_of(k))
+	for k in _cache_bld_cells: _cache_grid.set_point_weight_scale(Vector2i(k % sim.wear_w, k / sim.wear_w), weight_of(k))
+
+func _grid() -> AStarGrid2D:
+	_ground_ready()
+	var n: int = ground.size()
+	if _cache_grid != null: return _cache_grid
+	var g := AStarGrid2D.new()
+	g.region = Rect2i(0, 0, sim.wear_w, sim.wear_h)
+	g.cell_size = Vector2(1, 1)
+	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES # (never between two closed cells)
+	g.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	g.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
+	g.update()
+	_cache_bld = PackedByteArray()
+	_cache_bld_cells = PackedInt32Array()
+	_cache_grid = g
+	for k in n:
+		var at := Vector2i(k % sim.wear_w, k / sim.wear_w)
+		if D.in_river(cell_pos(k)): g.set_point_solid(at, true)
+		g.set_point_weight_scale(at, ground[k])
+	_cache_bld_rev = -1
+	_place_buildings()
+	return g
+
+## The waypoints of a walk from `from` to `to` on one stretch of land (ends with `to`): the
+## least-cost way over the wear grid, straightened where a straight line costs no more, so
+## the walker keeps to worn ground where it saves them the walk. [to] for a short trip, a way
+## across water, or with routing off. sim.set_dest() asks it for each leg of D.route().
+func way(from: Vector2, to: Vector2) -> Array:
+	if not routing_on() or from.distance_to(to) < float(_routing().get("min_len", 90)): return [to]
+	var g := _grid()
+	_place_buildings()
+	var fc := cell(from)
+	var tc := cell(to)
+	if fc == tc: return [to]
+	var key := fc * ground.size() + tc
+	var mid = _cache_ways.get(key)
+	if mid == null:
+		if _cache_ways.size() > 4000: _cache_ways = {}
+		mid = _find(g, from, to, fc, tc)
+		_cache_ways[key] = mid
+	return mid + [to]
+
+## The inner points of the way from cell fc to tc ([] = straight there).
+func _find(g: AStarGrid2D, from: Vector2, to: Vector2, fc: int, tc: int) -> Array:
+	var a := Vector2i(fc % sim.wear_w, fc / sim.wear_w)
+	var b := Vector2i(tc % sim.wear_w, tc / sim.wear_w)
+	var sa := g.is_point_solid(a)
+	var sb := g.is_point_solid(b)
+	if sa: g.set_point_solid(a, false) # (standing on a bank cell: step off it)
+	if sb: g.set_point_solid(b, false)
+	var ids := g.get_id_path(a, b)
+	if sa: g.set_point_solid(a, true)
+	if sb: g.set_point_solid(b, true)
+	if ids.size() < 3: return []
+	var pts: Array = [from]
+	for i in range(1, ids.size() - 1):
+		pts.append(Vector2((ids[i].x + 0.5) * sim.WEAR_CELL, (ids[i].y + 0.5) * sim.WEAR_CELL))
+	pts.append(to)
+	return _straighten(pts)
+
+## What walking straight from p to q costs (INF across deep water).
+func _line_cost(p: Vector2, q: Vector2) -> float:
+	var d := p.distance_to(q)
+	var steps := maxi(1, ceili(d / (sim.WEAR_CELL * 0.5)))
+	var seg := d / steps
+	var sum := 0.0
+	for s in steps:
+		var x := p.lerp(q, (s + 0.5) / steps)
+		var k := cell(x)
+		if _cache_grid.is_point_solid(Vector2i(k % sim.wear_w, k / sim.wear_w)) and D.in_river(x): return INF
+		sum += weight_of(k) * seg
+	return sum
+
+## The grid's way (from, cell centres.., to) pulled straight wherever a straight line costs no
+## more than the way it replaces: the inner points left ([] = straight from start to end).
+func _straighten(pts: Array) -> Array:
+	var n := pts.size() - 1
+	var acc := PackedFloat32Array([0.0]) # (the cost of the grid's way to each point)
+	for i in n: acc.append(acc[i] + _line_cost(pts[i], pts[i + 1]))
+	var ok := func(i: int, j: int) -> bool: return _line_cost(pts[i], pts[j]) <= (acc[j] - acc[i]) * 1.01 + 0.5
+	var out: Array = []
+	var i := 0
+	while i < n:
+		var j := n
+		if not ok.call(i, j): # (the farthest point still in a straight line: gallop, then halve)
+			var good := i + 1
+			var step := 2
+			var bad := n
+			while good + step < n and ok.call(i, good + step):
+				good += step
+				step *= 2
+			bad = mini(n, good + step)
+			while bad - good > 1:
+				var m := (good + bad) / 2
+				if ok.call(i, m): good = m
+				else: bad = m
+			j = good
+		if j < n: out.append(pts[j])
+		i = j
+	return out
 
 ## The share of the foot traffic on the trails within `reach` of `at` (their wear) that
 ## does not yet walk on road of level `lv` or better: what one more road could still save

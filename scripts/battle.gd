@@ -554,7 +554,7 @@ func _go(e, at: Vector2, dt: float, spd: float, near := 10.0) -> bool:
 		e.path = []
 		return true
 	if e.pos.distance_to(at) < 80.0 and D.same_side(e.pos, at): e.path = [at] # (a few steps: straight there, after a moving foe)
-	elif e.path.is_empty() or (e.path[e.path.size() - 1] as Vector2).distance_to(at) > 14.0: sim.set_dest(e, at)
+	elif e.path.is_empty() or (e.path[e.path.size() - 1] as Vector2).distance_to(at) > 14.0: sim.set_dest(e, at, false) # (a fighter dashes straight, not by the trails)
 	sim.step_move(e, dt, spd)
 	return false
 

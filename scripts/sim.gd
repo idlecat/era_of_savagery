@@ -1208,12 +1208,26 @@ func walk_target(target: Vector2) -> Vector2:
 	if nat.flooded(t): t = nat.flood_edge(t) # (nor into the spring flood: to its edge)
 	return t
 
-func set_dest(e, target: Vector2) -> void:
+## `by_trails`: a person picks their way over worn ground on each stretch of land
+## (roads.way()); false for a straight dash (a fighter after a foe).
+func set_dest(e, target: Vector2, by_trails := true) -> void:
 	var t := walk_target(target)
 	e.path = D.route(e.pos, t, nat.flooding()) # over the fords and bridges where rivers lie between (in flood: by a bridge, if one leads there)
 	if e is E.Unit:
 		e.dest = t
 		bridges.note(e, e.pos, e.path) # (the walk counted: where a bridge would save the most)
+		if by_trails and roads.routing_on(): e.path = _by_trails(e.pos, e.path) # (after the walk is counted: bridges weigh the crossings)
+
+## The legs of a route walked over worn ground: each leg on one stretch of land becomes the
+## way roads.way() finds; a leg across water (a ford, a bridge) stays straight.
+func _by_trails(from: Vector2, legs: Array) -> Array:
+	var out: Array = []
+	var p := from
+	for q in legs:
+		if D.same_side(p, q) and D.ford_at(p) < 0 and D.bridge_at(p) < 0: out.append_array(roads.way(p, q))
+		else: out.append(q)
+		p = q
+	return out
 
 func go_to(u: E.Unit, t: Vector2) -> void:
 	if u.dest == null or u.path.is_empty() or (u.dest as Vector2).distance_to(walk_target(t)) > 14:

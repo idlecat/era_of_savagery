@@ -103,7 +103,7 @@ func hands_now() -> Dictionary:
 ## everyone for each made them O(people²)): counted afresh once, and after that only the
 ## people whose job or role changed since are counted again (E.Unit.dirty: a job or role replaced, sim.jobs_changed(u) for an edit in place).
 ## Counted afresh too when what can't mark a person changes: someone dies or is born
-## (the living), a node or a building goes, or a food node changes its kind in place
+## (the living), a node or a building goes or comes, or a food node changes its kind in place
 ## (E.ResNode.food_rev): a food work's kind is read through them.
 ## Exact: the same counts as afresh (test_people_memo checks every answer against it).
 ## _cache_rec: id -> [the person, their choice ("" none), their food kind ("" none)].
@@ -113,7 +113,7 @@ var _cache_fcount := {} # food kind -> hands (the persistence forecast, food_for
 var _cache_pkey: Array = []
 var _cache_pnodes: Array = []
 func _people_counts() -> void:
-	var key := [sim.units.size(), sim._cache_gone, sim.nodes.size(), sim._cache_structs_n, E.ResNode.food_rev]
+	var key := [sim.units.size(), sim._cache_gone, sim.nodes.size(), sim.next_id, sim._cache_structs_n, E.ResNode.food_rev] # (next_id: a node gone and another made in one tick leave the size as it was)
 	if key != _cache_pkey or not is_same(sim.nodes, _cache_pnodes) or E.Unit.overflow:
 		_cache_pkey = key
 		_cache_pnodes = sim.nodes
