@@ -467,11 +467,39 @@ model change), the other the broken prices (the pillar's own rule). They don't c
 the same hands, and the readable game is also the instrument that makes every later change
 checkable by eye, so both start at once:
 
-1. **The readable game (A1–A4) and the dilemma-firing report (A6).** Presentation only;
-   replay fingerprints unchanged apart from A1's saved reason. Serves the readable test
-   directly, and A6 tells us which dormant content each later step wakes.
-2. **The art-price experiment (D10, B2)** in parallel — a metrics experiment on the births
-   gate, not a feature.
+1. **First tranche — make the society legible and instrument it (A1–A4, A6).** Sequence
+   the work by its data dependencies:
+   - Add A6's per-run dilemma-ID counts from `sim.event_fired` and report pooled counts by
+     policy under `--emergence`; preserve the existing total/cadence semantics, checking
+     their relationship before changing the counter.
+   - Add A1's saved `E.Unit.work_reason`, recording the chosen job and its scoring inputs,
+     runner-up and margin only after assignment succeeds. Keep scoring and random draw order
+     untouched; explain when a soft draw selects a non-top-scoring job. Show the result on the
+     person sheet.
+   - Build A2's Society panel from `sim.soc.summary()`. Before drawing sparklines, add a
+     bounded history source for coverage and prices and expose the measured walk share; the
+     current summary only has current values. Use the existing Families/Settlements modal
+     patterns and pause restoration.
+   - Add A3's binding constraint to the regular HUD refresh. For multiple settlements, show
+     the constraint for the settlement the player is viewing/has selected; define a fallback
+     for when none is selected.
+   - Add A4's family timeline from `E.Family.history`, then link to it from `_family_line()`.
+     Add chronicle entries only after defining how a log line is associated with a family;
+     current family records have IDs but no chronicle association.
+
+   Verify A1's save/load display, A2's bounded history and walk measure, A3's settlement
+   selection, and A4's links with focused checks. Presentation should leave replay fingerprints
+   unchanged except for A1's saved field; A6 adds reporting only.
+2. **Run the art-price experiment (D10, B2)** as a separate metrics change. Compare the
+   existing gate with a configurable, documented birth-demand projection over the existing
+   security horizon; count art hands only in the control. Use matched seeds and policies,
+   report births, stores and famine outcomes, and account for the food-security cache. Do not
+   add an iterative feedback calculation unless that is itself the experiment.
+
+   **Designer blocker:** D10 authorizes testing the birth gate, but the repository findings do
+   not establish how to convert expected births into food demand across the security horizon.
+   Choose and document that projection rule before comparing or interpreting the treatment;
+   keep it non-iterative for this experiment. The art-hand control remains as specified.
 3. **Decide D5**, then C1 (one parameter and a chronicle line) and C2. This decides whether
    succession, oral loss, inheritance, rank trials and the sagas ever fire at all.
 4. **The flows fix (B1)** — the prerequisite of every class-forming rule.

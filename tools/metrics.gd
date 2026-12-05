@@ -192,12 +192,17 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 		if best: sim.appoint(best, "steward")
 	var r := {"policy": pol["id"], "seed": sd, "land": land if MapGen.SIZES.has(m) else m, "days": 0, "alive": 0, "deaths": 0, "deaths_d20": 0, "starved": 0, "killed": 0, "killed_by": "", "other_deaths": 0, "left": 0,
 		"near_miss": false, "sick_wave": false, "hungry_sick": false, "famine": false, "hungry_hours": 0.0, "min_food_frac": 1.0,
-		"dilemmas": 0, "feats": 0, "interrupts": 0, "crises": 0, "sealed": 0, "seal_refused": 0,
+		"dilemmas": 0, "dilemma_fired": {}, "feats": 0, "interrupts": 0, "crises": 0, "sealed": 0, "seal_refused": 0,
 		"pauses_per_hour": 0.0, "max_gap_days": 0.0, "era2_day": -1, "ranks": 0, "first_rank_day": -1, "craft_gate_day": -1, "causes": [],
 		"winter_kind": "", "autumn_pick": "", "winter_deaths": 0, "winter_min_food": 1.0, "winter_hungry_h": 0.0,
 		"winter_mood": 0.0, "winter_n": 0, "winter_packs": 0, "winter_blizzards": 0, "winter_held": 0, "winter_cold_hp": 0.0, "winter_bitten": 0, "mood_end": 0.0}
 	var meaningful: Array = [0.0] # game times of meaningful events
 	sim.feat_added.connect(func(_f): r["feats"] += 1; meaningful.append(sim.time))
+	sim.event_fired.connect(func(id):
+		if a.has("emergence"):
+			var counts: Dictionary = r["dilemma_fired"]
+			counts[str(id)] = int(counts.get(str(id), 0)) + 1
+	)
 	var first_abort := {}
 	sim.contract_interrupted.connect(func(c):
 		r["interrupts"] += 1
@@ -428,6 +433,7 @@ func _report(rows: Array, pols: Array) -> void:
 	if summ.has("hoarder") and summ.has("feaster"):
 		var d: float = absf(summ["hoarder"]["min_food"] - summ["feaster"]["min_food"]) + absf(summ["hoarder"]["famine"] - summ["feaster"]["famine"]) + absf(summ["hoarder"]["near_miss"] - summ["feaster"]["near_miss"])
 		print("Skill sensitivity (hoarder vs feaster: min food + famine + near-miss gaps): %.2f%s" % [d, "  <- food decisions barely matter" if d < 0.15 else ""])
+	if a.has("emergence"): _dilemma_report(rows, pols)
 	_calibration(rows)
 	_naturalness(rows, pols)
 	_adaptation(rows, pols)
@@ -544,6 +550,19 @@ func _baseline(summ: Dictionary) -> void:
 	for m in moved:
 		print("  %s %s: %.2f -> %.2f" % m)
 		if OS.get_environment("GITHUB_ACTIONS") == "true": print("::warning title=Balance canary::%s %s moved from %.2f to %.2f" % m)
+
+## A6: which dilemmas were actually posed, per policy and pooled across its runs.
+func _dilemma_report(rows: Array, pols: Array) -> void:
+	print("\nDilemmas fired (per policy; zero rows expose dormant content):")
+	for pid in pols:
+		var rs: Array = rows.filter(func(r): return r["policy"] == pid)
+		if rs.is_empty(): continue
+		var counts := {}
+		for r in rs:
+			for id in r.get("dilemma_fired", {}): counts[id] = int(counts.get(id, 0)) + int(r["dilemma_fired"][id])
+		var ids: Array = counts.keys()
+		ids.sort()
+		print("  %s (%d runs): %s" % [pid, rs.size(), ", ".join(ids.map(func(id): return "%s %d" % [id, counts[id]])) if not ids.is_empty() else "none"])
 
 func _mean(rs: Array, k: String) -> float:
 	var t := 0.0

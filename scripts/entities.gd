@@ -97,6 +97,7 @@ class Unit:
 	var deeds: Dictionary = {} # deed -> count: the record rank trials are checked against (ranks.gd)
 	var mentors: Dictionary = {} # skill -> ids of the leaders they worked under (ranks.learned_under)
 	var career: String = "" # the trade they live by (careers.gd; "" = none, they do whatever is asked)
+	var work_reason: Dictionary = {} # last society allocation: priced alternatives and why this work won (saved for the person sheet)
 	var calling: Dictionary = {} # career id -> points from the work they have done (careers.gd)
 	var family_id: int = -1 # the family they belong to (families.gd: it owns the purse, the goods and the homes); -1 until founded
 	var resume_job: Dictionary = {}

@@ -182,10 +182,14 @@ func self_work(u: E.Unit) -> bool:
 		return false
 	if sim.time < t: return false
 	next_try.erase(u.id)
-	if not sim.soc.trade_pays(u): # (the one rule: their trade is not their best work now)
+	var weights: Dictionary = sim.soc.weights(sim.site_for(u) != null)
+	var choice: String = sim.soc.choose_for(u, weights, {}, false)
+	if choice != sim.soc.trade_choice(u): # (the one rule: their trade is not their best work now)
 		next_try[u.id] = sim.time + float(C["idle_secs"]) * 4.0
 		return false
-	if go_work(u): return true
+	if go_work(u):
+		sim.soc.record_choice(u, weights, choice)
+		return true
 	next_try[u.id] = sim.time + float(C["idle_secs"]) * 4.0 # (nothing to do at their trade now: try again later)
 	return false
 
