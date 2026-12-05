@@ -2875,18 +2875,25 @@ func pick_bed(u: E.Unit) -> void:
 	var bank := D.region_at(u.pos)
 	var near: Vector2 = u.home if D.region_at(u.home) == bank and u.home.distance_to(u.pos) < BED_FAR else u.pos
 	var taken := beds_taken()
+	# A bed is in reach within BED_FAR, or anywhere in the settlement they are at, however far
+	# it has spread (beds_at()'s rule). Only beds in reach are weighed: their family's own home
+	# first, else the nearest to home. (The family's home was taken first wherever it stood and
+	# then refused as too far, so people slept out beside free beds.)
+	var at: Vector2 = settlement_of(u.pos)
+	var in_town: bool = at.distance_to(u.pos) < BED_FAR
 	var best: E.Structure = null
 	for s in our_built():
 		if not s.type in SHELTERS or D.region_at(s.pos) != bank: continue
 		var cap: int = int(D.STRUCTURES[s.type]["cap"])
 		var used: int = int(taken.get(s.id, 0)) - (1 if u.bed_id == s.id else 0)
 		if used >= cap: continue
+		if s.pos.distance_to(u.pos) >= BED_FAR and not (in_town and settlement_of(s.pos) == at): continue
 		if s.household == u.family_id and u.family_id >= 0: # (their family's own home first, while it has room)
 			best = s
 			break
 		if best == null or s.pos.distance_to(near) < best.pos.distance_to(near): best = s # beds at home first
 	_bed_left(u)
-	if best and best.pos.distance_to(u.pos) < BED_FAR:
+	if best:
 		u.bed_id = best.id
 		u.home_id = best.id
 		_bed_taken(u)
