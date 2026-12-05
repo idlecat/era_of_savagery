@@ -588,7 +588,7 @@ func _debug_shot(args: Dictionary) -> void:
 				hud._open_legacy()
 			else:
 				for i in int(1.5 / STEP): sim.tick(STEP)
-		"nature": # debug: a force of nature, --what=fire|flood|eruption|ash|eclipse|storm
+		"nature": # debug: a force of nature, --what=fire|flood|bridge|eruption|ash|eclipse|storm
 			hud._close_modal()
 			sim.fog_enabled = false
 			for p in sim.predators: p.fled = true
@@ -603,6 +603,33 @@ func _debug_shot(args: Dictionary) -> void:
 					sim.nat.ignite(trees[0])
 					focus = trees[0].pos
 					for i in int(float(args.get("secs", "8")) / STEP): sim.tick(STEP)
+				"bridge": # a bridge built across the river by the village, a second one half laid, people crossing
+					sim.techs["tools"] = true
+					sim.inv.discover("road_making", sim.living()[0])
+					sim.stock["wood"] = 500
+					var c0: Vector2 = sim.D.nearest_river_point(sim.D.VILLAGE)
+					for dy in [300.0, -300.0, 500.0, -500.0, 700.0, -700.0]: # (clear of the ford)
+						var q: Vector2 = sim.D.nearest_river_point(sim.D.VILLAGE + Vector2(0, dy))
+						if sim.bridges.block(q) == "" and sim.bridges.block(q + sim.D.river_info(q)["t"] * 320.0) == "":
+							c0 = q
+							break
+					var b1 = sim.place_structure("bridge", c0)
+					if b1: sim.complete_structure(b1, null)
+					var info: Dictionary = sim.D.river_info(c0)
+					var b2 = sim.place_structure("bridge", c0 + info["t"] * 320.0)
+					if b2: b2.progress = b2.work * 0.45
+					sim.bridges.sync()
+					var cross: Dictionary = sim.D.BRIDGES[0] if not sim.D.BRIDGES.is_empty() else {}
+					var k := 0
+					for u in sim.living():
+						if cross.is_empty() or k >= 6: break
+						var from: Vector2 = cross["a"] if k % 2 == 0 else cross["b"]
+						var to: Vector2 = cross["b"] if k % 2 == 0 else cross["a"]
+						u.pos = from + (from - to).normalized() * (20.0 + 12.0 * k)
+						sim.set_job(u, {"type": "move", "to": to + (to - from).normalized() * 60.0})
+						k += 1
+					for i in int(float(args.get("secs", "2")) / STEP): sim.tick(STEP)
+					focus = c0 + info["t"] * 120.0
 				"flood":
 					sim.nat.flood_day = sim.day()
 					sim.nat.flood_at = sim.time + 0.1

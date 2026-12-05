@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade, test_marriage, test_automated_mode]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_bridges, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade, test_marriage, test_automated_mode]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -4038,6 +4038,87 @@ func test_lands() -> void:
 	var sim2 = _new_sim()
 	check(sim2.evo.world_ctx().get("the_land", "").contains("Steppe"), "the personas know the land they live on")
 	Scenarios.apply()
+
+func test_bridges() -> void:
+	print("\n== Bridges across the river (bridges.gd, config/bridges.json) ==")
+	var sim = _new_sim()
+	check(D.BRIDGES.is_empty(), "a new game has no bridges")
+	# a spot on the river level with the village, far from the ford
+	var c0: Vector2 = Vector2.INF
+	for dy in [0.0, -300.0, 300.0, -600.0, 600.0]:
+		var c: Vector2 = D.nearest_river_point(D.VILLAGE + Vector2(0, dy))
+		if not D.bridge_crossing(c).is_empty() and D.FORDS.all(func(f): return f["p"].distance_to(c) > 400.0):
+			c0 = c
+			break
+	check(c0 != Vector2.INF, "the river has a reach far from the ford")
+	var x: Dictionary = D.bridge_crossing(c0)
+	var home_end: Vector2 = x["a"] if D.home_side(x["a"]) else x["b"]
+	var far_end: Vector2 = x["b"] if home_end == x["a"] else x["a"]
+	var from: Vector2 = home_end + (home_end - far_end).normalized() * 80.0
+	var to: Vector2 = far_end + (far_end - home_end).normalized() * 80.0
+	var before: float = D.route_len(from, to)
+	sim.stock["wood"] = 500
+	check(sim.can_place("bridge", c0 + Vector2(20, 10)) != "", "a bridge needs Road Making")
+	sim.techs["tools"] = true
+	sim.inv.discover("road_making", sim.living()[0])
+	check(sim.can_place("bridge", c0 + Vector2(20, 10)) == "", "with it, a bridge can be laid across the river (snapped to it): %s" % sim.can_place("bridge", c0 + Vector2(20, 10)))
+	check(sim.can_place("bridge", D.VILLAGE) != "", "but not on dry land away from it")
+	check(sim.can_place("bridge", D.FORDS[0]["p"]) != "", "nor by the ford")
+	var s = sim.place_structure("bridge", c0 + Vector2(20, 10))
+	check(s != null and s.pos.distance_to(c0) < 30.0, "the site stands on the river")
+	sim.bridges.update(0.0)
+	check(D.BRIDGES.is_empty() and D.is_water(c0), "a bridge being built carries nobody yet")
+	# the builders reach it from the bank and finish it
+	var u = sim.living()[0]
+	u.pos = from
+	sim.assign_build(u, s)
+	for i in 3000:
+		sim.tick(0.05)
+		if s.built: break
+	check(s.built, "builders working from the bank finish the bridge")
+	sim.bridges.update(0.0)
+	check(D.BRIDGES.size() == 1 and not D.is_water(c0) and not D.wading(c0), "a bridge that stands is a crossing, dry-shod")
+	var after: float = D.route_len(from, to)
+	check(after < before * 0.6, "the walk across is much shorter by the bridge (%d vs %d paces round by the ford)" % [after, before])
+	var path: Array = D.route(from, to)
+	check(path.size() == 3 and path[0].distance_to(home_end) < 12.0, "the way leads over the bridge (%s; ends %s, %s)" % [str(path), str(home_end), str(far_end)])
+	# across it at a walk, not a wade
+	var w = sim.living()[1]
+	w.pos = home_end
+	w.path = [far_end]
+	var steps := 0
+	while not sim.step_move(w, 0.05, 40.0) and steps < 2000: steps += 1
+	var wade_steps: int = ceili(home_end.distance_to(far_end) / (40.0 * 0.55 * 0.05))
+	check(steps < wade_steps * 0.7, "the deck is walked at full speed (%d steps; wading would take ~%d)" % [steps, wade_steps])
+	# in flood the bridge stays open; the ford does not
+	sim.nat.flood_left = 30.0
+	var fd: Vector2 = D.FORDS[0]["p"]
+	var ford_from: Vector2 = D.FORDS[0]["a"] + (D.FORDS[0]["a"] - fd).normalized() * 40.0
+	var ford_to: Vector2 = D.FORDS[0]["b"] + (D.FORDS[0]["b"] - fd).normalized() * 40.0
+	var dry: Array = D.route(ford_from, ford_to, true)
+	check(dry.any(func(q): return q.distance_to(home_end) < 12.0 or q.distance_to(far_end) < 12.0), "in flood the way goes round by the bridge, not through the ford (%s)" % str(dry))
+	check(D.dry_way(from, to) and sim.weigh.trip(u, to, 0.0, "", from)["why"] != "flood", "a trip across by the bridge is no flood trip")
+	sim.nat.flood_left = 0.0
+	# the planner: trips across far from any crossing make a bridge worth laying there
+	var sim2 = _new_sim()
+	check(D.BRIDGES.is_empty(), "a new game's map has no bridge of the last one")
+	sim2.techs["tools"] = true
+	sim2.inv.discover("road_making", sim2.living()[0])
+	sim2.stock["wood"] = 500
+	sim2.soc.public_purse = 1000.0
+	var p1: Vector2 = from
+	var p2: Vector2 = to
+	sim2.reveal(c0, 500.0)
+	for i in 60:
+		var ww = sim2.living()[i % sim2.living().size()]
+		ww.pos = p1
+		sim2.set_dest(ww, p2)
+	check(sim2.bridges.trips.size() >= 60, "walks across the river are counted (%d)" % sim2.bridges.trips.size())
+	var best: Dictionary = sim2.bridges.best()
+	check(not best.is_empty() and best["pos"].distance_to(c0) < 300.0, "the best spot for a bridge is where they cross (%s, share %.2f)" % [str(best.get("pos", "")), best.get("share", 0.0)])
+	check(sim2.soc.build_price({"structure": "bridge"}) > float(sim2.soc.S["build"]["min_price"]), "and the plan prices it by the walk it saves (%.3f)" % sim2.soc.build_price({"structure": "bridge"}))
+	check(sim2.improve.order("bridge") == "" and sim2.structures.any(func(o): return o.type == "bridge"), "a game master's order lays it out there")
+	check(sim2.bridges.summary().has("best"), "summary() reads the bridges for a game master")
 
 func test_roads() -> void:
 	print("\n== Trails and roads (config/roads.json) ==")

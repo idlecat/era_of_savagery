@@ -54,8 +54,9 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
 ## 2. The world
 
 - **Land (built).** A map is flat ground crossed by one to three meandering rivers. Rivers
-  can be crossed only at fords. The land between rivers is split into **regions**, and
-  every region can be reached from every other. People and beasts route over fords.
+  can be crossed only at fords and bridges. The land between rivers is split into
+  **regions**, and every region can be reached from every other. People and beasts route
+  over fords and bridges.
   Wild beasts keep to their own region.
 - **Kinds of land (built).** Steppe, parkland, woodland or old forest. The kind sets how
   wooded the land is, how many bushes and herds there are, the weather's chances, how
@@ -76,6 +77,13 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
   weigh danger or plan a journey use only what the tribe has seen.
 - **Trails and roads (built).** Where people walk again and again a trail forms (+10%
   speed) and fades if unused for days. Roads are built (packed earth +25%, stone +40%).
+- **Bridges (built).** With Road Making a bridge can be built across a river, clear of the
+  fords and of other bridges. Once built it is a crossing like a ford for everyone, raiders
+  included, but its deck is walked at full speed (a ford is waded at about half), and the
+  flood neither shuts it nor sweeps anyone off it. The planner builds one where it saves
+  the most walking. Every walk is counted, the walks that cross a river are kept, and a spot
+  is worth a bridge by the share of all the walking it would save. It is priced by that
+  walk, as roads are (`config/bridges.json`, `bridges.gd`).
 
 ---
 
@@ -242,7 +250,9 @@ allied at the end; no match crossed a feud (quarrels are rare, so no alliance fe
   an alarm or by flight. Roads and trails speed them up.
 - **Walls block everyone.** People go round them and through gates, and a gate opens only
   for its owner's people (and the clans' traders). Raiders with no way in hack at the wall.
-- **While a river is in flood nobody crosses it.**
+- **While a river is in flood nobody wades it.** People wait on the bank, or go round by a
+  bridge if one leads where they are going. An errand across the river is refused unless a
+  bridge reaches it.
 
 ### 6.3 Bonds between people (built)
 

@@ -1,0 +1,12 @@
+{
+ "_doc": "Bridges (bridges.gd, sim.bridges, docs/simulation.md §2): a `bridge` structure laid across a river is a crossing like a ford (data.gd D.BRIDGES, D.route()), but walked at full speed, never waded, and open while the river is in flood (people go round by it). Where one is worth building is the walk it saves: every walk of ours is counted (its length, `walk`), and those that cross a river are kept as trips (at most `trips_kept`, forgotten past `forget_days`); both fade by half every `half_days`. A spot on a river (sampled every `step` paces, within `reach` of a settlement of ours, explored, at least `gap` from a ford or another bridge) saves each trip between its two banks the walk it no longer needs; its `share` is what it saves over all the walking. The planner (rules.json improvements, society.gd build_price: labour x walk x share) lays one out at the best spot while the share is at least `min_share`; worked out again at most every `every` seconds.",
+ "trips_kept": 240,
+ "forget_days": 6,
+ "half_days": 2,
+ "step": 40,
+ "reach": 900,
+ "gap": 220,
+ "min_share": 0.02,
+ "every": 20,
+ "snap": 140
+}

@@ -139,6 +139,7 @@ func plan(u: E.Unit, res := "", kind := "gather") -> Dictionary:
 	if sim.nat.flooding(): # (the river in flood: nobody crosses it or works in it)
 		var side: int = D.region_at(u.pos)
 		ctx["flood_side"] = side if side >= 0 else D.region_at(u.home)
+		ctx["flood_dry"] = D.dry_regions(int(ctx["flood_side"])) # (and what the bridges join to it)
 	var bc: Dictionary = C["beasts"]
 	var hunting: Array = sim.predators.filter(func(p): return not p.dead and not p.fled and not p.fleeing and p.clan == "" and sim.is_explored(p.pos) and not sim.hunt.hidden(p)) # (what they could know: not a stalker creeping up unseen)
 	var beasts: Array = hunting.map(func(p): return p.pos)
@@ -176,7 +177,7 @@ func fits(ctx: Dictionary, p: Vector2, work := -1.0) -> bool:
 ## weigh.refuse_at or more, company counted: danger.gd felt_at), "cold" (the way
 ## back to a fire costs more than they can spare), or "" when it fits.
 func why_not(ctx: Dictionary, p: Vector2, work := -1.0) -> String:
-	if ctx.has("flood_side") and (D.in_river(p) or D.region_at(p) != int(ctx["flood_side"])): return "flood"
+	if ctx.has("flood_side") and (D.wading(p) or not ctx["flood_dry"].has(D.region_at(p))): return "flood"
 	if ctx.has("avoid"):
 		var r: float = ctx["avoid_r"]
 		for b in ctx["avoid"]:
@@ -188,7 +189,7 @@ func why_not(ctx: Dictionary, p: Vector2, work := -1.0) -> String:
 ## What makes the place p dangerous to go to right now: "flood" (in the river while it is
 ## in flood), "beast" (a hunting beast nobody faces alone within `avoid_reach`), or "".
 func danger_at(p: Vector2) -> String:
-	if sim.nat.flooding() and D.in_river(p): return "flood"
+	if sim.nat.flooding() and D.wading(p): return "flood"
 	var r: float = float(C["beasts"]["avoid_reach"])
 	for b in sim.active_predators_near(p, r):
 		if b.clan == "" and not sim.hunt.rules_for(b.kind).is_empty(): return "beast"
@@ -223,7 +224,7 @@ func trip(u: E.Unit, to: Vector2, work := 0.0, res := "", from: Variant = null) 
 	var b := budget(u, res)
 	var near: int = sim.active_predators_near(to, float(C["beasts"]["reach"])).filter(func(p): return p.clan == "").size()
 	var why := "" if hurt <= b else "cold"
-	if on() and sim.nat.flooding() and (D.in_river(to) or not D.same_side(start, to)): why = "flood"
+	if on() and sim.nat.flooding() and (D.wading(to) or not D.dry_way(start, to)): why = "flood"
 	elif on() and danger_at(to) == "beast": why = "beast"
 	var ok := why == ""
 	return {"secs": snappedf(secs, 0.1), "cold_per_s": snappedf(hurt / maxf(0.1, secs), 0.01), "cold_hp": snappedf(hurt * float(C["safety"]), 0.1),
@@ -260,9 +261,13 @@ func note_refused(u: E.Unit, why := "cold") -> void:
 	sim.life.say(u, str(refusal(why).get("talk_as", "too_far_cold")))
 
 ## The river is in flood and u's next step would take them into it: they wait on the bank
-## (sim.step_move asks; a popup now and then says so).
+## (sim.step_move asks; a popup now and then says so), or go round by a bridge if one leads
+## where they are going.
 func hold_at_flood(u: E.Unit, next: Vector2) -> bool:
-	if not on() or not sim.nat.flooding() or D.in_river(u.pos) or not D.in_river(next): return false
+	if not on() or not sim.nat.flooding() or D.wading(u.pos) or not D.wading(next): return false
+	if u.dest is Vector2 and not D.BRIDGES.is_empty() and D.dry_way(u.pos, u.dest):
+		sim.set_dest(u, u.dest) # (the way by the bridge: no water to wade)
+		return true
 	if sim.time >= float(_cache_flood_said.get(u.id, -1.0)):
 		_cache_flood_said[u.id] = sim.time + float(C["flood_say_every"])
 		sim.popup(u.pos + Vector2(0, -30), tr(refusal("flood")["popup"]), Color("#a8d8ff"))

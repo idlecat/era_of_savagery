@@ -1008,6 +1008,7 @@ func draw_ground_fx() -> void:
 	if build_type != "" and build_type != "road":
 		ghost_m = uniso(get_global_mouse_position())
 		var wall: bool = D.STRUCTURES[build_type].get("wall", false)
+		if D.STRUCTURES[build_type].get("bridge", false): ghost_m = sim.bridges.snap(ghost_m) # (across the river nearest the cursor)
 		if wall: # first where it begins, then the cursor is its end; ends snap to walls' ends
 			ghost_m = sim.walls.snap(ghost_m)
 			ghost_why = sim.walls.line_block(build_type, wall_start, ghost_m) if wall_start != null else ""
@@ -1037,7 +1038,8 @@ func draw_ground_surfaces() -> void:
 	for s in sim.structures:
 		if not gview.has_point(iso(s.pos)) or not sim.is_explored(s.pos): continue
 		var b := iso(s.pos)
-		if s.built and _look(s) == "fishing_dock":
+		if s.type == "bridge": _draw_bridge(s) # (a deck people walk over: under them, on the water)
+		elif s.built and _look(s) == "fishing_dock":
 			_draw_dock_deck(s, b)
 		elif not s.built and s.paid:
 			var model := _site_model(s)
@@ -1126,6 +1128,9 @@ func draw_ghost() -> void:
 	g.style = clampi(sim.evo.era, 1, 3)
 	ghost.modulate = Color(0.7, 1.0, 0.7, 0.62) if ghost_why == "" else Color(1.0, 0.45, 0.4, 0.62)
 	if _look(g) == "fishing_dock": _draw_dock_deck(g, iso(g.pos))
+	if g.type == "bridge":
+		_draw_bridge(g)
+		return
 	_draw_structure(g)
 
 func draw_overlay() -> void:
@@ -1726,10 +1731,10 @@ func _draw_water_fx() -> void:
 				ci.draw_circle(q + Vector2(0, -1), 1.8 + sin(i * 3.1) * 0.6, Color(0.95, 0.98, 1.0, 0.3))
 	# rings round anyone wading (people at a ford, beasts at the water), a wake when they move
 	for u in sim.units:
-		if not u.dead and not sim.in_hut(u) and _in_view(u.pos) and sim.is_visible(u.pos) and D.in_river(u.pos):
+		if not u.dead and not sim.in_hut(u) and _in_view(u.pos) and sim.is_visible(u.pos) and D.wading(u.pos):
 			_wade(u.pos, u.id, moving.get(_ukey(u), false))
 	for pr in sim.predators:
-		if not pr.dead and not pr.fled and _in_view(pr.pos) and sim.is_visible(pr.pos) and D.in_river(pr.pos):
+		if not pr.dead and not pr.fled and _in_view(pr.pos) and sim.is_visible(pr.pos) and D.wading(pr.pos):
 			_wade(pr.pos, pr.id + 7919, moving.get("p%d" % pr.id, false))
 	# low sun and moonlight scatter on the water: twinkling glints
 	var glow_amt := 0.0
@@ -2092,7 +2097,7 @@ func _plaza_sig() -> int:
 
 ## Buildings that stand on a yard of trodden earth (as AoE2's stand on their foundations): every
 ## baked building but those that lie on the ground themselves or have ground of their own.
-const NO_YARD := ["bonfire", "farm_plot", "fishing_dock", "burial_ground", "roadworks", "aurochs_pen", "council_ring", "weapon_rack", "palisade", "stone_wall"]
+const NO_YARD := ["bonfire", "farm_plot", "fishing_dock", "bridge", "burial_ground", "roadworks", "aurochs_pen", "council_ring", "weapon_rack", "palisade", "stone_wall"]
 func _has_yard(s) -> bool:
 	return art != null and s.a == s.b and not s.type in NO_YARD and not _look(s) in NO_YARD
 
@@ -2233,6 +2238,48 @@ func _draw_dock_deck(s, b: Vector2) -> void:
 	_poly_iso([near - side, far - side, far + side, near + side], cast, SHADOW * 0.55)
 	_sprite(key, b, 1.0, tint)
 
+## A bridge across the river at s: piles in the water, a deck of planks from bank to bank with
+## a low rail each side and its shadow on the water. A site shows its piles, and its planks
+## laid from both banks as far as the work has got.
+func _draw_bridge(s) -> void:
+	var c := D.bridge_crossing(s.pos)
+	if c.is_empty(): return
+	var tg: Vector2 = c["t"]
+	var nr: Vector2 = c["n"]
+	var half_l := D.RIVER_HALF + 30.0
+	var half_w := D.BRIDGE_HALF_W
+	var mid: Vector2 = c["p"]
+	var frac: float = 1.0 if s.built else clampf(s.progress / maxf(1.0, s.work), 0.0, 1.0)
+	var tint := _pick_glow(s) if s.id >= 0 else Color.WHITE
+	var lift := Vector2(0, -5) # (the deck stands above the water)
+	_poly_iso([mid - nr * half_l - tg * half_w, mid + nr * half_l - tg * half_w, mid + nr * half_l + tg * half_w, mid - nr * half_l + tg * half_w], Vector2(4, 4), SHADOW * 0.7)
+	for k in range(-2, 3): # piles, in pairs, across the stream
+		var along: Vector2 = mid + nr * (float(k) * D.RIVER_HALF * 0.42)
+		for side in [-1.0, 1.0]:
+			var q := iso(along + tg * side * (half_w - 2.0))
+			ci.draw_line(q + Vector2(0, 3), q + lift, Color("#3d2c1c") * tint, 3.0)
+	var wood := Color("#8a6640") * tint
+	var dark := Color("#5b4128") * tint
+	var planks := int(half_l * 2.0 / 7.0)
+	for i in planks:
+		var k0 := float(i) / planks
+		var k1 := float(i + 1) / planks
+		var laid: bool = k1 <= frac * 0.5 + 0.0001 or k0 >= 1.0 - frac * 0.5 - 0.0001 # (from both banks toward the middle)
+		if not laid: continue
+		var a0: Vector2 = mid + nr * lerpf(-half_l, half_l, k0)
+		var a1: Vector2 = mid + nr * lerpf(-half_l, half_l, k1)
+		var poly := PackedVector2Array([iso(a0 - tg * half_w) + lift, iso(a1 - tg * half_w) + lift, iso(a1 + tg * half_w) + lift, iso(a0 + tg * half_w) + lift])
+		ci.draw_colored_polygon(poly, wood.lerp(dark, 0.25 * float(i % 3) / 2.0))
+		ci.draw_polyline(PackedVector2Array([poly[0], poly[3]]), Color(dark, 0.8), 1.0)
+	if not s.built: return
+	for side in [-1.0, 1.0]: # the rails, on posts
+		var e0 := iso(mid - nr * half_l + tg * side * half_w) + lift
+		var e1 := iso(mid + nr * half_l + tg * side * half_w) + lift
+		for i in 7:
+			var q := e0.lerp(e1, float(i) / 6.0)
+			ci.draw_line(q, q + Vector2(0, -8), dark, 2.0)
+		ci.draw_line(e0 + Vector2(0, -8), e1 + Vector2(0, -8), wood, 2.0)
+
 func _poly_iso(pts: Array, shift: Vector2, col: Color) -> void:
 	var out := PackedVector2Array()
 	for q in pts: out.append(iso(q) + shift)
@@ -2242,6 +2289,7 @@ func _draw_structure(s) -> void:
 	var b := iso(s.pos)
 	var frac: float = s.progress / s.work
 	var a := 1.0 if s.built else 0.55
+	if s.type == "bridge": return # (all of it lies flat on the water: _draw_bridge, with the ground's surfaces)
 	if not s.built and _draw_site_stage(s, b): return
 	# contact shadow for baked structure sprites (the hand-drawn fallbacks cast their own):
 	# draws the ellipse and reports whether the sprite exists, so the fallback path stays untouched

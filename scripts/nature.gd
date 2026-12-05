@@ -331,7 +331,7 @@ func _flood_tick(dt: float) -> void:
 	if flood_left > 0:
 		flood_left -= dt
 		for u in sim.living():
-			if D.in_river(u.pos): _hurt(u, float(cf["drown_rate"]) * dt, tr("swept away by the river"))
+			if D.wading(u.pos): _hurt(u, float(cf["drown_rate"]) * dt, tr("swept away by the river"))
 		if flood_left <= 0:
 			silt_until = sim.time + D.DAY_LEN * float(cf["silt_days"])
 			for n in sim.nodes:
@@ -346,7 +346,7 @@ func _flood_strike() -> void:
 	sim.flags["flood_active"] = sim.time # (contracts with crew in the river's reach stop: contracts._check_aborts)
 	var hurt := 0
 	for u in sim.living():
-		if D.river_dist(u.pos) < float(cf["hit_radius"]):
+		if D.river_dist(u.pos) < float(cf["hit_radius"]) and (D.BRIDGES.is_empty() or D.bridge_at(u.pos) < 0): # (a bridge's deck stands above the flood)
 			_hurt(u, u.max_hp * float(cf["hit_damage"]), tr("swept away by the river"))
 			hurt += 1
 			if not u.dead: sim.react.trigger("hurt", {"victim": u, "cause": "flood", "at": u.pos})

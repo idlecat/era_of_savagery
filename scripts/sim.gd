@@ -20,6 +20,7 @@ const Director = preload("res://scripts/director.gd")
 const Names = preload("res://scripts/names.gd")
 const Lands = preload("res://scripts/lands.gd")
 const Roads = preload("res://scripts/roads.gd")
+const Bridges = preload("res://scripts/bridges.gd")
 const Walls = preload("res://scripts/walls.gd")
 const Story = preload("res://scripts/story.gd")
 const Inventions = preload("res://scripts/inventions.gd")
@@ -132,6 +133,7 @@ var policy: Policy # the Council's standing policies (policy.gd)
 var crisis: Crisis # emergency mode: the chieftain's direct command in a crisis (crisis.gd)
 var director: Director # paces the hardships (director.gd)
 var roads: Roads # trails that emerge from feet, and the roads the tribe builds (roads.gd)
+var bridges: Bridges # bridges across the rivers, and where one would save the most walking (bridges.gd)
 var walls: Walls # walls of any shape that block everyone but at their gates (walls.gd)
 ## The turn's parallel phases (turn/turn.gd, docs/turn_model.md): threads, not game state,
 ## so a _cache (not saved). `set_threads()` for a test or the command line.
@@ -204,6 +206,7 @@ func _init() -> void:
 	crisis = Crisis.new(self)
 	director = Director.new(self)
 	roads = Roads.new(self)
+	bridges = Bridges.new(self)
 	walls = Walls.new(self)
 	_cache_turn = Turn.new()
 	_cache_turn.sim = self
@@ -235,6 +238,7 @@ func loaded(legacy := {}) -> void:
 	fam.loaded()
 	if not legacy.is_empty(): fam.convert_old(legacy) # (a save from before families)
 	fam.ensure()
+	bridges.sync() # (D.BRIDGES is the map's: laid again from the bridges that stand)
 
 func dispose() -> void:
 	if _cache_turn: _cache_turn.stop() # (the worker threads first: they hold the runner)
@@ -267,6 +271,7 @@ func new_game() -> void:
 	wear_w = ceili(D.W / WEAR_CELL)
 	wear_h = ceili(D.H / WEAR_CELL)
 	roads.setup()
+	bridges.sync() # (none yet: a bridge of the last game is gone from the map)
 	wear.resize(wear_w * wear_h)
 	wear.fill(0.0)
 	var herd := herd_sizes(70.0 * D.area_k() * Lands.num(D.LAND, "herds")) # herds in proportion to each stretch of land (and to how open it is)
@@ -1204,8 +1209,10 @@ func walk_target(target: Vector2) -> Vector2:
 
 func set_dest(e, target: Vector2) -> void:
 	var t := walk_target(target)
-	e.path = D.route(e.pos, t) # over the fords where rivers lie between
-	if e is E.Unit: e.dest = t
+	e.path = D.route(e.pos, t, nat.flooding()) # over the fords and bridges where rivers lie between (in flood: by a bridge, if one leads there)
+	if e is E.Unit:
+		e.dest = t
+		bridges.note(e, e.pos, e.path) # (the walk counted: where a bridge would save the most)
 
 func go_to(u: E.Unit, t: Vector2) -> void:
 	if u.dest == null or u.path.is_empty() or (u.dest as Vector2).distance_to(walk_target(t)) > 14:
@@ -1230,7 +1237,7 @@ func _step_move_raw(e, dt: float, spd: float) -> bool:
 		if to == null: return false # (shut out: at the wall, hacking at it or waiting)
 		if to != wp: # (on the way round a wall: toward the next point of it)
 			var dd: float = e.pos.distance_to(to)
-			var st := spd * (0.55 if D.in_river(e.pos) else 1.0) * dt
+			var st := spd * (0.55 if D.wading(e.pos) else 1.0) * dt
 			var q: Vector2 = to if dd <= st else e.pos + (to - e.pos) / dd * st
 			if walls.crossing(e.pos, q, e) != null:
 				walls.stuck(e)
@@ -1238,7 +1245,7 @@ func _step_move_raw(e, dt: float, spd: float) -> bool:
 			if e is E.Unit: e.walked += minf(dd, st) * (1.5 if e.carry_amt > 0 else 1.0)
 			e.pos = q
 			return false
-	var sp := spd * (0.55 if D.in_river(e.pos) else 1.0)
+	var sp := spd * (0.55 if D.wading(e.pos) else 1.0) # (wading is slow; a bridge's deck is not)
 	var d: float = e.pos.distance_to(wp)
 	var step := sp * dt
 	if d <= step:
@@ -3268,6 +3275,7 @@ func _tick(dt: float) -> void:
 	time += dt
 	ticks_since_llm += 1
 	auto.step() # (the automated mode answers what waits, before anything else moves)
+	bridges.update(dt) # (a bridge risen or fallen: the crossings laid again before anyone sets out)
 	fam.ensure() # (whoever joined since the last tick founds a family)
 	fam.update(dt)
 	fade_t += dt
@@ -3812,6 +3820,7 @@ func can_place(type: String, p: Vector2, size := 0.0) -> String:
 	if struct_block(type) != "": return struct_block(type)
 	if stock["wood"] < cost["wood"]: return "Not enough wood"
 	if stock["stone"] < cost["stone"]: return "Not enough stone"
+	if sd.get("bridge", false): return bridges.block(bridges.snap(p)) # (across a river, not beside it)
 	if D.river_dist(p) < D.RIVER_HALF + 15: return "Too close to the river"
 	if not sd.get("wall", false) and type != "roadworks": # footprints may not overlap, nor stand on a wall's line
 		var r: float = float(sd["r"])
@@ -3857,6 +3866,7 @@ func give(amounts: Dictionary) -> Dictionary:
 
 ## Lay out a building site (`size`: a wall's radius, 0 = the default one).
 func place_structure(type: String, p: Vector2, size := 0.0) -> E.Structure:
+	if D.STRUCTURES.get(type, {}).get("bridge", false): p = bridges.snap(p) # (a bridge stands across the river nearest the spot)
 	if can_place(type, p, size) != "": return null
 	var cost := place_cost(type, TAU * size if D.STRUCTURES[type].get("wall", false) and size > 0.0 else size)
 	if not spend({"wood": cost["wood"], "stone": cost["stone"]}): return null
@@ -4494,6 +4504,7 @@ func struct_block(type: String) -> String:
 	var sd: Dictionary = D.STRUCTURES.get(type, {})
 	if sd.is_empty(): return tr("No such building")
 	if sd.has("tech") and not has_tech(sd["tech"]): return tr("Requires %s") % tr(evo.tech_def(sd["tech"])["name"])
+	if sd.has("invention") and not inv.has(str(sd["invention"])): return tr("Requires %s") % tr(inv.def(str(sd["invention"])).get("name", ""))
 	if evo.era < int(sd.get("era", 1)): return tr("Requires the %s") % tr(D.ERA_NAMES.get(int(sd["era"]), ""))
 	if sd.has("gate"): return ranks.block(str(sd["gate"])) # (a rank the tribe must hold: a Master Builder for the great works)
 	return ""

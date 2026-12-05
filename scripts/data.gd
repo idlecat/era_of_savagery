@@ -67,6 +67,11 @@ const GRID := 40.0 # water/region lookup grid
 const REACH := 640.0 # river_dist() is exact up to here; farther away it is INF
 static var RIVERS: Array = [] # [PackedVector2Array] centrelines (they run off the map edges)
 static var FORDS: Array = [] # [{"p", "t" along, "n" across, "a", "b" land either side, "ra", "rb" their regions}]
+## The bridges that stand, as crossings in the shape of FORDS (plus "id": the structure's):
+## laid by the game (sim.bridges.sync() from the built `bridge` structures), not by the map.
+## On a bridge nobody wades: the deck is walked at full speed, and in flood too.
+static var BRIDGES: Array = []
+const BRIDGE_HALF_W := 14.0 # half the deck's width (along the river)
 static var REGIONS := {} # region id -> size in grid cells
 static var HOME_REGION := 0
 static var _sa := PackedVector2Array() # river segments
@@ -120,16 +125,52 @@ static func set_water(rivers: Array, ford_pts: Array) -> void:
 		elif best[i] < RIVER_HALF - GRID: _river_cells[i] = 1
 		else: _river_cells[i] = 2
 	FORDS = []
-	for fp in ford_pts:
-		var info := river_info(fp)
-		var tg: Vector2 = info["t"] if info["t"] != Vector2.ZERO else Vector2.DOWN
-		var nr := Vector2(-tg.y, tg.x)
-		var c: Vector2 = info["c"] if info["d"] < RIVER_HALF else fp
-		FORDS.append({"p": c, "t": tg, "n": nr, "a": c - nr * (RIVER_HALF + 30.0), "b": c + nr * (RIVER_HALF + 30.0), "ra": -1, "rb": -1})
+	BRIDGES = []
+	for fp in ford_pts: FORDS.append(_crossing(fp))
 	_find_regions()
 	for f in FORDS:
 		f["ra"] = region_at(f["a"])
 		f["rb"] = region_at(f["b"])
+
+## A crossing of the river at p (a ford's or a bridge's shape): its centre on the centreline,
+## the river's tangent `t` and normal `n` there, and the land at either end, `a` and `b`.
+static func _crossing(p: Vector2) -> Dictionary:
+	var info := river_info(p)
+	var tg: Vector2 = info["t"] if info["t"] != Vector2.ZERO else Vector2.DOWN
+	var nr := Vector2(-tg.y, tg.x)
+	var c: Vector2 = info["c"] if info["d"] < RIVER_HALF else p
+	return {"p": c, "t": tg, "n": nr, "a": c - nr * (RIVER_HALF + 30.0), "b": c + nr * (RIVER_HALF + 30.0), "ra": -1, "rb": -1}
+
+## The crossing a bridge at p would make ({} when p is not on a river or its ends are not two
+## stretches of land): what bridges.gd lays out and set_bridges() keeps.
+static func bridge_crossing(p: Vector2) -> Dictionary:
+	if river_dist(p) >= RIVER_HALF: return {}
+	var c := _crossing(p)
+	c["ra"] = region_at(c["a"])
+	c["rb"] = region_at(c["b"])
+	if c["ra"] < 0 or c["rb"] < 0 or c["ra"] == c["rb"] or in_river(c["a"]) or in_river(c["b"]): return {}
+	return c
+
+## The bridges that stand: [[structure id, pos]], in the order given (sim.bridges.sync()).
+static func set_bridges(list: Array) -> void:
+	BRIDGES = []
+	for e in list:
+		var c := bridge_crossing(e[1])
+		if c.is_empty(): continue
+		c["id"] = e[0]
+		BRIDGES.append(c)
+
+## The bridge p stands on (its index in BRIDGES), or -1.
+static func bridge_at(p: Vector2) -> int:
+	for i in BRIDGES.size():
+		var f: Dictionary = BRIDGES[i]
+		var q: Vector2 = p - f["p"]
+		if absf(q.dot(f["t"])) < BRIDGE_HALF_W + 6.0 and absf(q.dot(f["n"])) < RIVER_HALF + 30.0: return i
+	return -1
+
+## In the river's water, wading (not on a bridge's deck): slower, and swept off in a flood.
+static func wading(p: Vector2) -> bool:
+	return in_river(p) and (BRIDGES.is_empty() or bridge_at(p) < 0)
 
 ## Land cells joined without crossing deep water get the same region id (flood fill).
 static func _find_regions() -> void:
@@ -234,9 +275,9 @@ static func ford_at(p: Vector2) -> int:
 static func is_ford_at(p: Vector2) -> bool:
 	return ford_at(p) >= 0
 
-## Deep water: river, but not a ford.
+## Deep water: river, but not a ford nor a bridge.
 static func is_water(p: Vector2) -> bool:
-	return in_river(p) and ford_at(p) < 0
+	return in_river(p) and ford_at(p) < 0 and (BRIDGES.is_empty() or bridge_at(p) < 0)
 
 ## The nearest land point beyond the water's edge (margin past the bank) on p's side.
 static func shore(p: Vector2, margin := 8.0) -> Vector2:
@@ -264,16 +305,60 @@ static func home_side(p: Vector2) -> bool:
 static func same_side(a: Vector2, b: Vector2) -> bool:
 	return region_at(a) == region_at(b)
 
-## Waypoints from `from` to `to`, over fords where rivers lie between (ends with `to`).
-static func route(from: Vector2, to: Vector2) -> Array:
+## Waypoints from `from` to `to`, over fords and bridges where rivers lie between (ends with
+## `to`). `dry`: over bridges only (the river in flood), falling back to every crossing when
+## no bridge leads there.
+static func route(from: Vector2, to: Vector2, dry := false) -> Array:
+	if dry and not BRIDGES.is_empty():
+		var w := _route(from, to, true)
+		if not w.is_empty(): return w
+	var r := _route(from, to, false)
+	return r if not r.is_empty() else [to] # (no way across: walk along the bank)
+
+## Whether a way from `from` to `to` crosses no water but by bridges (the same stretch of
+## land, or bridges between).
+static func dry_way(from: Vector2, to: Vector2) -> bool:
+	if region_at(from) == region_at(to) and ford_at(from) < 0: return true
+	return not BRIDGES.is_empty() and not _route(from, to, true).is_empty()
+
+## The stretches of land reached from region `r` over bridges alone (r included): what the
+## river in flood leaves within reach (weigh.gd).
+static func dry_regions(r: int) -> Dictionary:
+	var out := {r: true}
+	var grew := true
+	while grew:
+		grew = false
+		for f in BRIDGES:
+			if out.has(f["ra"]) != out.has(f["rb"]):
+				out[f["ra"]] = true
+				out[f["rb"]] = true
+				grew = true
+	return out
+
+## The crossings route() may take: the fords (unless `dry`) and the bridges.
+static func _crossings(dry: bool) -> Array:
+	if BRIDGES.is_empty(): return [] if dry else FORDS
+	return BRIDGES if dry else FORDS + BRIDGES
+
+## route()'s search: [] when no way leads there over the crossings allowed.
+static func _route(from: Vector2, to: Vector2, dry: bool) -> Array:
 	var rs := region_at(from)
 	var re := region_at(to)
-	var on_ford := ford_at(from)
-	if (rs == re and on_ford < 0) or FORDS.is_empty(): return [to]
-	# nodes: 0 = from, then each ford's two banks
+	var xs := _crossings(dry)
+	var on_ford := -1 # (the crossing `from` stands on, by its index in xs)
+	for i in xs.size():
+		var f: Dictionary = xs[i]
+		var q: Vector2 = from - f["p"]
+		var bridge: bool = f.has("id")
+		if absf(q.dot(f["t"])) < (BRIDGE_HALF_W + 6.0 if bridge else FORD_LEN) and absf(q.dot(f["n"])) < RIVER_HALF + (30.0 if bridge else 24.0):
+			on_ford = i
+			break
+	if rs == re and on_ford < 0: return [to]
+	if xs.is_empty(): return []
+	# nodes: 0 = from, then each crossing's two banks
 	var pos: Array = [from]
 	var reg: Array = [rs]
-	for f in FORDS:
+	for f in xs:
 		pos.append(f["a"])
 		reg.append(f["ra"])
 		pos.append(f["b"])
@@ -312,7 +397,7 @@ static func route(from: Vector2, to: Vector2) -> Array:
 			if dist[u] + w < dist[v]:
 				dist[v] = dist[u] + w
 				prev[v] = u
-	if best_node < 0: return [to] # no way across: walk along the bank
+	if best_node < 0: return []
 	var path: Array = [to]
 	var k := best_node
 	while k > 0:
@@ -321,10 +406,10 @@ static func route(from: Vector2, to: Vector2) -> Array:
 	return path
 
 ## How far the walk from `from` to `to` is, fords included.
-static func route_len(from: Vector2, to: Vector2) -> float:
+static func route_len(from: Vector2, to: Vector2, dry := false) -> float:
 	var l := 0.0
 	var p := from
-	for q in route(from, to):
+	for q in route(from, to, dry):
 		l += p.distance_to(q)
 		p = q
 	return l

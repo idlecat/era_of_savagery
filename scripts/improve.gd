@@ -366,6 +366,7 @@ func outpost_without(st: String) -> Vector2:
 ## A free spot for `st` near `near` ("village", or a structure type: the one of ours
 ## nearest the village), on the village's side of the water. Vector2.INF if none.
 func spot(st: String, near: String, center: Vector2 = D.VILLAGE, far := -1.0) -> Vector2:
+	if D.STRUCTURES[st].get("bridge", false): return sim.bridges.best_spot() # (across the river where it saves the most walking)
 	if far < 0.0: far = reach()
 	var anchor: Vector2 = center
 	if near != "village":

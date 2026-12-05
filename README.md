@@ -64,7 +64,8 @@ If a cloud call fails or returns invalid JSON, the game falls back to the offlin
 
 | PRD item | Where |
 |---|---|
-| Map: rivers, fords and the land regions between them, routing over fords | `data.gd` |
+| Map: rivers, fords and the land regions between them, routing over fords and bridges | `data.gd` |
+| Bridges: crossings built over a river, and where one saves the most walking | `bridges.gd` |
 | Everyday inventions (medicine, tools, daily goods) and the Achievements panel | `inventions.gd`, `hud.gd` |
 | Culture packs: peoples described in data files (inventions, foods, finds, people, events, folk tales), the Heritage panel | `cultures/`, `cultures.gd`, `culture.gd`, [docs/CULTURES.md](docs/CULTURES.md) |
 | Game modes: random maps (`mapgen.gd`), scenarios with scripted events (`scenarios/*.gd`, `story.gd`), New Game screen | `mapgen.gd`, `scenarios.gd`, `story.gd`, `new_game_ui.gd` |
@@ -143,7 +144,7 @@ New foods, healing plants and stones are noticed by chance, not by simply walkin
 
 ## Trails and roads (`roads.gd`)
 
-Where people walk again and again, a **trail** appears by itself (they walk 10% faster on it) and fades if no one uses it for days. Once the tribe has stone tools and enough building and walking behind it, it discovers **Road Making**, and the **Road** tool lays a **packed-earth road** (25% faster; a little wood a stretch, half over a trail): click where it begins and where it ends, and the workers build it stretch by stretch along the route, over the fords. In the Bronze Age the same tool lays **stone roads** (40% faster, stone). The Steward also makes the most trodden trails near the village into roads. The levels and numbers are in `config/roads.json`.
+Where people walk again and again, a **trail** appears by itself (they walk 10% faster on it) and fades if no one uses it for days. Once the tribe has stone tools and enough building and walking behind it, it discovers **Road Making**, and the **Road** tool lays a **packed-earth road** (25% faster; a little wood a stretch, half over a trail): click where it begins and where it ends, and the workers build it stretch by stretch along the route, over the fords. In the Bronze Age the same tool lays **stone roads** (40% faster, stone). The Steward also makes the most trodden trails near the village into roads. The levels and numbers are in `config/roads.json`. Road Making also lets the tribe build a **bridge** across a river, clear of the fords (Build menu: it snaps onto the river nearest the cursor). Once built, people cross it at a walk instead of wading at half speed, and the spring flood doesn't close it: while the river is up, people go round by the bridge instead of waiting on the bank. The Steward lays one out where it saves the most walking, judged from the trips people take across the river (`config/bridges.json`).
 
 ## Sound and music (`audio.gd`, `synth.gd`)
 
