@@ -336,6 +336,7 @@
   "wood_reserve": 10,
   "reach": {"base": 450, "per_pop": 0.6},
   "outpost_reach": 220,
+  "outpost_home_ring": {"radius": 48, "gap": 4, "sites": 16},
   "outpost_share": 0.5,
   "ring_step": 35,
   "gap": 14,

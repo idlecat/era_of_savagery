@@ -764,6 +764,7 @@ bedroll. Those under a longhouse's roof grow closer night by night.
   chieftain picks a leader, who plans the crew, the march and the building (§18), and the
   crew raises the first fire and homes. The overpopulation dilemma offers one. No new
   outpost is founded while one of ours still has beds to spare.
+- At an outpost, builders try home sites close to the fire, within the settlement contract’s palisade radius. When those sites are occupied, obstructed or flood-prone, they use the ordinary settlement layout.
 - **Life there:** an outpost's people live, eat, sleep and work there, around its own fire. People move across when one settlement is crowded and another has room
   (§10.4). News crosses only with someone passing (§14.9).
 - **Merging:** two of our settlements on the same land that come close, or whose built-up

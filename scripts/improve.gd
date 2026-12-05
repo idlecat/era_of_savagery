@@ -380,6 +380,14 @@ func spot(st: String, near: String, center: Vector2 = D.VILLAGE, far := -1.0) ->
 	var dry: float = sim.nat.flood_band() if int(D.STRUCTURES[st].get("cap", 0)) > 0 else 0.0 # (homes stand clear of the spring flood; fields may take the silt)
 	var near_structs: Array = sim.structures.filter(func(s): return s.pos.distance_to(anchor) < far + 200 or s.pos.distance_to(center) < far + 200)
 	var near_nodes: Array = sim.nodes.filter(func(n): return (n.kind in ["tree", "bush", "boulder"] or n.kind in D.FINDS) and (n.pos.distance_to(anchor) < far + 60 or n.pos.distance_to(center) < far + 60))
+	if center != D.VILLAGE and sim.soc.is_home(st):
+		var inner: Dictionary = C["outpost_home_ring"]
+		var radius := float(inner["radius"])
+		var sites := int(inner["sites"])
+		if radius <= far:
+			for i in sites:
+				var p := center + Vector2.from_angle(TAU * i / sites) * radius
+				if D.region_at(p) == region and is_free(p, r, near_structs, near_nodes, dry, float(inner["gap"])): return p
 	if C.has("layout"):
 		var ring := placing(st, center) == "ring"
 		var g := _ring_spot(st, anchor, center, far, near_structs, near_nodes, dry) if ring else Vector2.INF

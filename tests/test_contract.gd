@@ -2444,6 +2444,14 @@ func test_layout() -> void:
 	print("\n== The village is laid out in quarters (rules.json improvements.layout) ==")
 	var sim = _new_sim()
 	var imp = sim.improve
+	var site: Vector2 = D.SITES[0]
+	sim.add_structure("bonfire", site, true, "contract:1")
+	var radius := float(D.STRUCTURES["palisade"]["r"])
+	sim.walls.ring("palisade", site, radius, "contract:1", true, false)
+	for home in ["longhouse", "hut"]:
+		var p: Vector2 = imp.spot(home, "village", site, float(imp.C["outpost_reach"]))
+		check(p.distance_to(site) + float(D.STRUCTURES[home]["r"]) < radius, "%s fits inside the outpost palisade" % home)
+		if p != Vector2.INF: sim.add_structure(home, p, true, "contract:1")
 	var lay: Dictionary = imp.C["layout"]
 	sim.research("farming")
 	sim.stock["wood"] = 4000.0
