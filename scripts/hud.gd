@@ -1455,7 +1455,7 @@ func _refresh_building(s) -> void:
 	var fam = sim.soc.owner_head(s) if ours else null
 	if fam != null: t += "[color=#%s]■[/color] [color=#ffe9a0]%s[/color]\n" % [Color(sim.soc.owner_of(s).color).to_html(false), tr("Belongs to %s's family") % _name_link(fam.id, tr(fam.name))]
 	elif ours and sim.soc.is_private(s.type) and s.built: t += "[color=#8a7a60]%s[/color]\n" % tr("Nobody's own: the tribe's")
-	else:
+	elif not ours:
 		var cl: Dictionary = sim.rivals.clans.get(s.owner.trim_prefix("rival:"), {})
 		t += "[color=#ff9b8a]%s[/color]\n" % (tr("Of the %s") % tr(cl.get("name", "")))
 	t += tr(sd.get("desc", "")) + "\n\n"
@@ -1475,6 +1475,7 @@ func _refresh_building(s) -> void:
 	if s.decor > 0: t += tr("Painted decorations: %d") % s.decor + "\n"
 	var workers: Array = sim.living().filter(func(u): return u.job.get("struct_id", -1) == s.id).map(func(u): return _name_link(u.id, tr(u.name)))
 	if not workers.is_empty(): t += tr("At work: %s") % ", ".join(workers) + "\n"
+	if ours and s.built and sim.mkt.is_market(s.type): t += _market_text(s)
 	if bld_text.text != t: bld_text.text = t # (only when it changed: a click on a name isn't lost to a refresh)
 	# actions: rebuilt only when what is possible changes
 	var acts: Array = []
@@ -1504,6 +1505,19 @@ func _refresh_building(s) -> void:
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if a[0] == "demolish": b.add_theme_color_override("font_color", Color("#ff9b8a"))
 		bld_btns.add_child(b)
+
+## A market's lines on the building panel (marketplace.gd): its stalls and who keeps them, the
+## trade a day, and what sold yesterday.
+func _market_text(s) -> String:
+	var m: Dictionary = sim.mkt.summary()
+	var t := tr("Stalls: %d of %d taken") % [sim.mkt.vendors(s).size(), sim.mkt.stalls(s)] + "\n"
+	t += tr("Trade: %d worth changes hands a day") % roundi(float(m["per_day"])) + "\n"
+	var sold: Array = []
+	for g in m["sold_yesterday"]:
+		var q := roundi(float(m["sold_yesterday"][g]))
+		if q > 0: sold.append("%d %s" % [q, tr(str(g))])
+	if not sold.is_empty(): t += tr("Sold yesterday: %s") % ", ".join(sold) + (tr(" (%d over the stalls)") % int(m["stall_sales_yesterday"]) if int(m["stall_sales_yesterday"]) > 0 else "") + "\n"
+	return t
 
 func _building_action(id: int, what: String) -> void:
 	var s = sim.struct_by_id(id)

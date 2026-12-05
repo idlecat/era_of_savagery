@@ -349,7 +349,7 @@
     "homes": {"pitch": 74, "lot": 30, "gap": 14, "block": 2, "street": 36},
     "fields": {"pitch": 62, "lot": 28, "gap": 4, "block": 3, "street": 22}
    },
-   "zones": {"farm_plot": "fields", "aurochs_pen": "fields", "mill": "fields", "totem_shrine": "plaza", "temple": "plaza", "council_ring": "plaza", "grand_altar": "plaza"},
+   "zones": {"farm_plot": "fields", "aurochs_pen": "fields", "mill": "fields", "totem_shrine": "plaza", "temple": "plaza", "council_ring": "plaza", "grand_altar": "plaza", "market": "plaza"},
    "fields": {"half_angle": 55, "look": [250, 650], "clear": 70}
   },
   "ask": true,
@@ -484,6 +484,9 @@
    {"structure": "archery_range", "when": {"invention": "sling", "pop": 12}, "reason": "the slingers and archers need a place to practise."},
    {"structure": "scribes_house", "when": {"pop": 20}, "reason": "what we know should be written down and taught."},
    {"structure": "bathhouse", "when": {"pop": 25}, "reason": "a bathhouse would lift the people's spirits."},
+   {"structure": "market", "when": {"trade_above": 10}, "reason": "the households buy and sell enough to want a place to meet: a market."},
+   {"upgrade": "market", "structure": "market_square", "when": {"trade_above": 20}, "reason": "the market thrives: it wants more stalls, round a square."},
+   {"upgrade": "market_square", "structure": "grand_market", "when": {"trade_above": 60, "era": 2}, "reason": "the square is crowded every day: it wants paving, a market hall and stalls all round."},
    {"structure": "bridge", "when": {"invention": "road_making"}, "reason": "so many walk the long way round to the ford: a bridge would save them the walk."},
    {
     "road": "packed",
@@ -529,7 +532,9 @@
      "to": "grand_altar"
     }
    ],
-   "bonfire": [{"to": "council_ring"}]
+   "bonfire": [{"to": "council_ring"}],
+   "market": [{"to": "market_square"}],
+   "market_square": [{"to": "grand_market"}]
   },
   "upgrade_cost": 1.0,
   "min_wood": 4,

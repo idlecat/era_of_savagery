@@ -21,6 +21,7 @@ const Names = preload("res://scripts/names.gd")
 const Lands = preload("res://scripts/lands.gd")
 const Roads = preload("res://scripts/roads.gd")
 const Bridges = preload("res://scripts/bridges.gd")
+const Marketplace = preload("res://scripts/marketplace.gd")
 const Walls = preload("res://scripts/walls.gd")
 const Story = preload("res://scripts/story.gd")
 const Inventions = preload("res://scripts/inventions.gd")
@@ -134,6 +135,7 @@ var crisis: Crisis # emergency mode: the chieftain's direct command in a crisis 
 var director: Director # paces the hardships (director.gd)
 var roads: Roads # trails that emerge from feet, and the roads the tribe builds (roads.gd)
 var bridges: Bridges # bridges across the rivers, and where one would save the most walking (bridges.gd)
+var mkt: Marketplace # the marketplace: trade between households, its turnover, and the market's stalls (marketplace.gd)
 var walls: Walls # walls of any shape that block everyone but at their gates (walls.gd)
 ## The turn's parallel phases (turn/turn.gd, docs/turn_model.md): threads, not game state,
 ## so a _cache (not saved). `set_threads()` for a test or the command line.
@@ -207,6 +209,7 @@ func _init() -> void:
 	director = Director.new(self)
 	roads = Roads.new(self)
 	bridges = Bridges.new(self)
+	mkt = Marketplace.new(self)
 	walls = Walls.new(self)
 	_cache_turn = Turn.new()
 	_cache_turn.sim = self
@@ -3315,6 +3318,7 @@ func _tick(dt: float) -> void:
 	if storyteller: story.tick(dt) # (a scenario's script is the storyteller's)
 	if _cache_parts_on: _mark("story.tick")
 	soc.tick(dt)
+	mkt.update(dt)
 	if _cache_parts_on: _mark("soc.tick (society)")
 	_hearths(dt)
 	cult.update(dt)

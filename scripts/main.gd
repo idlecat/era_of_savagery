@@ -844,6 +844,20 @@ func _debug_shot(args: Dictionary) -> void:
 							if u.role != "child" and sim.soc.home_owned(u) == null and sim.structures.filter(func(x): return x.household == sim.fam.of(u).id).is_empty():
 								st.household = sim.fam.of(u).id
 								break
+			if args.has("market"): # (--market=market|market_square|grand_market: the market at that stage on the plaza, its stalls kept, its trade brisk)
+				var mt := str(args["market"]) if sim.mkt.is_market(str(args["market"])) else "market"
+				var p: Vector2 = sim.improve.spot(mt, "village")
+				if p != Vector2.INF:
+					var st = sim.add_structure(mt, p)
+					sim.complete_structure(st, null)
+					var kept := 0
+					for u in sim.living():
+						if u.role == "child" or kept >= sim.mkt.stalls(st) - 1: continue
+						u.job = {"type": "craft", "good": "pots", "struct_id": st.id, "t": 0.0}
+						u.inside = st.id
+						u.pos = st.pos
+						kept += 1
+					sim.mkt.turnover = 1000.0
 			if args.has("fortunes"): # (--fortunes: the home owners given trades and purses from poor to well-off, so the homes show both)
 				var trades: Array = sim.soc.LOOKS["trades"]["careers"].keys()
 				var people: Array = sim.living().filter(func(u): return u.role != "child")

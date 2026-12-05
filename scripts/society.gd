@@ -713,6 +713,7 @@ func _brew(dt: float) -> void:
 			if owner != null:
 				owner.purse += made * price_of(g) - f * price_of("food")
 				public_purse += f * price_of("food")
+				sim.mkt.note(made * price_of(g), g, made) # (the drink sold over the tavern's boards)
 
 ## Worth changing hands teaches trading (phase 2: money and markets are found by the trade
 ## the households already do): `value` paid by u, at methods.trade_practice a unit of worth.
@@ -1479,22 +1480,57 @@ func _hand_out() -> void:
 		var cost := price_of(g) * k
 		for u in want:
 			if float(sim.stock[g]) < 1.0: break
-			var f = sim.fam.of(u)
 			if _held(u, g) >= per: continue # (their family got one for them already this round)
-			var payer = u
-			if u.role == "child" and not sim.fam.has_grown(f):
-				var par = sim.unit_by_id(u.parent_id)
-				if par != null and not par.dead: payer = par
-			if cost > 0.0:
-				var pf = sim.fam.of(payer)
-				if pf.purse < cost: continue # (can't pay: goes without)
-				pf.purse -= cost
-				sim.fam.note_brought(pf, u if pf == f else payer, -cost)
-				public_purse += cost
-				note_trade(payer, cost)
-			f.goods[g] = float(f.goods.get(g, 0.0)) + 1.0
+			if not pay_for(u, g, cost): continue # (can't pay: goes without)
 			sim.stock[g] = float(sim.stock[g]) - 1.0
 		_cache_owned_t = -1.0
+
+## Who pays for a piece u's family gets: u, or for a child of a family with no grown-up in it,
+## their living parent.
+func _payer(u: E.Unit) -> E.Unit:
+	if u.role == "child" and not sim.fam.has_grown(sim.fam.of(u)):
+		var par = sim.unit_by_id(u.parent_id)
+		if par != null and not par.dead: return par
+	return u
+
+## A piece of good g for u's family, paid for at `cost` from the payer's family purse (one
+## that can't pay goes without: false): to the commons (the public purse), or with `seller`
+## (a family selling over a market stall, marketplace.gd sell()) to them, which the caller
+## pays. The sale is trade (methods.trade_practice) and the market's turnover.
+func pay_for(u: E.Unit, g: String, cost: float, seller: E.Family = null) -> bool:
+	var f = sim.fam.of(u)
+	if cost > 0.0:
+		var payer := _payer(u)
+		var pf = sim.fam.of(payer)
+		if pf.purse < cost: return false
+		pf.purse -= cost
+		sim.fam.note_brought(pf, u if pf == f else payer, -cost)
+		if seller == null: public_purse += cost
+		note_trade(payer, cost)
+		sim.mkt.note(cost, g, 1.0)
+	f.goods[g] = float(f.goods.get(g, 0.0)) + 1.0
+	_cache_owned_t = -1.0
+	return true
+
+## Who buys a piece of good g sold at `cost` by `seller`'s family (a market stall): the one
+## the stores would hand it to first (least owned, a tool to those at the work it serves) whose
+## family can pay, not of the seller's family; null: nobody.
+func buyer_for(g: String, cost: float, seller: E.Family) -> E.Unit:
+	var per := float(GOODS[g]["per_worker"])
+	var all: bool = GOODS[g].get("for", "") == "all"
+	var uses: Array = GOODS[g].get("uses", [])
+	var best: E.Unit = null
+	var best_k := INF
+	for u in sim.living():
+		if not all and u.role == "child": continue
+		var held := _held(u, g)
+		if held >= per or sim.fam.of(u) == seller: continue
+		var key := held * 2.0 + (0.0 if uses.is_empty() or choice_of(u.job) in uses else 1.0)
+		if key > best_k or (key == best_k and u.id > best.id): continue
+		if cost > 0.0 and sim.fam.of(_payer(u)).purse < cost: continue
+		best = u
+		best_k = key
+	return best
 
 ## How much of good g u's family holds for each member who wants it.
 func _held(u: E.Unit, g: String) -> float:
@@ -1610,14 +1646,16 @@ func next_gain(good: String, queued: float, pieces: float) -> float:
 func assign_craft(u: E.Unit, good: String) -> bool:
 	if not can_make(good) or not sim.can_afford(GOODS[good]["cost"]): return false
 	var hut = workshop_for(u, good)
+	if hut == null: hut = sim.mkt.stall_for(u) # (no workshop: a free stall at the market, by day)
 	if hut == null: hut = sim.own_hut(u)
 	if hut == null: return false
 	sim.set_job(u, {"type": "craft", "good": good, "struct_id": hut.id, "t": 0.0})
 	sim.give_shift(u)
 	return true
 
-## The craft job: walk home, go inside, work the piece; when it is done, pay its cost and
-## the good is in store; then the next piece, until the stint ends.
+## The craft job: walk home (or to the workshop, or the market's stall), go inside, work the
+## piece; when it is done, pay its cost and the good is in store (at a stall, sold there:
+## marketplace.gd sell()); then the next piece, until the stint ends (a stall's at nightfall).
 func do_craft(u: E.Unit, j: Dictionary, dt: float) -> void:
 	var hut = sim.struct_by_id(int(j.get("struct_id", -1)))
 	var gd: Dictionary = GOODS.get(str(j.get("good", "")), {})
@@ -1634,7 +1672,13 @@ func do_craft(u: E.Unit, j: Dictionary, dt: float) -> void:
 	u.doing = str(gd["doing"])
 	var ws: Dictionary = D.STRUCTURES[hut.type].get("workshop", {})
 	var at_shop: bool = str(ws.get("good", "")) == str(j.get("good", ""))
-	j["t"] = float(j.get("t", 0.0)) + dt * sim.work_mul(u) * sim.skill_mult(u.lv(str(gd["skill"]))) * known_mult(u, str(j.get("good", ""))) * (float(ws["mult"]) * sim.inv.mul("venture") if at_shop else 1.0)
+	var stall: Dictionary = D.STRUCTURES[hut.type].get("market", {})
+	if not stall.is_empty() and sim.rest_time(): # (the market closes at nightfall)
+		u.inside = -1
+		sim.set_job(u, {})
+		return
+	var mult: float = float(ws["mult"]) * sim.inv.mul("venture") if at_shop else (float(stall["mult"]) if not stall.is_empty() else 1.0)
+	j["t"] = float(j.get("t", 0.0)) + dt * sim.work_mul(u) * sim.skill_mult(u.lv(str(gd["skill"]))) * known_mult(u, str(j.get("good", ""))) * mult
 	if float(j["t"]) < float(gd["work"]): return
 	j["t"] = 0.0
 	if not sim.spend(gd["cost"]):
@@ -1642,8 +1686,8 @@ func do_craft(u: E.Unit, j: Dictionary, dt: float) -> void:
 		sim.set_job(u, {}) # (nothing left to make it from)
 		return
 	var g: String = str(j["good"])
-	sim.stock[g] = float(sim.stock.get(g, 0.0)) + 1.0
 	note_yield(g, 1.0)
+	if stall.is_empty() or not sim.mkt.sell(u, g, hut): sim.stock[g] = float(sim.stock.get(g, 0.0)) + 1.0 # (unsold at the stall: to the stores)
 	if at_shop and hut.household >= 0 and hut.household != sim.fam.of(u).id: # (the maker's family pays the workshop's family its fee)
 		var owner = owner_of(hut)
 		if owner != null:
@@ -1653,6 +1697,7 @@ func do_craft(u: E.Unit, j: Dictionary, dt: float) -> void:
 			sim.fam.note_brought(mf, u, -fee)
 			owner.purse += fee
 			note_trade(sim.fam.head(owner), fee)
+			sim.mkt.note(fee)
 	sim.gain_xp(u, str(gd["skill"]), 1.0)
 	if float(j.get("shift_end", INF)) <= sim.time:
 		u.inside = -1
@@ -1949,6 +1994,9 @@ func build_price(r: Dictionary, site: E.Structure = null) -> float:
 	var n: float = maxf(1.0, sim.living().size())
 	if sd.get("bridge", false): return sim.bridges.price(site) # (the labour of the walking it saves, if that repays its cost: bridges.gd)
 	if t in b["one_counts"] and sim.structures.any(func(s): return s.type == t and sim.ours(s) and s != site): return 0.0 # (helps once: a second adds nothing)
+	if sd.has("market"): # (the trade the markets can't carry: comfort's value times how far the trade has outgrown them)
+		if not r.has("upgrade") and sim.structures.any(func(s): return sim.mkt.is_market(s.type) and sim.ours(s) and s != site): return 0.0 # (one market: it grows rather than a second being laid out)
+		return value("comfort") * (1.0 - M.benefit(sim.mkt.carried() / maxf(1.0, sim.mkt.per_day())))
 	if sd.has("effects") and sd["effects"].any(func(e): return e.get("stat", "") == "spoil"): # (the stores keep: food's value, the more so with a winter ahead)
 		return value("food_now") * 0.3 * (1.0 if 3 in horizon() else 0.5)
 	if int(sd.get("cap", 0)) > 0 and int(sd.get("store", 0)) == 0: # (beds for the people, and the room births need: a free bed each)
@@ -2109,7 +2157,7 @@ func _purses_total() -> float:
 func summary() -> Dictionary:
 	return {"level": level(), "weights": last.duplicate(), "rates": rate.duplicate(), "income": income.duplicate(), "horizon_days": horizon().size(),
 		"standard": standard(), "wealth": wealth(), "output_per_head": output_per_head(),
-		"prices": market.duplicate(), "shortfalls": shortfalls().duplicate(),
+		"prices": market.duplicate(), "shortfalls": shortfalls().duplicate(), "marketplace": sim.mkt.summary(),
 		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini(), "gini_per_head": gini_per_head(), "families": sim.fam.households().size(), "wage": wage(),
 			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size(), "goods": _goods_summary(), "apprentices": patrons.size(), "standing": _standing_counts()},
 		"coverage": {"comfort": comfort_coverage(), "spirit": spirit_coverage(), "order": order_coverage(), "safety": safety_coverage(), "tools": coverage_of("tools"), "cloth": coverage_of("cloth")},

@@ -1768,6 +1768,36 @@ are too short to show), and richer games are raided *less* (corr -0.30 over 12 g
 land decides raids more than wealth here, and woodland games are both poorer and raided more).
 Order past face-to-face size is n/a: no game reached 150 in 30 days.
 
+### 14.40 The marketplace (2026-12-04)
+
+**Trade is measured** (`marketplace.gd`, `sim.mkt`, docs/simulation.md §12.7). Every good that
+changes hands for money is trade: the stores' hand-out paid for by a household
+(`soc.pay_for()`, now shared with the stalls), a piece sold over a stall, a workshop's fee, a
+tavern's drink. Its worth a day, smoothed over three days, is the turnover; the condition
+`trade_above` reads it. **A market is a building of the plan**, priced like the others by how
+short its need is: comfort's value times how far the turnover has outgrown what the markets
+carry (structures.json `market.carries`: 20, 60, 200 a day). It is laid out on the plaza once
+there is trade, and grows in place (stalls → square → grand market, the same footprint).
+**Makers sell over its stalls:** a maker with no workshop takes a free stall by day, works
+×1.15-1.25 faster than at home (no hawking from door to door), and each piece goes there and
+then to the household that wants it most and can pay. The buyer pays the maker's family, not
+the commons; a tenth is the market's dues. So a market moves money from the commons to the
+makers, the first private trade between households.
+
+Two findings while building it. The planner lays out only what is in the build menu
+(`D.VILLAGE_BUILDS`): the market was never laid out until it was added there. Priced at the
+flat `other` (0.5) it was laid out but never grew: a busy town always wanted something
+dearer. Its own price fixed that.
+
+Measured, seed 2 over 120 days on The Ford: turnover is about 5-10 a day in a village of
+40-90 (spiky: a round of tools handed out at once), 20-50 in a town of 150-200. The stalls rise
+at day 63 (55 people), the square at day 107 (140; held a while for a Builder, the rank every
+upgrade needs), the grand market at day 110 (190), with about 150 pieces sold over the stalls
+in all. No invariant broke. Still open: few makers stay at the stalls (often none in the town,
+whose makers have workshops), so most of the trade remains the stores' hand-out. The stalls'
+gain is small beside a workshop's. A market whose prices clear flows (§14.30) would give the
+stalls a stronger reason.
+
 ## 15. Households: each family in its own interest (plan, 2026-11-28)
 
 **Why.** In the first cut one rule decides every hand: the tribe's price times the person's

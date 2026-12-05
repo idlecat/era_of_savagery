@@ -2174,6 +2174,7 @@ const SITE_SHAPES := {
 	"council_ring": ["round", 26], "totem_shrine": ["round", 14], "grand_altar": ["rect", 26],
 	"weapon_rack": ["round", 14], "aurochs_pen": ["round", 26], "bonfire": ["round", 14], "lookout_tower": ["round", 14], "smokehouse": ["round", 18], "longhouse": ["rect", 30], "temple": ["round", 18], "trading_post": ["round", 20],
 	"cookhouse": ["rect", 20], "warehouse": ["rect", 30], "tavern": ["rect", 20], "potters_yard": ["round", 20], "weavers_hall": ["rect", 30],
+	"market": ["round", 26], "market_square": ["round", 26], "grand_market": ["round", 26],
 }
 func _site_model(s) -> String:
 	var look := _look(s)
@@ -2320,6 +2321,7 @@ func _draw_structure(s) -> void:
 					"cookhouse": _smoke(iso(s.pos + Vector2(-7, -3)) - Vector2(0, 30), s.id)
 					"tavern": _smoke(iso(s.pos + Vector2(-9, -6)) - Vector2(0, 30), s.id)
 					"potters_yard": _smoke(iso(s.pos + Vector2(11, -6)) - Vector2(0, 14), s.id)
+				if ArtCivic.STALLS.has(_look(s)): _market_people(s)
 			_era_dressing(s, b) # the tribe's growing pride shows at the great places
 			return
 	match _look(s):
@@ -2637,6 +2639,63 @@ func _era_dressing(s, b: Vector2) -> void:
 					_pennant(b + Vector2(cos(ang) * 18, sin(ang) * 9), 26, s.id + i)
 		"totem_shrine", "grand_altar", "temple":
 			if era >= 3: _pennant(b + Vector2(-26, 6), 46, s.id)
+
+## The market's people (marketplace.gd): a few of the stallholders (structures.json market.shown),
+## each beside their stall facing the middle, and a few shoppers, who are not people of the sim but the trade drawn
+## (sim.mkt.crowd(): more as it grows, none at night): each lingers at a stall's counter, then
+## strolls round to another. The stallholders are asked for every few frames, not every frame.
+var _mkt_vend := {} # market id -> [frame to ask again, the stallholders' colours]
+const SHOPPER_CLOTH := [Color("#8a5a3a"), Color("#6a7a4a"), Color("#a8865c"), Color("#5a6a8a"), Color("#9a4a3a"), Color("#7a6a5a"), Color("#b89a6a"), Color("#4a6a5a")]
+func _market_people(s) -> void:
+	if art == null or not art.has("man_idle_0_0"): return
+	var look := _look(s)
+	var n: int = ArtCivic.STALLS[look]["at"].size()
+	var vc = _mkt_vend.get(s.id)
+	if vc == null or _node_frame >= int(vc[0]):
+		vc = [_node_frame + 12, sim.mkt.vendors(s).map(func(v): return v.color)]
+		_mkt_vend[s.id] = vc
+	var figs: Array = [] # [world pos, facing (world), walking, cloth, seed]
+	var cols: Array = vc[1]
+	var shown := int(D.STRUCTURES[s.type]["market"].get("shown", n)) # (not everyone: a few stand for the rest)
+	for i in mini(cols.size(), mini(n, shown)):
+		var k := (i * n) / maxi(1, mini(n, shown)) # (spread round the ring)
+		var sp: Vector2 = ArtCivic.stall_at(look, k)
+		var inward := -sp.normalized()
+		figs.append([s.pos + sp + inward * 5.0 + inward.orthogonal() * 13.5, inward, false, cols[i], s.id * 13 + i])
+	var rr: float = float(ArtCivic.STALLS[look]["r"]) * ArtCivic.MARKET_K - 13.0
+	for j in sim.mkt.crowd(s):
+		var cyc := 10.0 + 6.0 * _h(s.id * 31 + j, 3)
+		var ph := anim_t / cyc + _h(s.id * 17 + j, 4) * 7.0
+		var seg := int(floor(ph))
+		var f := ph - seg
+		var a0 := deg_to_rad(float(ArtCivic.STALLS[look]["at"][int(_h(seg * 7 + j, 5) * n) % n])) + (_h(seg + j * 3, 6) - 0.5) * 0.35
+		var a1 := deg_to_rad(float(ArtCivic.STALLS[look]["at"][int(_h((seg + 1) * 7 + j, 5) * n) % n])) + (_h(seg + 1 + j * 3, 6) - 0.5) * 0.35
+		var col: Color = SHOPPER_CLOTH[(s.id + j * 3) % SHOPPER_CLOTH.size()]
+		if f < 0.6 or is_equal_approx(a0, a1): # (at the counter, looking at the goods)
+			var at := Vector2.from_angle(a0)
+			figs.append([s.pos + at * rr, at, false, col, j])
+		else: # (strolling round the square to the next stall)
+			var u := (f - 0.6) / 0.4
+			var a := lerp_angle(a0, a1, u)
+			var d := signf(angle_difference(a0, a1))
+			figs.append([s.pos + Vector2.from_angle(a) * rr, Vector2.from_angle(a + d * PI / 2), true, col, j])
+	figs.sort_custom(func(x, y): return x[0].x + x[0].y < y[0].x + y[0].y) # (back to front)
+	for fg in figs:
+		var b := iso(fg[0])
+		var dir: Vector2 = iso(fg[1]).normalized()
+		var di := 0
+		var best := -2.0
+		for i in sprite_dirs.size():
+			var dd: float = sprite_dirs[i].dot(dir)
+			if dd > best:
+				best = dd
+				di = i
+		var key := "man_walk_%d_%d" % [di, int(anim_t * 11.0 + int(fg[4])) % 8] if fg[2] else "man_idle_%d_0" % di
+		_scale_about(b, FIG_SCALE)
+		_ell(b + Vector2(1, 0), 6, 2.4, SHADOW)
+		_sprite(key, b, 0.95)
+		_sprite(key + "_cloth", b, 0.95, fg[3])
+		ci.draw_set_transform(-_org())
 
 ## How far the settlement round `p` has grown: 0 band or camp, 1 village, 2 town, 3 city
 ## (its place on the ladder of society.json levels, the camp drawn as the band).
@@ -4033,6 +4092,7 @@ func _sync_items() -> void:
 			var key := "s%d" % st.id
 			seen[key] = true
 			var anim: bool = st.type in ["bonfire", "fishing_dock", "aurochs_pen", "smelter", "council_ring", "smokehouse", "cookhouse", "tavern", "potters_yard"] or not st.built or st.reno \
+				or (st.built and sim.mkt.is_market(st.type)) \
 				or (st.type in ["hut", "large_hut"] and sim.has_tech("fire")) \
 				or (st.type in ["totem_shrine", "temple", "grand_altar"] and sim.evo.era >= 3) # (era pennants flutter)
 			var sp := iso(st.pos)

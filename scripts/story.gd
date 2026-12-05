@@ -125,6 +125,7 @@ func holds(w: Dictionary) -> bool:
 	if w.has("standard") and sim.soc.standard() < float(w["standard"]): return false # (the society model: the standard of living 0..1, society.gd)
 	if w.has("wealth") and sim.soc.wealth() < float(w["wealth"]): return false
 	if w.has("output") and sim.soc.output_per_head() < float(w["output"]): return false
+	if w.has("trade_above") and sim.mkt.per_day() < float(w["trade_above"]): return false # (the worth that changes hands between households a day: marketplace.gd)
 	if w.has("food_frac") and sim.stock["food"] < sim.food_cap() * float(w["food_frac"]): return false
 	if w.has("homeless") and sim.living().size() - sim.pop_cap() < int(w["homeless"]): return false
 	if w.has("store_below") and sim.food_cap() >= count(w["store_below"]): return false # (the stores hold less than this: a winter's need, say)
@@ -185,7 +186,7 @@ const COND_TYPES := {"contract": "any", "time": "num", "day": "num", "pop": "num
 	"met": "str", "tech": "str", "invention": "str", "find": "str", "era": "num", "season": "str", "built": "str", "devotion": "num",
 	"mood": "num", "food_frac": "num", "homeless": "num", "village_full": "num", "beds_free_below": "any", "wood": "num", "fewer": "counts", "deaths": "num", "culture": "nums",
 	"after": "str", "told": "str", "joined": "str", "happened": "str", "oxen": "num", "friend_any": "bool", "outposts": "num", "pop_below": "num", "career": "str", "can_settle": "bool", "store_below": "any",
-	"standard": "num", "wealth": "num", "output": "num", "level": "str",
+	"standard": "num", "wealth": "num", "output": "num", "level": "str", "trade_above": "num",
 	"short": "nums", "gini": "num", "keep_below": "num", "civic_below": "num", "policy": "dict", "vacant": "str", "family": "nums"}
 
 static func _num_ok(v) -> bool:

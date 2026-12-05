@@ -688,6 +688,39 @@ price as the town spreads, so walls and roads come when they pay.
 - **The standard of living** is how well the everyday needs are covered on average (food
   today, beds, comfort, spirit, health, order). It sways the tribe's mood.
 
+### 12.7 The marketplace (built)
+
+- **Trade is measured.** Every good that changes hands for money is trade: a piece the
+  stores hand out to a household that pays for it, a piece sold over a stall, a maker's fee
+  to a workshop, a tavern's drink. Its worth a day, smoothed over three days, is the
+  **turnover** (`marketplace.gd`, `sim.mkt`). A band, whose households keep nothing, has none.
+- **A market is laid out when there is trade enough.** The planner lays out *market stalls*
+  on the plaza once the turnover passes a set amount a day (the condition `trade_above`).
+  As it grows, the market grows with it: a *market square* round a well, then, in the second
+  era, a *grand market* round a market hall. Each stage is an upgrade made in place on the
+  same footprint. A tribe has one market. It grows rather than another being laid out. The
+  plan prices a market like any building, by how short its need is. Each stage carries so
+  much trade a day (20, 60 and 200), and the price is comfort's value times how far the
+  turnover has outgrown what the market carries: none while it carries it all, so a market
+  grows only when business outgrows it. The player can also lay one out from the build menu.
+- **Makers sell over its stalls.** A maker with no workshop of their own takes a free stall
+  by day (a market has 3, 6 or 10). There they work a little faster than at home, since no
+  time is lost hawking from door to door (×1.15, ×1.2, ×1.25). Each piece they make is sold
+  there and then to the household that wants it most and can pay: whoever owns least of it
+  (a tool to those at the work it serves first), not of the maker's own family. The buyer
+  pays what the stores would charge (its price times the share households keep), and pays
+  it to the maker's family. A tenth of it is the market's dues, to the public purse. A piece
+  nobody wants or can pay for goes to the stores, as from home. At nightfall the stalls
+  close and their keepers go home.
+- **Presentation:** the market is drawn at its stage (3, 6 or 10 stalls) and its standing. A
+  few of the stallholders are drawn beside their stalls (at most 1, 2 or 3; the rest are
+  inside, as at a workshop). A few shoppers stroll from stall to stall (at most 2, 2 or 3),
+  more as the turnover grows and none at night. They are not people of the simulation: who
+  buys is decided by the rule above. People are drawn larger than life, so a full market would
+  hide its own stalls. A few figures stand for the rest. The building's panel
+  shows the stalls taken, the trade a day and what sold the day before.
+  `soc.summary().marketplace` gives the same to a game master.
+
 ---
 
 ## 13. Settlements and buildings

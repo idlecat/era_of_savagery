@@ -15,7 +15,7 @@ const ArtHomes = preload("res://scripts/art_homes.gd")
 const ArtCivic = preload("res://scripts/art_civic.gd")
 const ArtImport = preload("res://scripts/art_import.gd")
 
-const ART_VERSION := 34
+const ART_VERSION := 36
 const DOCK_YAW_SIGN := -1.0 # (which way a yaw turns on the map)
 const BAKE_SCALE := 2.0
 const PPU := 1.06066 * BAKE_SCALE

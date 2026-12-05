@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_flood_walk, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_trail_routing, test_bridges, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade, test_marriage, test_automated_mode]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_flood_walk, test_dry_beds, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_trail_routing, test_bridges, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_marketplace, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade, test_marriage, test_automated_mode]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -8080,6 +8080,101 @@ func test_owned_goods() -> void:
 	var sim2 = _new_sim()
 	SaveGame.decode_into(sim2, data)
 	check(absf(float(sim2.fam.of(sim2.unit_by_id(a.id)).goods.get("tools", 0.0)) - 0.75) < 1e-6, "owned goods are saved")
+
+## The marketplace (marketplace.gd, docs/simulation.md §15.6): trade measured as turnover; a
+## market laid out and grown by it; makers sell over its stalls by day.
+func test_marketplace() -> void:
+	print("\n== The marketplace ==")
+	var sim = _new_sim()
+	sim.techs["pottery"] = true
+	var S: Dictionary = sim.soc.S.duplicate(true)
+	S["households"]["keep"]["band"] = 0.5 # (households keep a share, so they pay for what they get)
+	sim.soc.S = S
+	var grown: Array = sim.living().filter(func(u): return u.role == "")
+	for u in sim.living():
+		sim.fam.of(u).goods = {}
+		sim.fam.of(u).purse = 100.0
+	# the trade, measured: what households pay for what the stores hand out
+	check(not sim.story.holds({"trade_above": 1.0}), "no trade yet: trade_above does not hold")
+	sim.mkt.update(0.0)
+	sim.stock["pots"] = 3.0
+	sim.soc._hand_out()
+	var paid: float = sim.soc.price_of("pots") * 0.5 * 3.0
+	check(absf(sim.mkt.today - paid) < 1e-4 and float(sim.mkt.sold.get("pots", 0.0)) == 3.0, "three pots handed out and paid for are the day's trade (%.2f)" % sim.mkt.today)
+	check(sim.story.holds({"trade_above": paid * 0.5}) and not sim.story.holds({"trade_above": paid * 1000.0}), "trade_above reads the trade a day")
+	check(not sim.story.holds({"trade_above": "lots"}), "a malformed trade_above never holds")
+	sim.time += D.DAY_LEN
+	sim.mkt.update(0.0)
+	check(sim.mkt.turnover > 0.0 and sim.mkt.today == 0.0 and float(sim.mkt.sold_last.get("pots", 0.0)) == 3.0, "a new day folds the day's trade into the turnover")
+	# one market, grown rather than doubled
+	check(sim.soc.build_price({"structure": "market"}) > 0.0, "the plan prices a first market")
+	sim.stock["wood"] = 200.0
+	sim.soc.public_purse = 1000.0
+	sim.mkt.turnover = 1.0
+	check(not sim.improve.wanted().any(func(r): return r.get("structure", "") == "market" and not r.has("upgrade")), "with little trade the planner wants no market")
+	sim.mkt.turnover = 1000.0
+	check(sim.improve.wanted().any(func(r): return r.get("structure", "") == "market" and not r.has("upgrade")), "with trade enough the planner lays out a market")
+	var p: Vector2 = sim.improve.spot("market", "village")
+	check(p != Vector2.INF, "the planner finds the market a place on the plaza")
+	var m = sim.add_structure("market", p, true)
+	sim.buildings_changed()
+	check(sim.soc.build_price({"structure": "market"}) == 0.0, "with one standing, a second is not wanted")
+	check(sim.soc.build_price({"upgrade": "market", "structure": "market_square"}) > 0.0, "but growing it is")
+	check(sim.upgrades_for(m).any(func(o): return o["to"] == "market_square"), "a market grows into a market square")
+	sim.stock["stone"] = 100.0
+	check(sim.improve.wanted().any(func(r): return r.get("upgrade", "") == "market"), "with trade enough the planner grows it")
+	sim.mkt.turnover = 1.0
+	check(not sim.improve.wanted().any(func(r): return r.get("upgrade", "") == "market"), "and not with little")
+	sim.mkt.turnover = 20.0
+	check(sim.soc.build_price({"upgrade": "market", "structure": "market_square"}) == 0.0, "nor while the market carries the trade it has")
+	sim.mkt.turnover = 1000.0
+	# a maker with no workshop takes a stall by day
+	var maker = grown[0]
+	sim.stock["wood"] = 50.0
+	check(sim.mkt.stall_for(maker) == m, "a free stall at the market for a maker")
+	check(sim.soc.assign_craft(maker, "pots") and int(maker.job["struct_id"]) == m.id, "a maker with no workshop works at the market's stall")
+	var mf = sim.fam.of(maker)
+	for u in sim.living(): sim.fam.of(u).goods = {}
+	sim.fam.of(maker).goods = {"pots": 5.0} # (the maker's own family has what it wants: it doesn't buy its own)
+	var p0: float = mf.purse
+	var pub0: float = sim.soc.public_purse
+	var st0: float = float(sim.stock.get("pots", 0.0))
+	var buyer = sim.soc.buyer_for("pots", sim.soc.price_of("pots") * 0.5, mf)
+	check(buyer != null and sim.fam.of(buyer) != mf, "a buyer is found, not of the maker's own family")
+	var bf = sim.fam.of(buyer)
+	var b0: float = bf.purse
+	check(sim.mkt.sell(maker, "pots", m), "a piece made at the stall is sold there")
+	var price: float = sim.soc.price_of("pots") * 0.5
+	var dues: float = price * float(D.STRUCTURES["market"]["market"]["dues"])
+	check(absf(mf.purse - (p0 + price - dues)) < 1e-4 and absf(bf.purse - (b0 - price)) < 1e-4 and absf(sim.soc.public_purse - (pub0 + dues)) < 1e-4, "the buyer pays the maker's family; the dues go to the commons")
+	check(float(bf.goods.get("pots", 0.0)) == 1.0 and float(sim.stock.get("pots", 0.0)) == st0, "the buyer has the piece; the stores never held it")
+	for u in sim.living(): sim.fam.of(u).purse = 0.0
+	check(not sim.mkt.sell(maker, "pots", m), "with no buyer who can pay, nothing is sold (it goes to the stores)")
+	# the stall works a little faster, and closes at night
+	maker.inside = m.id
+	maker.pos = m.pos
+	maker.job = {"type": "craft", "good": "pots", "struct_id": m.id, "t": 0.0}
+	sim.soc.do_craft(maker, maker.job, 1.0)
+	var at_stall: float = float(maker.job["t"])
+	var hut = sim.own_hut(maker)
+	if hut != null:
+		maker.inside = hut.id
+		maker.job = {"type": "craft", "good": "pots", "struct_id": hut.id, "t": 0.0}
+		sim.soc.do_craft(maker, maker.job, 1.0)
+		check(at_stall > float(maker.job["t"]) * 1.1, "work at a stall goes faster than at home (%.3f / %.3f)" % [at_stall, float(maker.job["t"])])
+	sim.time = floor(sim.time / D.DAY_LEN) * D.DAY_LEN + D.DAY_LEN * 0.85
+	check(sim.rest_time() and sim.mkt.stall_for(maker) == null, "the stalls close at night")
+	maker.inside = m.id
+	maker.job = {"type": "craft", "good": "pots", "struct_id": m.id, "t": 0.0}
+	sim.soc.do_craft(maker, maker.job, 1.0)
+	check(maker.job.is_empty() and maker.inside < 0, "at nightfall the stallholder leaves the stall")
+	check(sim.mkt.crowd(m) == 0, "no shoppers drawn at night")
+	var sm: Dictionary = sim.soc.summary()["marketplace"]
+	check(sm["markets"].size() == 1 and sm.has("turnover") and sm.has("sold_yesterday"), "a game master reads the market")
+	var data: Dictionary = SaveGame.encode(sim)
+	var sim2 = _new_sim()
+	SaveGame.decode_into(sim2, data)
+	check(absf(sim2.mkt.turnover - sim.mkt.turnover) < 1e-6, "the turnover is saved")
 
 ## Households stage 5 (society.md §14.32): what inequality does: envy, order, disputes,
 ## patronage.

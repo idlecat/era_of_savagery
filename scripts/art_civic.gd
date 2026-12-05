@@ -14,7 +14,29 @@ const BUILDINGS := {
 	"grand_altar": [224, 26.0], "weapon_rack": [128, 12.0], "lookout_tower": [224, 34.0], "smokehouse": [192, 10.0],
 	"cookhouse": [224, 12.0], "temple": [224, 22.0], "trading_post": [192, 12.0], "warehouse": [288, 18.0],
 	"aurochs_pen": [224, 6.0], "tavern": [256, 14.0], "potters_yard": [224, 10.0], "weavers_hall": [288, 14.0],
+	"market": [352, 10.0], "market_square": [400, 10.0], "grand_market": [448, 18.0],
 }
+
+## Where a market's stalls stand (marketplace.gd): per stage, the world angle (degrees) round
+## its centre and the radius of each stall in the model, its counter facing the middle; the
+## model is built at MARKET_K its size. world_view.gd draws the stallholders and shoppers at
+## them (model x, z = world x, y).
+const MARKET_K := 1.45
+const STALLS := {
+	"market": {"r": 22.0, "at": [150.0, 225.0, 300.0]},
+	"market_square": {"r": 24.0, "at": [110.0, 155.0, 200.0, 245.0, 290.0, 335.0]},
+	"grand_market": {"r": 27.0, "at": [80.0, 112.0, 144.0, 176.0, 208.0, 240.0, 272.0, 304.0, 336.0, 8.0]},
+}
+
+## The place of stall i of a market of type t round its centre, in the model (its counter faces
+## the middle).
+static func _stall_model(t: String, i: int) -> Vector2:
+	var st: Dictionary = STALLS[t]
+	return Vector2.from_angle(deg_to_rad(float(st["at"][i % st["at"].size()]))) * float(st["r"])
+
+## The same in world units, from the market's centre.
+static func stall_at(t: String, i: int) -> Vector2:
+	return _stall_model(t, i) * MARKET_K
 
 var b # the baker
 var h # ArtHomes: the shared pieces
@@ -48,6 +70,7 @@ func build(t: String, w: int, snowy: bool) -> Node3D:
 		"aurochs_pen": return pen(w, snowy)
 		"tavern": return tavern(w, snowy)
 		"potters_yard": return potters_yard(w, snowy)
+		"market", "market_square", "grand_market": return market(t, w, snowy)
 	return weavers_hall(w, snowy)
 
 # ------------------------------------------------------------------ shared pieces
@@ -633,3 +656,92 @@ func weavers_hall(w: int, snowy: bool) -> Node3D:
 	if w == 2: h.banner(root, Vector3(-length / 2 - 4, 0, -depth / 2), 36.0)
 	elif w == 0: neglect(root, 26, snowy, 141)
 	return root
+
+## A market (marketplace.gd), at its stage: a few stalls on trodden ground (market), a ring of
+## stalls round a well on a square edged with stones (market_square), and under a great roof on
+## posts, paved, with stalls all round (grand_market). Each stall has posts, a sloping awning,
+## a counter of goods facing the middle; by standing the awnings are faded hides, dyed cloth, or
+## striped, and the grand have banners.
+func market(t: String, w: int, snowy: bool) -> Node3D:
+	var top := Node3D.new()
+	var root := Node3D.new()
+	root.scale = Vector3.ONE * MARKET_K
+	top.add_child(root)
+	var st: Dictionary = STALLS[t]
+	var n: int = st["at"].size()
+	var cloths := [Color("#b03a2b"), Color("#2f4f78"), Color("#c89a38"), Color("#3d6a3a"), Color("#8a4a7a"), Color("#c46a2a")]
+	if t != "market": court(root, 33.0, snowy, 1900, deg_to_rad(45.0)) # (the square: a kerb of stones, open toward the viewer)
+	if t == "market_square": # (a well in the middle)
+		var stone: ShaderMaterial = _stone(snowy)
+		b.mi(root, b.lumpy(b.cyl(4.2, 4.6, 3.2, 14), 0.25, 1901, 0.4), stone, Vector3(0, 1.6, 0))
+		b.mi(root, b.cyl(3.2, 3.2, 0.4, 12), b.mat(Color("#2a3a44"), "fine", 0.2), Vector3(0, 3.1, 0))
+		var post: ShaderMaterial = _wood(snowy, Color("#5e3d22"))
+		for sx in [-1, 1]: b.mi(root, b.cyl(0.4, 0.5, 8, 6), post, Vector3(sx * 3.6, 4.5, 0))
+		b.mi(root, b.cyl(0.35, 0.35, 8.4, 6), post, Vector3(0, 8.4, 0), Vector3(0, 0, 90))
+	if t == "grand_market": # (paving, and a market hall on posts in the middle)
+		var pave: ShaderMaterial = _stone(snowy, Color("#a29c90"))
+		for i in 30:
+			var a := i * 2.399
+			var rr := 4.0 + sqrt(float(i)) * 4.3
+			b.mi(root, b.lumpy(b.box(Vector3(5.2, 0.5, 4.2)), 0.2, 1910 + i, 0.4, true), pave, Vector3(cos(a) * rr, 0.25, sin(a) * rr), Vector3(0, rad_to_deg(a), 0))
+		var hall := Node3D.new()
+		hall.rotation_degrees.y = 45.0
+		root.add_child(hall)
+		var post: ShaderMaterial = _wood(snowy, Color("#4a2f1a"))
+		for x in [-8.0, 0.0, 8.0]:
+			for z in [-7.0, 7.0]: b.mi(hall, b.cyl(0.7, 0.8, 13, 6), post, Vector3(x, 6.5, z))
+		gable(hall, Vector3.ZERO, 20.0, 16.0, 13.0, 7.0, w, snowy, 1920)
+		sacks(hall, Vector3(-3, 0, -2), 4, snowy)
+		barrel(hall, Vector3(5, 0, 2), snowy)
+		h.banner(root, Vector3(-30, 0, 8), 34.0)
+		h.banner(root, Vector3(8, 0, -30), 34.0)
+	for i in n:
+		var p := _stall_model(t, i)
+		_stall(root, Vector3(p.x, 0, p.y), rad_to_deg(atan2(-p.x, -p.y)), cloths[(i * 5 + 1) % cloths.size()], w, snowy, 1930 + i, i)
+	if t == "market": # (goods laid out on mats in the open, between the stalls)
+		var mat_col: ShaderMaterial = b.mat(Color("#a08860"), "coarse", 0.3, Vector3(2, 1, 2), 0.4, 0.6 if snowy else 0.0)
+		for q in [Vector3(-4, 0, -8), Vector3(-10, 0, 2)]:
+			b.mi(root, b.box(Vector3(7, 0.3, 5)), mat_col, q + Vector3(0, 0.15, 0), Vector3(0, 30, 0))
+			b.call("_pot", root, q + Vector3(-1.5, 0.3, 0), 0.45)
+			sacks(root, q + Vector3(2.5, -0.6, 0), 1, snowy)
+	if w == 0: neglect(root, 30, snowy, 1950)
+	elif w == 2 and t != "grand_market": h.banner(root, Vector3(-26, 0, -14), 28.0)
+	return top
+
+## One stall at `c`, its counter turned (yaw degrees) toward the middle: four posts, an awning
+## sloping back, a counter of goods (pots, cloth, sacks, baskets or hides, by `kind`).
+func _stall(root: Node3D, c: Vector3, yaw: float, cloth: Color, w: int, snowy: bool, seed: int, kind: int) -> void:
+	var st := Node3D.new()
+	st.position = c
+	st.rotation_degrees.y = yaw
+	root.add_child(st)
+	var sn := 0.6 if snowy else 0.0
+	var wood: ShaderMaterial = _wood(snowy, Color("#7a5530"))
+	for x in [-7.0, 7.0]:
+		b.segment(st, Vector3(x, 0, 4.5), Vector3(x, 13, 4.5), 0.6, wood)
+		b.segment(st, Vector3(x, 0, -4.5), Vector3(x, 10, -4.5), 0.6, wood)
+	var col: Color = [Color("#8a7458"), cloth, cloth][w]
+	var awning: ShaderMaterial = b.mat(col, "coarse", 0.12, Vector3(1, 3, 1), 0.5, sn)
+	if w == 2: awning = b.tune(awning, {"stripe_amt": 0.85, "stripe_color": Color("#e8d8a8"), "stripe_axis": Vector3(1, 0, 0), "stripe_freq": 0.7})
+	if w == 0: awning = b.tune(awning, {"grime": 0.5})
+	b.mi(st, b.lumpy(b.box(Vector3(17, 0.8, 12)), 0.3 if w == 0 else 0.1, seed, 0.3), awning, Vector3(0, 11.8, 0.4), Vector3(-14, 0, 0))
+	b.mi(st, b.box(Vector3(14, 1.0, 3.6)), b.mat(Color("#8a6238"), "streak", 0.25, Vector3(4, 1, 1), 0.5), Vector3(0, 5.2, 4.6))
+	for x in [-6.0, 6.0]: b.mi(st, b.box(Vector3(1.2, 5, 1.2)), wood, Vector3(x, 2.5, 4.6))
+	var goods: int = [1, 2, 3][w]
+	match kind % 5:
+		0:
+			for j in goods + 1: b.call("_pot", st, Vector3(-4.5 + j * 3.2, 5.7, 4.6), 0.4)
+		1:
+			for j in goods + 1:
+				var cl: ShaderMaterial = b.mat([Color("#b03a2b"), Color("#2f4f78"), Color("#d8b040"), Color("#e6d6a8")][(j + seed) % 4], "fine", 0.4, Vector3.ONE, 0.3)
+				b.mi(st, b.cyl(0.9, 0.9, 3.4, 8), cl, Vector3(-4.5 + j * 3.0, 6.6, 4.6), Vector3(0, 0, 90))
+		2: sacks(st, Vector3(-1, 4.6, 4.6), goods + 1, snowy)
+		3:
+			var bk: ShaderMaterial = b.mat(Color("#b8945a"), "streak", 0.3, Vector3(1, 3, 1), 0.5)
+			for j in goods + 1:
+				b.mi(st, b.cyl(1.5, 1.1, 1.8, 10), bk, Vector3(-4.5 + j * 3.2, 6.6, 4.6))
+				b.mi(st, b.sph(1.2, 8, 5), b.mat([Color("#c0392b"), Color("#d8a030"), Color("#6a8a3a")][j % 3], "fine", 0.3), Vector3(-4.5 + j * 3.2, 7.6, 4.6), Vector3.ZERO, Vector3(1, 0.5, 1))
+		4:
+			var fur: ShaderMaterial = b.mat(Color("#9a7a54"), "coarse", 0.3, Vector3.ONE, 0.5)
+			for j in goods: b.mi(st, b.lumpy(b.sph(2.4, 10, 6), 0.4, seed + j, 0.5), fur, Vector3(-3 + j * 3.4, 6.2, 4.4), Vector3.ZERO, Vector3(1.3, 0.5, 1))
+	if w >= 1: b.mi(st, b.lumpy(b.box(Vector3(4, 3.5, 3.5)), 0.3, seed + 7, 0.3), b.mat(Color("#c4a26a"), "coarse", 0.3), Vector3(5, 1.75, -2)) # (a crate of stock behind the counter)
