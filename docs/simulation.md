@@ -253,10 +253,17 @@ allied at the end; no match crossed a feud (quarrels are rare, so no alliance fe
   a weapon rack.
 - **Dusk:** people drift to the fire.
 - **Night rest:** between nightfall and dawn, everyone without a reason to stay up goes to
-  bed. A free bed in reach is taken: within 700 units, or anywhere in the settlement they
-  are at, however far it has spread. Among those, the family's own home comes first, else
-  the bed nearest home. Those with no free bed in reach sleep by a fire, or where they
-  stand when no fire is near either.
+  bed, in their own home, the same bed every night. A person chooses a home only when they
+  have none, it is gone, or they have moved to another settlement: their family's own home
+  with room first, else the free bed nearest the settlement's heart, one nobody owns before
+  another family's; and they move into their family's home when it has room. They walk home
+  when the walk (over fords; across a flood only by a bridge) is under 1000 units or the home
+  is in the settlement they are at; otherwise they sleep by a fire, or where they stand. They
+  never take another's bed for the night.
+- **Work near home:** work is sought round each person's own house, not the settlement's
+  centre: the nodes they gather (within 900 units of it, the nearest first), the field and
+  the cookhouse they go to. The bed's reach (1000) is kept above that, so a day's work never
+  leaves anyone out of reach of their bed.
 - **Who stays up:** anyone fighting, fleeing or freezing, the gravediggers, a war party on
   the march, and anyone given an order after nightfall. Day-only work (renovating) waits
   for morning whenever it was ordered.

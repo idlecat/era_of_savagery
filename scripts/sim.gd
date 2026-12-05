@@ -2871,41 +2871,81 @@ func work_group(u: E.Unit) -> String:
 		if key in g["jobs"] or jt in g["jobs"]: return str(g["id"])
 	return str(W["idle"]["id"])
 
+## Where `u` sleeps tonight. Their bed is their home (u.home_id), the same every night: they
+## choose one only when they have none, it is gone, they have moved to another settlement, or
+## their family has room in a home of its own there (see home_for()). They walk home from
+## wherever they are, over a ford if need be, when the walk is shorter than BED_FAR or the
+## home is in the settlement they are at; not across a river in flood but by a bridge.
+## Further, they sleep by a fire or camp; they never take another's bed for the night.
 func pick_bed(u: E.Unit) -> void:
-	var bank := D.region_at(u.pos)
-	var near: Vector2 = u.home if D.region_at(u.home) == bank and u.home.distance_to(u.pos) < BED_FAR else u.pos
-	var taken := beds_taken()
-	# A bed is in reach within BED_FAR, or anywhere in the settlement they are at, however far
-	# it has spread (beds_at()'s rule). Only beds in reach are weighed: their family's own home
-	# first, else the nearest to home. (The family's home was taken first wherever it stood and
-	# then refused as too far, so people slept out beside free beds.)
-	var at: Vector2 = settlement_of(u.pos)
-	var in_town: bool = at.distance_to(u.pos) < BED_FAR
-	var best: E.Structure = null
-	for s in our_built():
-		if not s.type in SHELTERS or D.region_at(s.pos) != bank: continue
-		var cap: int = int(D.STRUCTURES[s.type]["cap"])
-		var used: int = int(taken.get(s.id, 0)) - (1 if u.bed_id == s.id else 0)
-		if used >= cap: continue
-		if s.pos.distance_to(u.pos) >= BED_FAR and not (in_town and settlement_of(s.pos) == at): continue
-		if s.household == u.family_id and u.family_id >= 0: # (their family's own home first, while it has room)
-			best = s
-			break
-		if best == null or s.pos.distance_to(near) < best.pos.distance_to(near): best = s # beds at home first
+	var h := home_for(u)
 	_bed_left(u)
-	if best:
-		u.bed_id = best.id
-		u.home_id = best.id
+	if h and _can_walk_home(u, h):
+		u.bed_id = h.id
 		_bed_taken(u)
-		u.bed_pos = best.pos + Vector2(0, 6)
+		u.bed_pos = h.pos + Vector2(0, 6)
 		return
 	u.bed_id = -1
+	var bank := D.region_at(u.pos)
 	var fire := nearest_serving("sleep", u.pos)
 	if fire and D.region_at(fire.pos) == bank and fire.pos.distance_to(u.pos) < BED_FAR:
 		var a := float(u.id) * 2.39996 # golden angle: spread the sleepers round the fire
 		u.bed_pos = dry_spot(fire.pos + Vector2(cos(a), sin(a)) * (34.0 + float(u.id % 3) * 12.0))
 	else:
 		u.bed_pos = dry_spot(u.pos) # camp in the open, but not at the water's edge
+
+func _can_walk_home(u: E.Unit, h: E.Structure) -> bool:
+	if nat.flooding() and not D.dry_way(u.pos, h.pos): return false
+	if settlement_of(h.pos) == settlement_of(u.pos) and settlement_of(u.pos).distance_to(u.pos) < BED_FAR: return true
+	return D.route_len(u.pos, h.pos, nat.flooding()) < BED_FAR
+
+## The home `u` lives in (u.home_id), kept while it stands in the settlement they call home
+## (u.home); without one, the first with room there: their family's own home, else the one
+## nearest the settlement's heart, nobody's before another family's. A person whose home is not
+## their family's moves into the family's when it has room. null: no room anywhere.
+func home_for(u: E.Unit) -> E.Structure:
+	var town: Vector2 = settlement_of(u.home)
+	var h := struct_by_id(u.home_id) if u.home_id >= 0 else null
+	var fid: int = u.family_id
+	if h and not (h.built and ours(h) and h.type in SHELTERS and settlement_of(h.pos) == town): h = null
+	if h and (fid < 0 or h.household == fid): return h
+	var lives := homes_taken()
+	var best: E.Structure = null
+	var best_k := INF
+	for s in our_built():
+		if not s.type in SHELTERS or s == h or settlement_of(s.pos) != town: continue
+		if int(lives.get(s.id, 0)) >= int(D.STRUCTURES[s.type]["cap"]): continue
+		var mine: bool = fid >= 0 and s.household == fid
+		if h and not mine: continue # (housed already: only their family's own home draws them)
+		var k: float = (0.0 if mine else 1e6 if s.household < 0 else 2e6) + s.pos.distance_to(town) # (theirs, nobody's, another's; then the nearest)
+		if k < best_k:
+			best = s
+			best_k = k
+	if best == null: return h
+	if h and lives.has(h.id): lives[h.id] = int(lives[h.id]) - 1
+	u.home_id = best.id
+	lives[best.id] = int(lives.get(best.id, 0)) + 1
+	return best
+
+## Where `u`'s day starts and ends: their house (u.home_id) while it stands in the
+## settlement they call home, else that settlement (u.home). Work is sought round it.
+func home_spot(u: E.Unit) -> Vector2:
+	var h := struct_by_id(u.home_id) if u.home_id >= 0 else null
+	if h and h.built and ours(h) and settlement_of(h.pos) == settlement_of(u.home): return h.pos
+	return u.home
+
+## How many live in each home (u.home_id), by its id; counted once a tick and kept up as
+## home_for() houses people. A _cache.
+var _cache_homes := {}
+var _cache_homes_key: Array = []
+func homes_taken() -> Dictionary:
+	var lv: Array = living()
+	if not _lists_hold() or _cache_homes_key.size() != 2 or _cache_homes_key[0] != _cache_serial or _cache_homes_key[1] != _cache_living_key:
+		_cache_homes = {}
+		for o in lv:
+			if o.home_id >= 0: _cache_homes[o.home_id] = int(_cache_homes.get(o.home_id, 0)) + 1
+		_cache_homes_key = [_cache_serial, _cache_living_key]
+	return _cache_homes
 
 ## The beds taken: hut id -> how many of the living sleep in it. Counted once a tick, and kept
 ## up as people pick a bed and wake (pick_bed(), wake()): everyone used to count the sleepers
@@ -3662,11 +3702,12 @@ func _set_to_work_raw(u: E.Unit, choice: String, unbuilt = null, fallback := tru
 		give_shift(u)
 		return true
 	var sw: Dictionary = RULES["vice"]["steward"]
-	var field := free_field(u.home, float(sw["area_r"])) if choice == "food" else null
+	var at := home_spot(u) # (work is sought round their own house: the walk home at night is short)
+	var field := free_field(at, float(sw["area_r"])) if choice == "food" else null
 	if field: choice = "field" # (food: a field or dock with a free place before the wild)
-	if not choice in ["build", "lore", "art", "field"] and find_node(choice, u.home, D.region_at(u.home), float(sw["area_r"]), [], u) == null: # (a field is at home: not weighed)
+	if not choice in ["build", "lore", "art", "field"] and find_node(choice, at, D.region_at(at), float(sw["area_r"]), [], u) == null: # (a field is at home: not weighed)
 		if not fallback: # (the one rule: the caller takes the next best by price, society.gd place())
-			var some := find_node(choice, u.home, D.region_at(u.home), float(sw["area_r"]))
+			var some := find_node(choice, at, D.region_at(at), float(sw["area_r"]))
 			if some != null:
 				var why := weigh.why_not(weigh.plan(u, choice), some.pos)
 				weigh.note_refused(u, why if why != "" else "cold")
@@ -3680,10 +3721,10 @@ func _set_to_work_raw(u: E.Unit, choice: String, unbuilt = null, fallback := tru
 		"lore": assign_ritual(u, u.home + Vector2(randf_range(-60, 60), -randf_range(30, 70)))
 		"art": folk.start_art(u)
 		_:
-			var opts := {"bank": D.region_at(u.home), "area": u.home, "area_r": float(sw["area_r"])}
+			var opts := {"bank": D.region_at(at), "area": at, "area_r": float(sw["area_r"])}
 			if choice == "food": # (to the wild food that yields this season, as the society model credits it)
 				var ks: Array = soc.yielding_kinds(hz.season_idx())
-				var n := find_node("food", u.home, D.region_at(u.home), float(sw["area_r"]), ks, u) if not ks.is_empty() else null
+				var n := find_node("food", at, D.region_at(at), float(sw["area_r"]), ks, u) if not ks.is_empty() else null
 				if n: opts["node_id"] = n.id
 			assign_gather(u, choice, opts)
 	if choice != "build" and choice != "art": give_shift(u) # (gathering, fields, rites: a stint, then a new look at what is needed)
@@ -3692,10 +3733,11 @@ func _set_to_work_raw(u: E.Unit, choice: String, unbuilt = null, fallback := tru
 ## What the Steward gives `u` instead of gathering `res` when no place for it is a safe walk
 ## away (weigh.gd): the other of food and wood if it is, a building site, else "" (nothing).
 func _steward_instead(u: E.Unit, res: String, unbuilt, reach: float) -> String:
+	var at := home_spot(u)
 	for other in ["food", "wood"]:
-		if other != res and find_node(other, u.home, D.region_at(u.home), reach, [], u) != null: return other
+		if other != res and find_node(other, at, D.region_at(at), reach, [], u) != null: return other
 	if unbuilt: return "build"
-	var some := find_node(res, u.home, D.region_at(u.home), reach)
+	var some := find_node(res, at, D.region_at(at), reach)
 	if some != null:
 		var why := weigh.why_not(weigh.plan(u, res), some.pos)
 		weigh.note_refused(u, why if why != "" else "cold")

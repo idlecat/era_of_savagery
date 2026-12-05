@@ -197,13 +197,14 @@ func go_work(u: E.Unit) -> bool:
 	var w: Dictionary = def(u.career).get("work", {})
 	if w.has("gather"):
 		var res := str(w["gather"])
-		var n = sim.find_node(res, u.home, D.region_at(u.home), float(C["reach"]), w.get("kinds", []), u)
+		var at: Vector2 = sim.home_spot(u) # (round their own house)
+		var n = sim.find_node(res, at, D.region_at(at), float(C["reach"]), w.get("kinds", []), u)
 		if n == null: return false
-		sim.assign_gather(u, res, {"node_id": n.id, "bank": D.region_at(u.home), "area": u.home, "area_r": float(C["reach"])})
+		sim.assign_gather(u, res, {"node_id": n.id, "bank": D.region_at(at), "area": at, "area_r": float(C["reach"])})
 		sim.give_shift(u) # (a stint at the trade, then a look at what the tribe needs)
 		return true
 	if w.has("work_at"): # a field, a dock: the nearest of that type with a free place
-		var f = sim.free_field(u.home, float(C["reach"]), [str(w["work_at"])])
+		var f = sim.free_field(sim.home_spot(u), float(C["reach"]), [str(w["work_at"])])
 		if f == null: return false
 		sim.assign_field(u, f)
 		sim.give_shift(u)

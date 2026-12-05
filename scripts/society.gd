@@ -1926,18 +1926,21 @@ func hunger_mult() -> float:
 	_cache_hunger = 1.0 - (1.0 - float(S["work"]["cook"]["hunger"])) * M.benefit(0.0 if d <= 0.0 else clampf(cooks / d, 0.0, 1.0))
 	return _cache_hunger
 
-## Send u to cook at the nearest cookhouse with a free place (indoors, for a stint).
+## Send u to cook at the cookhouse with a free place nearest their house, within the
+## Steward's reach of it (indoors, for a stint); false if none.
 func assign_cook(u: E.Unit) -> bool:
 	var best = null
+	var at: Vector2 = sim.home_spot(u)
+	var reach := float(sim.RULES["vice"]["steward"]["area_r"])
 	for t in D.STRUCTURES:
 		var ck = D.STRUCTURES[t].get("cooks", null)
 		if ck == null: continue
 		for s in sim.built_of(t):
-			var at := 0
+			var n := 0
 			for o in sim.living():
-				if o.job.get("type", "") == "cook" and int(o.job.get("struct_id", -1)) == s.id: at += 1
-			if at >= int(ck["hands"]): continue
-			if best == null or s.pos.distance_to(u.home) < best.pos.distance_to(u.home): best = s
+				if o.job.get("type", "") == "cook" and int(o.job.get("struct_id", -1)) == s.id: n += 1
+			if n >= int(ck["hands"]) or s.pos.distance_to(at) > reach: continue
+			if best == null or s.pos.distance_to(at) < best.pos.distance_to(at): best = s
 	if best == null: return false
 	sim.set_job(u, {"type": "cook", "struct_id": best.id, "until": sim.time + float(S["work"]["cook"]["stint"])})
 	return true

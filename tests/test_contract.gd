@@ -2193,42 +2193,58 @@ func test_dry_beds() -> void:
 	check(u.sleeping or u.act == "Keeping watch" or u.act == "Going to sleep", "and settles down again (%s)" % u.act)
 
 func test_beds_in_reach() -> void:
-	print("\n== A free bed in reach is used ==")
+	print("\n== Everyone has a bed of their own ==")
 	var sim = _new_sim()
 	sim.structures = sim.structures.filter(func(st): return not st.type in sim.SHELTERS) # (only the huts below)
 	sim.buildings_changed()
+	for o in sim.units: o.home_id = -1
 	var u = sim.unit_by_name("Tuo")
 	sim.fam.ensure()
 	var far: float = sim.BED_FAR
 	var dir := Vector2.ZERO
 	for d in [Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-0.7, -0.7), Vector2(0.7, -0.7)]:
 		var ok := true
-		for k in [0.5, 1.0, 1.3, 1.6, 1.9]:
+		for k in [0.3, 0.5, 1.0, 1.3, 1.6, 1.9, 1.95]:
 			var q: Vector2 = D.VILLAGE + d * far * k
 			if D.is_water(q) or D.region_at(q) != D.region_at(D.VILLAGE): ok = false
 		if ok:
 			dir = d
 			break
 	check(dir != Vector2.ZERO, "found dry land out from the village for the test")
-	# their family's home out of reach, another hut with room near them: they sleep in that one
-	u.pos = D.VILLAGE + dir * far * 1.6 # (out past the settlement's reach)
-	u.home = D.VILLAGE
-	var own = sim.add_structure("hut", D.VILLAGE + dir * far * 0.5, true)
-	own.household = u.family_id
-	var near_hut = sim.add_structure("hut", u.pos + dir * far * 0.3, true)
-	sim.buildings_changed()
-	sim.pick_bed(u)
-	check(u.bed_id == near_hut.id, "their own home too far, they take the free hut nearby, not a bed in the open (bed %d, own %d, near %d)" % [u.bed_id, own.id, near_hut.id])
-	sim.wake(u)
-	# at the settlement, a free bed far across a spread-out town is still theirs to walk to
-	sim.structures.erase(near_hut)
-	sim.structures.erase(own)
+	# a free bed at the far edge of a spread-out settlement is theirs to walk to
 	var edge = sim.add_structure("hut", D.VILLAGE + dir * far * 1.9, true)
 	sim.buildings_changed()
-	u.pos = D.VILLAGE + dir * far * 0.5
+	u.pos = D.VILLAGE + dir * far * 0.3
 	sim.pick_bed(u)
-	check(u.bed_id == edge.id, "a bed at the far edge of the settlement they are at is in reach (bed %d, hut %d at %d)" % [u.bed_id, edge.id, int(edge.pos.distance_to(u.pos))])
+	check(u.bed_id == edge.id and u.home_id == edge.id, "a bed at the far edge of their settlement becomes their home (bed %d, hut %d at %d)" % [u.bed_id, edge.id, int(edge.pos.distance_to(u.pos))])
 	sim.wake(u)
+	# the next night they go back to the same bed, though a nearer one stands empty
+	var nearer = sim.add_structure("hut", D.VILLAGE + dir * far * 0.5, true)
+	sim.buildings_changed()
+	sim.pick_bed(u)
+	check(u.bed_id == edge.id, "they sleep in the same bed every night, not the nearest free one (bed %d, home %d, nearer %d)" % [u.bed_id, edge.id, nearer.id])
+	sim.wake(u)
+	# their family gets a home of its own with room: they move into it
+	nearer.household = u.family_id
+	sim.pick_bed(u)
+	check(u.bed_id == nearer.id and u.home_id == nearer.id, "they move into their family's own home when it has room (bed %d, own %d)" % [u.bed_id, nearer.id])
+	sim.wake(u)
+	# away from home at nightfall they don't take another's bed, even a free one: they camp
+	u.pos = edge.pos + dir * 20.0
+	sim.pick_bed(u)
+	check(u.bed_id < 0 and u.bed_pos != null and u.home_id == nearer.id, "away from home they sleep out, beside a free hut, and keep their home (bed %d, home %d)" % [u.bed_id, u.home_id])
+	sim.wake(u)
+	u.pos = D.VILLAGE + dir * far * 0.3
+	# a full home takes nobody new
+	for i in int(D.STRUCTURES["hut"]["cap"]) - 1:
+		var o = sim.living()[i + 1] if sim.living()[i + 1] != u else sim.living()[i + 2]
+		o.home_id = nearer.id
+	var w = sim.living().filter(func(o): return o.home_id < 0 and o != u)[0]
+	w.family_id = u.family_id
+	w.pos = u.pos
+	sim.pick_bed(w)
+	check(w.home_id != nearer.id, "a full home takes no one more (home %d)" % w.home_id)
+	sim.wake(w)
 
 func test_feat_details() -> void:
 	print("\n== Achievements carry their story ==")
