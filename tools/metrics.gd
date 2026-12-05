@@ -15,10 +15,9 @@
 ##     policy's summary with the baseline and warn where a metric moved past its tolerance, or write it anew)
 ##     [--lands=steppe,woodland] (on a random --map: every policy and seed is played on each of these
 ##     lands, a group of its own in the divergence report)
-##     [--emergence] (VISION.md §4, vision_plan phase 5: the divergence report, how far games under
-##     different policies and lands grow apart in structure, against seed-to-seed noise, and the
-##     stylized-facts check, history's shapes in the games' daily samples; on CI each out of
-##     band is a warning annotation, never a failure)
+##     [--emergence] (VISION.md §4, vision_plan phase 5: divergence, stylized facts, and the
+##     seeded M1 160-person village without institutions; on CI each out of band is a warning,
+##     never a failure)
 ##     The adaptation report (always): repeat kills by the same beast, news's time to common talk,
 ##     news forgotten before it, hunts and beasts slain after one, against ADAPT_BANDS.
 ##     [--jobs=N] (games played at once, each in its own Godot process; default: the machine's cores.
@@ -104,21 +103,32 @@ func _initialize() -> void:
 			continue
 		for ld in lands:
 			for i in runs: games.append([pid, seed0 + i, ld])
+	var order_games: Array = []
+	if a.has("emergence"):
+		for i in runs: order_games.append(["steward", seed0 + i, "the_ford"])
 	if a.has("worker"):
 		_work(games)
 		return
 	var t0 := Time.get_ticks_msec()
 	var jobs := mini(int(a.get("jobs", str(Parallel.default_jobs()))), games.size())
 	var rows: Array = _play_parallel(games, jobs) if jobs > 1 else _play_here(games)
-	_report(rows, pols)
+	var order_rows: Array = []
+	for g in order_games:
+		var r := _play(_load_policy(g[0]), g[1], g[2], true, "the_ford")
+		order_rows.append(r)
+		var large_order: Array = r["daily"].filter(func(x): return int(x["pop"]) >= 150 and float(x["share"]["order"]) >= 0.0).map(func(x): return float(x["share"]["order"]))
+		print("  M1 seed %d order-village: started %d, ended %d people; order share %.2f" % [g[1], r["m1_start_pop"], r["alive"], _avg(large_order)])
+	_report(rows, pols, order_rows)
+	var output_rows: Array = rows.duplicate()
+	output_rows.append_array(order_rows)
 	if a.has("out"):
-		var keys: Array = rows[0].keys().filter(func(k): return not k in ["forecasts", "causes", "challenges", "society", "daily", "structure"]) if not rows.is_empty() else []
+		var keys: Array = output_rows[0].keys().filter(func(k): return not k in ["forecasts", "causes", "challenges", "society", "daily", "structure"]) if not output_rows.is_empty() else []
 		var csv := ",".join(keys) + "\n"
-		for r in rows: csv += ",".join(keys.map(func(k): return str(r[k]).replace(",", ";"))) + "\n"
+		for r in output_rows: csv += ",".join(keys.map(func(k): return str(r[k]).replace(",", ";"))) + "\n"
 		var f := FileAccess.open(a["out"], FileAccess.WRITE)
 		f.store_string(csv)
 		f.close()
-	print("metrics: %d runs in %.0fs%s" % [rows.size(), (Time.get_ticks_msec() - t0) / 1000.0, (", %d at a time" % jobs) if jobs > 1 else ""])
+	print("metrics: %d runs in %.0fs%s" % [output_rows.size(), (Time.get_ticks_msec() - t0) / 1000.0, (", %d at a time" % jobs) if jobs > 1 else ""])
 	_end()
 
 ## Plays the games one after another in this process.
@@ -176,9 +186,37 @@ func _load_policy(id: String) -> Dictionary:
 	var p = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return p if p is Dictionary else {}
 
+## Seeded M1 fixture: start a 160-person village with beds and a cohort-sized food store
+## for the measurement window, while forcing the order rule's institutional multiplier off (as --no-institutions
+## does in society_calc.gd). The Steward remains, matching the village level's order demand.
+func _seed_order_village(sim, days: int) -> int:
+	var target := 160
+	var missing := maxi(0, target - sim.pop_cap())
+	var house_cap := int(D.STRUCTURES["longhouse"].get("cap", 8))
+	var houses := ceili(float(missing) / maxf(1.0, float(house_cap)))
+	for i in houses:
+		var at := D.VILLAGE + Vector2.from_angle(TAU * float(i) / maxf(1.0, float(houses))) * 260.0
+		sim.add_structure("longhouse", at, true)
+	sim.buildings_changed()
+	sim.homes_changed()
+	var batch := int(sim.RULES["migration"]["most_at_once"])
+	while sim.living().size() < target:
+		var need: int = target - sim.living().size()
+		var joined: Array = sim.folk.add_family(mini(need, batch))
+		if joined.is_empty(): break
+	sim.fam.ensure()
+	var reserve := float(target) * 4.0 * float(days + 5)
+	sim.FOOD_STORE_BASE = ceili(reserve) # cohort-sized store: no rot above capacity during the short measurement
+	sim.give({"food": reserve})
+	sim.soc.public_purse = sim.soc.cost_value(sim.stock)
+	sim.improve.on = false # (the fixture measures order at a fixed scale, without growth from new housing)
+	return sim.living().size()
+
 # ------------------------------------------------------------ one game
-func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
-	var m: String = a.get("map", "the_ford")
+func _play(pol: Dictionary, sd: int, land := "random", order_case := false, map_override := "") -> Dictionary:
+	var run_days := int(a.get("days", "12"))
+	if order_case: run_days = mini(run_days, FACT_MIN + 1) # enough daily observations without extending CI time
+	var m: String = map_override if map_override != "" else a.get("map", "the_ford")
 	Cultures.apply(a.get("culture", ""))
 	if MapGen.SIZES.has(m): MapGen.generate(m, int(a.get("tribes", "3")), sd, land)
 	else: Scenarios.apply(m)
@@ -195,8 +233,10 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 	var society_cfg: Dictionary = sim.soc.S.duplicate(true)
 	society_cfg["work"]["birth_projection"] = art_price_mode == "birth_projection"
 	society_cfg["work"]["art_hand_control"] = art_price_mode == "art_hands_control"
+	if order_case: society_cfg["order"]["institutions"] = [] # (M1: calculator's --no-institutions condition)
 	sim.soc.S = society_cfg
 	sim.new_game()
+	var m1_start_pop := _seed_order_village(sim, run_days) if order_case else 0
 	if a.get("storyteller", "on") == "off": sim.set_storyteller(false) # (the society alone, vision_plan 0.5)
 	if pol.get("steward", true):
 		var best = null
@@ -206,7 +246,7 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 	var initial_born := {}
 	for u in sim.units:
 		if u.born_t > -1000.0: initial_born[u.id] = true
-	var r := {"policy": pol["id"], "art_price_mode": art_price_mode, "seed": sd, "land": land if MapGen.SIZES.has(m) else m, "days": 0, "alive": 0, "deaths": 0, "deaths_d20": 0, "starved": 0, "killed": 0, "killed_by": "", "other_deaths": 0, "left": 0,
+	var r := {"policy": pol["id"], "art_price_mode": art_price_mode, "m1_order_case": order_case, "m1_start_pop": m1_start_pop, "seed": sd, "land": land if MapGen.SIZES.has(m) else m, "days": 0, "alive": 0, "deaths": 0, "deaths_d20": 0, "starved": 0, "killed": 0, "killed_by": "", "other_deaths": 0, "left": 0,
 		"near_miss": false, "sick_wave": false, "hungry_sick": false, "famine": false, "hungry_hours": 0.0, "min_food_frac": 1.0, "births": 0, "children_end": 0, "food_end": 0.0,
 		"dilemmas": 0, "dilemma_fired": {}, "feats": 0, "interrupts": 0, "crises": 0, "sealed": 0, "seal_refused": 0,
 		"pauses_per_hour": 0.0, "max_gap_days": 0.0, "era2_day": -1, "ranks": 0, "first_rank_day": -1, "craft_gate_day": -1, "causes": [],
@@ -226,7 +266,7 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 		if not first_abort.has(c.id): first_abort[c.id] = c.abort_reason
 		r["causes"].append(_cause(sim, c)))
 	sim.crisis_started.connect(func(_c): r["crises"] += 1; meaningful.append(sim.time))
-	var days := int(a.get("days", "12"))
+	var days: int = run_days
 	var dt := float(a.get("dt", "0.1"))
 	var end_t := days * D.DAY_LEN
 	var last_pending := ""
@@ -425,7 +465,7 @@ func _short(r: Dictionary) -> String:
 	return "alive %d, deaths %d (starved %d, killed %d%s, other %d%s, left %d), empty stores %.0fh, sick wave %s, min food %d%%, near-miss %s, famine %s, sealed %d, interrupts %d, %.2f pauses/h, max gap %.1fd, era2 d%d, ranks %d (craft gate d%d)" % [
 		r["alive"], r["deaths"], r["starved"], r["killed"], (" by " + String(r.get("killed_by", ""))) if String(r.get("killed_by", "")) != "" else "", r["other_deaths"], (": " + String(r.get("other_by", ""))) if String(r.get("other_by", "")) != "" else "", r["left"], r["hungry_hours"], r["sick_wave"], roundi(r["min_food_frac"] * 100), r["near_miss"], r["famine"], r["sealed"], r["interrupts"], r["pauses_per_hour"], r["max_gap_days"], r["era2_day"], r["ranks"], r["craft_gate_day"]]
 
-func _report(rows: Array, pols: Array) -> void:
+func _report(rows: Array, pols: Array, order_rows: Array = []) -> void:
 	print("\n== G1 metrics (%s days, %s, %s, art-price: %s%s) ==" % [a.get("days", "12"), a.get("map", "the_ford"), a.get("level", "normal"), a.get("art-price", "baseline"), (", director cap %s decay %s" % [a.get("cap", "-"), a.get("decay", "-")]) if a.has("cap") or a.has("decay") else ""])
 	print("policy    runs  near-miss  famine  deaths  starved  killed  left  empty-h  min-food  sealed  intr  pause/h  max-gap  era2  ranks  craft-gate")
 	var summ := {}
@@ -461,7 +501,7 @@ func _report(rows: Array, pols: Array) -> void:
 	if a.has("baseline"): _baseline(summ)
 	if a.has("emergence"):
 		_divergence(rows)
-		_facts(rows)
+		_facts(rows, order_rows)
 	var allc: Array = []
 	for r in rows: allc.append_array(r["forecasts"])
 	if not allc.is_empty():
@@ -963,7 +1003,7 @@ func _mean_corr(rows: Array, fx: Callable, fy: Callable) -> Array:
 
 ## The stylized-facts check (VISION.md §4): history's shapes in the games' own daily samples.
 ## Each fact holds, fails (a warning on CI) or is n/a where the games are too short to say.
-func _facts(rows: Array) -> void:
+func _facts(rows: Array, order_rows: Array = []) -> void:
 	var rs: Array = rows.filter(func(r): return r.has("daily"))
 	print("\nStylized facts (VISION.md §4, over %d games):" % rs.size())
 	var facts: Array = []
@@ -973,7 +1013,7 @@ func _facts(rows: Array) -> void:
 	# order costs more past face-to-face size
 	var small: Array = []
 	var large: Array = []
-	for r in rs:
+	for r in rs + order_rows:
 		for x in r["daily"]:
 			if float(x["share"]["order"]) < 0.0: continue
 			if int(x["pop"]) < 50: small.append(float(x["share"]["order"]))

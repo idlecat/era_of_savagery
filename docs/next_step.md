@@ -418,10 +418,14 @@ need them — reachable.
 
 ## 8. Measurement — the goal's own test (VISION.md §4)
 
-- **M1. Test the institutions claim at the size where it lives.** "Order past face-to-face
-  size" is n/a because no 30-day CI game reaches 150. Add a seeded "village of ~160, no
-  institutions" scenario to the emergence suite, so the project's headline mechanism is
-  actually checked in CI.
+- **M1. Test the institutions claim at the size where it lives.** `--emergence` now adds a
+  seed-matched six-day village fixture: 160 people on The Ford, a Steward as at the village
+  level, and the order rule's institution conditions disabled as in `society_calc.gd
+  --no-institutions`. Beds and food storage scale to the cohort so the measured order share
+  survives the fixture setup. The two-seed pilot (47–48) measured order work at 0% below 50
+  people and 5–6% past 150 (12 daily observations in each range); the fact now holds in the
+  pilot. The CI emergence command already invokes this path. This is a check of the game's
+  allocation at that scale, not a balance calibration; more seeds are needed for the latter.
 - **M2. Measure the loops society.md §11 promises.** Cheap detectors over the daily samples:
   **overshoot** (a population peak then a ≥15% fall with no disaster), **the poverty trap**
   (food and health coverage falling together across a season), **knowledge fragility**
