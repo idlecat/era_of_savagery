@@ -400,15 +400,16 @@ func _muster(b: Dictionary, ps: Array) -> void:
 	var front := _post(at, b["stage"], float(df["front"]))
 	var gr: Dictionary = df["ground"]
 	var said := ""
+	var held: Variant = [] # (the passage held: its own line in the chronicle, ground.passages)
 	var foes: Array = main if not main.is_empty() else ps
 	if sim.threat.force(sent, foes) < sim.threat.power(foes) * float(gr["refuse_below"]): # (not in the open against a band worth that much more: they hold at home)
 		front = at
 		said = "refuse_log"
 	else:
-		var ford = _ford_post(b, sent, at)
+		var ford = _passage_post(b, sent, at)
 		if ford != null:
 			front = ford["pos"]
-			said = "bridge_log" if ford["bridge"] else "ford_log"
+			held = gr["passages"][ford["kind"]].get("log", [])
 	var stores = _nearest_built(["granary", "warehouse"], at, 400.0)
 	var keep := 0
 	if sent.size() >= 3 and sim.story.holds(df["reserve"]["when"]): keep = maxi(1, roundi(float(sent.size()) * float(df["reserve"]["share"])))
@@ -426,28 +427,75 @@ func _muster(b: Dictionary, ps: Array) -> void:
 	var line: String = sim.story.text(C["texts"]["muster_log"], v)
 	if keep > 0: line += " " + sim.story.text(C["texts"]["reserve_log"], {"n": keep})
 	if said != "": line += " " + sim.story.text(C["texts"][said], v)
+	if not (held is Array and held.is_empty()): line += " " + sim.story.text(held, v)
 	sim.add_log(line, "vice", [chief] if chief else [])
 
 ## Where to hold ford `fi` from the side of `side_of` (crossing_mouth()).
 func ford_mouth(fi: int, side_of: Vector2) -> Vector2:
 	return crossing_mouth(D.FORDS[fi], side_of)
 
-## Where to hold a crossing (a ford of D.FORDS or a bridge of D.BRIDGES) from the side of
-## `side_of`. A ford: in its mouth, still in its shallows by our bank (ground.mouth in from the
-## bank), so whoever crosses meets the line in the water, only as many abreast as the ford is
-## wide. A bridge: at its head on our bank (ground.bridge_head past the deck's end), so whoever
-## crosses comes off the narrow deck into the line a few at a time.
+## Where to hold a crossing (of D.FORDS or D.BRIDGES) from the side of `side_of`.
 func crossing_mouth(f: Dictionary, side_of: Vector2) -> Vector2:
-	var n: Vector2 = f["n"]
-	if not D.same_side(f["p"] + n * (D.RIVER_HALF + 30.0), side_of): n = -n
-	var gr: Dictionary = C["defence"]["ground"]
-	if f.has("id"): return f["p"] + n * (D.RIVER_HALF + 30.0 + float(gr["bridge_head"]))
-	return f["p"] + n * (D.RIVER_HALF - float(gr["mouth"]))
+	return passage_mouth(_crossing_passage(f, side_of))
 
-## The end on our side of a ford or a bridge the band must cross on its way to `at`, when our
-## line can be there ground.margin seconds before the band (docs/battle.md §3.7: there it is
-## met only from the crossing): {pos, bridge}; null otherwise.
-func _ford_post(b: Dictionary, sent: Array, at: Vector2):
+## A crossing as a passage seen from the side of `side_of`: its land end on that side.
+func _crossing_passage(f: Dictionary, side_of: Vector2) -> Dictionary:
+	var n: Vector2 = f["n"]
+	var end: Vector2 = f["b"]
+	if not D.same_side(end, side_of):
+		n = -n
+		end = f["a"]
+	return {"kind": str(f["kind"]), "end": end, "n": n}
+
+## The spot to hold a passage from (docs/battle.md §3.7): its `end` on our side moved `mouth` of
+## its kind (ground.passages) along `n`, the way toward our side (negative: back into it). Every
+## kind is held by the same rule; a kind the config doesn't list is not held.
+func passage_mouth(ps: Dictionary) -> Vector2:
+	var k: Dictionary = C["defence"]["ground"]["passages"].get(ps["kind"], {})
+	return ps["end"] + (ps["n"] as Vector2) * float(k.get("mouth", 0.0))
+
+## The passages on a war band's way from `from` to `at`, in the order it meets them: the
+## crossings its route takes (D.FORDS, D.BRIDGES: their kind), then where it comes through our
+## wall round the target: the piece in its way it must break or the breach it walks through
+## (walls.state_of: its kind). Each is {kind, end: where it opens on our side, n: unit, toward
+## our side}.
+func passages(from: Vector2, at: Vector2, clan: String) -> Array:
+	var out: Array = []
+	var xs: Array = D.FORDS + D.BRIDGES
+	var seen := {}
+	var last := from
+	for wp in D.route(from, at): # (the route's waypoints are the crossings' ends)
+		for f in xs:
+			if (wp as Vector2).distance_to(f["a"]) > 1.0 and (wp as Vector2).distance_to(f["b"]) > 1.0: continue
+			if not seen.has(f["p"]):
+				seen[f["p"]] = true
+				out.append(_crossing_passage(f, at))
+			break
+		if wp != at: last = wp
+	var W = sim.walls
+	if not W.active(): return out
+	var r: Dictionary = W.route_cls(last, at, "clan:" + clan)
+	var s = r.get("blocked", null)
+	if s == null: # (a way in: through a gap, if it crosses one)
+		var q := last
+		for wp in r["path"]:
+			for piece in W.pieces():
+				if not piece.built and sim.ours(piece) and Geometry2D.segment_intersects_segment(q, wp, piece.a, piece.b) != null:
+					s = piece
+					break
+			if s != null: break
+			q = wp
+	if s == null: return out
+	var mid: Vector2 = (s.a + s.b) * 0.5
+	var nn: Vector2 = (s.b - s.a).normalized().orthogonal()
+	if nn.dot(at - mid) < 0.0: nn = -nn
+	out.append({"kind": W.state_of(s), "end": mid, "n": nn})
+	return out
+
+## The first passage on the band's way to `at` (passages()) within ground.ford_reach of it whose
+## mouth our line can reach ground.margin seconds before the band, of a kind the config lists
+## (ground.passages): {pos, kind}; null if none.
+func _passage_post(b: Dictionary, sent: Array, at: Vector2):
 	var gr: Dictionary = C["defence"]["ground"]
 	var stage: Vector2 = b["stage"]
 	var c := Vector2.ZERO
@@ -455,19 +503,14 @@ func _ford_post(b: Dictionary, sent: Array, at: Vector2):
 	c /= float(maxi(1, sent.size()))
 	var spd := 60.0
 	for p in alive(b): spd = minf(spd, p.spd)
-	var xs: Array = D.FORDS + D.BRIDGES
-	var seen := {}
-	for wp in D.route(stage, at): # (the route's waypoints are the crossings' ends)
-		for f in xs:
-			if (wp as Vector2).distance_to(f["a"]) > 1.0 and (wp as Vector2).distance_to(f["b"]) > 1.0: continue
-			if seen.has(f["p"]): break
-			seen[f["p"]] = true
-			var end := crossing_mouth(f, at)
-			if end.distance_to(at) > float(gr["ford_reach"]): break
-			var t_ours := D.route_len(c, end) / float(gr["walk"])
-			var t_band := D.route_len(stage, end) / maxf(1.0, spd)
-			if t_ours < t_band - float(gr["margin"]): return {"pos": end, "bridge": f.has("id")}
-			break
+	var kinds: Dictionary = gr["passages"]
+	for ps in passages(stage, at, str(b.get("clan", ""))):
+		if not kinds.has(ps["kind"]): continue
+		var end := passage_mouth(ps)
+		if end.distance_to(at) > float(gr["ford_reach"]): continue
+		var t_ours := D.route_len(c, end) / float(gr["walk"])
+		var t_band := D.route_len(stage, ps["end"]) / maxf(1.0, spd)
+		if t_ours < t_band - float(gr["margin"]): return {"pos": end, "kind": ps["kind"]}
 	return null
 
 ## The line's place: `dist` out from the target toward the band, drawn back inside the wall

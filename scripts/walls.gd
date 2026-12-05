@@ -114,6 +114,12 @@ func class_of(e) -> String:
 	if e is E.Predator and e.clan != "": return ("trade:" if e.kind == "trader" else "clan:") + e.clan
 	return "wild"
 
+## What a wall piece is to someone coming at it: "breach" (fallen, a gap to walk through),
+## "gate", or "wall".
+func state_of(s: E.Structure) -> String:
+	if s.breached and not s.built: return "breach"
+	return "gate" if s.gate else "wall"
+
 ## Whether the gate s opens for movers of class cls.
 func gate_open_cls(s: E.Structure, cls: String) -> bool:
 	if not s.gate: return false

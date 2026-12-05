@@ -66,8 +66,8 @@ const FORD_LEN := 45.0 # half-length of a ford along the river
 const GRID := 40.0 # water/region lookup grid
 const REACH := 640.0 # river_dist() is exact up to here; farther away it is INF
 static var RIVERS: Array = [] # [PackedVector2Array] centrelines (they run off the map edges)
-static var FORDS: Array = [] # [{"p", "t" along, "n" across, "a", "b" land either side, "ra", "rb" their regions}]
-## The bridges that stand, as crossings in the shape of FORDS (plus "id": the structure's):
+static var FORDS: Array = [] # [{"kind": "ford", "p", "t" along, "n" across, "a", "b" land either side, "ra", "rb" their regions}]
+## The bridges that stand, as crossings in the shape of FORDS ("kind": the structure's type, "id" its id):
 ## laid by the game (sim.bridges.sync() from the built `bridge` structures), not by the map.
 ## On a bridge nobody wades: the deck is walked at full speed, and in flood too.
 static var BRIDGES: Array = []
@@ -126,7 +126,7 @@ static func set_water(rivers: Array, ford_pts: Array) -> void:
 		else: _river_cells[i] = 2
 	FORDS = []
 	BRIDGES = []
-	for fp in ford_pts: FORDS.append(_crossing(fp))
+	for fp in ford_pts: FORDS.append(_crossing(fp, "ford"))
 	_find_regions()
 	for f in FORDS:
 		f["ra"] = region_at(f["a"])
@@ -134,28 +134,28 @@ static func set_water(rivers: Array, ford_pts: Array) -> void:
 
 ## A crossing of the river at p (a ford's or a bridge's shape): its centre on the centreline,
 ## the river's tangent `t` and normal `n` there, and the land at either end, `a` and `b`.
-static func _crossing(p: Vector2) -> Dictionary:
+static func _crossing(p: Vector2, kind: String) -> Dictionary:
 	var info := river_info(p)
 	var tg: Vector2 = info["t"] if info["t"] != Vector2.ZERO else Vector2.DOWN
 	var nr := Vector2(-tg.y, tg.x)
 	var c: Vector2 = info["c"] if info["d"] < RIVER_HALF else p
-	return {"p": c, "t": tg, "n": nr, "a": c - nr * (RIVER_HALF + 30.0), "b": c + nr * (RIVER_HALF + 30.0), "ra": -1, "rb": -1}
+	return {"kind": kind, "p": c, "t": tg, "n": nr, "a": c - nr * (RIVER_HALF + 30.0), "b": c + nr * (RIVER_HALF + 30.0), "ra": -1, "rb": -1}
 
 ## The crossing a bridge at p would make ({} when p is not on a river or its ends are not two
 ## stretches of land): what bridges.gd lays out and set_bridges() keeps.
-static func bridge_crossing(p: Vector2) -> Dictionary:
+static func bridge_crossing(p: Vector2, kind := "bridge") -> Dictionary:
 	if river_dist(p) >= RIVER_HALF: return {}
-	var c := _crossing(p)
+	var c := _crossing(p, kind)
 	c["ra"] = region_at(c["a"])
 	c["rb"] = region_at(c["b"])
 	if c["ra"] < 0 or c["rb"] < 0 or c["ra"] == c["rb"] or in_river(c["a"]) or in_river(c["b"]): return {}
 	return c
 
-## The bridges that stand: [[structure id, pos]], in the order given (sim.bridges.sync()).
+## The bridges that stand: [[structure id, pos, type]], in the order given (sim.bridges.sync()).
 static func set_bridges(list: Array) -> void:
 	BRIDGES = []
 	for e in list:
-		var c := bridge_crossing(e[1])
+		var c := bridge_crossing(e[1], str(e[2]) if e.size() > 2 else "bridge")
 		if c.is_empty(): continue
 		c["id"] = e[0]
 		BRIDGES.append(c)

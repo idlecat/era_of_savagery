@@ -23,8 +23,6 @@
   "muster_log": ["War Chief %s draws up %d to meet the %s on the %s side.", "chief", "n", "clan_name", "dir"],
   "reserve_log": ["%d stay back to guard the stores.", "n"],
   "chase_log": ["War Chief %s sends %d after the scout of the %s.", "chief", "n", "clan_name"],
-  "ford_log": ["War Chief %s holds the ford against the %s.", "chief", "clan_name"],
-  "bridge_log": ["War Chief %s holds the bridge against the %s.", "chief", "clan_name"],
   "refuse_log": ["War Chief %s will not meet the %s in the open: everyone to the fire!", "chief", "clan_name"],
   "hold_act": "Holding the line",
   "reserve_act": "Guarding the stores"
@@ -97,6 +95,13 @@
   "tracks": {"r": 380, "per_s": 0.015},
   "chase": 2,
   "chase_r": 800,
-  "ground": {"_doc": "Choosing the ground (docs/battle.md §3.7). The War Chief will not meet a band in the open when the force sent is worth less than refuse_below of the band's (threat.gd force against power): the line holds at the target instead (by the fire, inside the wall). Otherwise, when the band's way to the target crosses a ford or a bridge within ford_reach of the target that our line can reach margin seconds before the band (walking at walk and the band at its speed), the line holds the ford's mouth on our side, mouth in from our bank and still in its shallows: there the band can only come at it through the ford, as many abreast as the ford is wide. At a bridge the line holds its head on our bank, bridge_head past the deck's end, and the band comes off the deck into it a few at a time.", "refuse_below": 0.6, "ford_reach": 800, "margin": 5, "walk": 55, "mouth": 14, "bridge_head": 12}
+  "ground": {"_doc": "Choosing the ground (docs/battle.md §3.7). The War Chief will not meet a band in the open when the force sent is worth less than refuse_below of the band's (threat.gd force against power): the line holds at the target instead (by the fire, inside the wall). Otherwise he looks at the passages on the band's way to the target, in the order it meets them (warfare.gd passages()): the crossings its route takes (a kind each: the map's fords, a bridge's structure type), then where it comes through our wall (walls.gd state_of: the gate or wall piece in its way, which it must break, or a breach). Every kind is held by one rule: of the passages of a kind listed in `passages`, within ford_reach of the target, the first whose mouth our line can reach margin seconds before the band (walking at walk and the band at its speed) is held at that mouth, so the band can only come at the line through it, as many abreast as it is wide. passages: per kind, `mouth`: how far the line stands from where the passage opens on our side (a crossing's land end, a wall's line), toward our side (negative: back in it: a ford's still in its shallows), and `log`: the chronicle's line. A kind not listed is not held.", "refuse_below": 0.6, "ford_reach": 800, "margin": 5, "walk": 55,
+   "passages": {
+    "ford": {"mouth": -44, "log": ["War Chief %s holds the ford against the %s.", "chief", "clan_name"]},
+    "bridge": {"mouth": 12, "log": ["War Chief %s holds the bridge against the %s.", "chief", "clan_name"]},
+    "gate": {"mouth": 28, "log": ["War Chief %s holds the gate against the %s.", "chief", "clan_name"]},
+    "wall": {"mouth": 28, "log": ["War Chief %s holds the wall where the %s will strike.", "chief", "clan_name"]},
+    "breach": {"mouth": 28, "log": ["War Chief %s holds the breach against the %s.", "chief", "clan_name"]}
+   }}
  }
 }

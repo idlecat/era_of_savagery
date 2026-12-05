@@ -87,10 +87,15 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
   hand-seconds: the builders' work plus the labour of gathering its wood at the tribe's
   measured rate. It is built only if the saving repays the cost within `payback_days` (8),
   and it is priced by the labour it saves (`config/bridges.json`, `bridges.gd`).
-- **The War Chief holds a crossing (built).** When a war band's way to its target crosses a
-  ford or a bridge near the target, and our line can get there first, the line holds it:
-  in a ford's shallows, or at the bridge's head on our bank, so the band comes off the
-  narrow deck into the line a few at a time.
+- **The War Chief holds a passage (built).** He lists the passages on a war band's way to
+  its target, in the order it meets them. First come the fords and bridges its route
+  crosses. Then comes where it reaches our wall: the gate or wall piece it must break, or a
+  breach it can walk through. All are held by one rule. Of the kinds the config lists, he
+  holds the first passage near the target whose mouth on our side his line can reach
+  before the band. That mouth is in a ford's shallows, at a bridge's head, or just inside a
+  gate, wall piece or breach. There the band meets the line only as many abreast as the
+  passage is wide. Each kind's distance and chronicle line are data
+  (`config/warfare.json defence.ground.passages`).
 
 ---
 

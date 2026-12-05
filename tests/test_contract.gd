@@ -4103,8 +4103,8 @@ func test_bridges() -> void:
 	var band := {"stage": to + (to - from).normalized() * 300.0, "members": []}
 	var guards: Array = sim.living().slice(0, 3)
 	for g in guards: g.pos = from
-	var post = sim.war._ford_post(band, guards, from + (from - to).normalized() * 200.0)
-	check(post != null and post["bridge"], "the War Chief holds the bridge the band must cross (%s)" % str(post))
+	var post = sim.war._passage_post(band, guards, from + (from - to).normalized() * 200.0)
+	check(post != null and post["kind"] == "bridge", "the War Chief holds the bridge the band must cross (%s)" % str(post))
 	if post != null:
 		var head: Vector2 = post["pos"]
 		check(not D.in_river(head) and D.same_side(head, from) and head.distance_to(home_end) < 40.0, "at its head on our bank, where the deck meets the land")
@@ -4118,8 +4118,36 @@ func test_bridges() -> void:
 	var fband := {"stage": fb + (fb - fa).normalized() * 600.0, "members": []}
 	if D.same_side(fa, D.VILLAGE):
 		for g in guards: g.pos = mouth + (mouth - D.FORDS[0]["p"]).normalized() * 120.0 # (near enough to get there first)
-		var fpost = sim.war._ford_post(fband, guards, mouth + (mouth - D.FORDS[0]["p"]).normalized() * 250.0)
-		check(fpost != null and not fpost["bridge"] and fpost["pos"].distance_to(mouth) < 1.0, "and a ford in its mouth (%s)" % str(fpost))
+		var fpost = sim.war._passage_post(fband, guards, mouth + (mouth - D.FORDS[0]["p"]).normalized() * 250.0)
+		check(fpost != null and fpost["kind"] == "ford" and fpost["pos"].distance_to(mouth) < 1.0, "and a ford in its mouth (%s)" % str(fpost))
+	# and a gate the same way: the passage through our wall on the band's way, held just inside
+	var ring: Array = sim.walls.ring("palisade", D.VILLAGE, 260.0, "village", true, true, 2)
+	sim.buildings_changed()
+	var gates: Array = ring.filter(func(o): return o.gate)
+	check(not gates.is_empty(), "a walled village with gates")
+	if not gates.is_empty():
+		var g = gates[0]
+		var gmid: Vector2 = (g.a + g.b) * 0.5
+		var out_dir: Vector2 = (gmid - D.VILLAGE).normalized()
+		var gband := {"stage": gmid + out_dir * 600.0, "members": [], "clan": sim.rivals.clans.keys()[0]}
+		var target: Vector2 = gmid - out_dir * 120.0
+		for gg in guards: gg.pos = target
+		var ways: Array = sim.war.passages(gband["stage"], target, str(gband["clan"]))
+		check(not ways.is_empty() and ways.back()["kind"] in ["gate", "wall"], "the band's way meets our wall (%s)" % str(ways.map(func(w): return w["kind"])))
+		var gpost = sim.war._passage_post(gband, guards, target)
+		check(gpost != null and gpost["kind"] in ["gate", "wall"] and sim.inside_wall(gpost["pos"]) and gpost["pos"].distance_to(ways.back()["end"]) < 40.0, "the War Chief holds it from just inside, as a ford or a bridge (%s)" % str(gpost))
+		var wc: Dictionary = sim.war.C.duplicate(true)
+		wc["defence"]["ground"]["passages"].erase(gpost["kind"] if gpost != null else "gate")
+		var keep_c: Dictionary = sim.war.C
+		sim.war.C = wc
+		var none = sim.war._passage_post(gband, guards, target)
+		check(none == null or none["kind"] != (gpost["kind"] if gpost != null else "gate"), "a kind of passage the config doesn't list is not held (%s)" % str(none))
+		sim.war.C = keep_c
+		g.built = false
+		g.breached = true
+		sim.buildings_changed()
+		var bways: Array = sim.war.passages(gband["stage"], target, str(gband["clan"]))
+		check(not bways.is_empty() and bways.back()["kind"] == "breach" and sim.war._passage_post(gband, guards, target) != null, "and a breach the same way (%s)" % str(bways.map(func(w): return w["kind"])))
 	# the planner: a bridge is laid only where the walking it saves repays its cost
 	var sim2 = _new_sim()
 	check(D.BRIDGES.is_empty(), "a new game's map has no bridge of the last one")

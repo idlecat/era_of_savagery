@@ -25,7 +25,7 @@ func sync() -> void:
 	_cache_n = sim._cache_structs_n
 	var list: Array = []
 	for s in sim.structures:
-		if s.type == "bridge" and s.built: list.append([s.id, s.pos])
+		if s.built and D.STRUCTURES[s.type].get("bridge", false): list.append([s.id, s.pos, s.type])
 	if list == _cache_laid and D.BRIDGES.size() == list.size(): return
 	var changed := list != _cache_laid
 	_cache_laid = list
