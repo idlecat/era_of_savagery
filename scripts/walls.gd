@@ -531,6 +531,9 @@ func cut_line(a: Vector2, b: Vector2) -> Array:
 	for i in n + 1: out.append(a.lerp(b, float(i) / n))
 	return out
 
+func _wet_piece(a: Vector2, b: Vector2) -> bool:
+	return D.is_water((a + b) * 0.5) or D.is_water(a) or D.is_water(b)
+
 ## Lay out a wall of `type` along `pts` (closed: back to the first), cut into pieces; the
 ## pieces nearest each of `gates` (points) are gates. Pieces over water are left out (the
 ## river is wall enough). `built`: standing at once (a clan's, a scenario's); else sites,
@@ -544,7 +547,7 @@ func lay(type: String, pts: Array, closed: bool, owner := "village", built := fa
 		for k in cut.size() - 1:
 			var a: Vector2 = cut[k]
 			var b: Vector2 = cut[k + 1]
-			if D.is_water((a + b) * 0.5) or D.is_water(a) or D.is_water(b): continue
+			if _wet_piece(a, b): continue
 			out.append(_piece(type, a, b, owner, built, paid))
 	for gp in gates:
 		var best: E.Structure = null
@@ -702,6 +705,67 @@ func _on_outline(center: Vector2, far: Vector2, pts: Array) -> Vector2:
 func around(type: String, center: Vector2, structs: Array, owner := "village", built := false, paid := true, toward := Vector2.ZERO) -> Array:
 	var pts := hull_round(center, structs)
 	return lay(type, pts, true, owner, built, paid, gate_spots(center, pts, toward))
+
+## Extend a defended settlement around an exposed home. The old gate links the two
+## quarters while builders raise the new outer gate and walls. Returns the sites paid for.
+func extend_settlement(center: Vector2) -> Array:
+	if inside_def(center) <= 0: return []
+	var walls: Array = []
+	for s in pieces():
+		if not sim.ours(s) or sim.settlement_of(s.pos) != center: continue
+		if not s.built or s.breached: return []
+		walls.append(s)
+	if walls.is_empty(): return []
+	for home in sim.buildings_of(center):
+		if not sim.soc.is_home(home.type) or inside_def(home.pos) > 0: continue
+		var ordered := walls.duplicate()
+		ordered.sort_custom(func(a, b):
+			var da: float = a.pos.distance_squared_to(home.pos)
+			var db: float = b.pos.distance_squared_to(home.pos)
+			return da < db if da != db else a.id < b.id)
+		for gate in ordered:
+			if gate.pos.distance_to(home.pos) > float(C["around"]["extend_reach"]): break
+			var sites := _extend_gate(gate, home, center)
+			if not sites.is_empty(): return sites
+	return []
+
+func _extend_gate(gate: E.Structure, home: E.Structure, center: Vector2) -> Array:
+	var along := (gate.b - gate.a).normalized()
+	var outward := along.orthogonal()
+	if outward.dot(gate.pos - center) < 0: outward = -outward
+	var radius: float = sim.struct_r(home) + float(C["around"]["margin"])
+	if outward.dot(home.pos - gate.pos) <= radius: return []
+	var corners := PackedVector2Array([gate.a, gate.b])
+	for x in [-1, 1]:
+		for y in [-1, 1]: corners.append(home.pos + radius * (along * x + outward * y))
+	var hull := Geometry2D.convex_hull(corners)
+	hull.resize(hull.size() - 1) # convex_hull repeats its first vertex
+	var start := hull.find(gate.a)
+	var direction := -1 if hull[(start + 1) % hull.size()] == gate.b else 1
+	var path: Array = []
+	for i in hull.size(): path.append(hull[posmod(start + direction * i, hull.size())])
+	if path.back() != gate.b: return []
+	var length := 0.0
+	for i in path.size() - 1:
+		if line_block(gate.type, path[i], path[i + 1]) != "": return []
+		# lay() omits wet pieces. Only order an extension that can close completely.
+		var cut := cut_line(path[i], path[i + 1])
+		for k in cut.size() - 1:
+			if _wet_piece(cut[k], cut[k + 1]): return []
+		length += path[i].distance_to(path[i + 1])
+	var price := cost_of(gate.type, length)
+	var cost := {"wood": price.wood, "stone": price.stone}
+	if not gate.gate:
+		cost.wood += int(C["gate"]["wood"])
+		cost.stone += int(C["gate"].get("stone", 0))
+	if not sim.spend(cost): return []
+	if not gate.gate: set_gate(gate, true)
+	var sites := lay(gate.type, path, false, "village", false, true, [home.pos + outward * radius])
+	record_payment(sites, price)
+	sim.soc.fund_build(sites[0], cost)
+	for s in sites: sim.rivals.on_structure_placed(s)
+	sim.add_log(sim.tr("Construction site laid out: %s.") % sim.tr(D.STRUCTURES[gate.type]["name"]), "build")
+	return sites
 
 ## Take down every piece of `owner`'s walls round `center` within r (a clan re-walling its
 ## grown village). Returns how many.

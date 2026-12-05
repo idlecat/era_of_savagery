@@ -2802,6 +2802,24 @@ func test_walls() -> void:
 				break
 		if c != Vector2.INF: break
 	check(c != Vector2.INF, "found open land for a walled square")
+	var growing = _new_sim()
+	var settlement := E.Contract.new()
+	settlement.kind = "settle"
+	settlement.status = "done"
+	settlement.site = c
+	growing.contracts.list.append(settlement)
+	var enclosure: Array = growing.walls.ring("palisade", c, 100.0, "contract:1", true)
+	var first_gate = enclosure.filter(func(s): return s.gate)[0]
+	var home = growing.add_structure("hut", c + c.direction_to(first_gate.pos) * 225.0, true)
+	growing.stock.wood = 0
+	check(growing.walls.extend_settlement(c).is_empty(), "an extension waits for timber")
+	growing.stock.wood = 2000
+	var extension: Array = growing.walls.extend_settlement(c)
+	check(not extension.is_empty() and growing.stock.wood < 2000 and extension.any(func(s): return s.gate), "outlying home gets paid wall sites and a new gate")
+	check(growing.walls.inside_def(c) > 0 and growing.walls.extend_settlement(c).is_empty(), "original ring stands while its extension is under construction")
+	for s in extension: growing.complete_structure(s, null)
+	check(growing.walls.inside_def(home.pos) > 0 and growing.walls.extend_settlement(c).is_empty(), "finished extension protects the home without another order")
+	growing.dispose()
 	var u = sim.living().filter(func(o): return o.role == "")[0]
 	# round the end of a wall that doesn't close
 	var bar: Array = W.place_line("palisade", c + Vector2(-120, 0), c + Vector2(120, 0))

@@ -47,6 +47,12 @@ func update(dt: float) -> void:
 	if not on or sim.rest_time() or who == null: return
 	if retire_one(): return
 	if open_sites(true) >= maxi(1, sim.story.count(C.get("max_sites", 1))): return # (a number, or {base, per_pop}: a bigger tribe raises more at once)
+	if sim.walls.active():
+		for center in sim.settlements():
+			var extension: Array = sim.walls.extend_settlement(center)
+			if extension.is_empty(): continue
+			for wall in extension: sites.append(wall.id)
+			return
 	var opts := wanted()
 	if opts.is_empty(): return
 	if opts.size() == 1 or not bool(C.get("ask", true)) or sim.time < quiet_until or sim.advice_wanted.get_connections().is_empty():

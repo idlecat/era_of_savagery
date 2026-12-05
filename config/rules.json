@@ -562,7 +562,7 @@
   "repair_cost": 0.5,
   "rays": 8,
   "ray_len": 2400,
-  "around": {"margin": 40, "min": 120, "gate_every": 450, "gates_min": 2}
+  "around": {"margin": 40, "min": 120, "extend_reach": 350, "gate_every": 450, "gates_min": 2}
  },
  "work_groups": {
   "_doc": "How the tribe list groups the people at home by what they work at (hud roster, sim.work_group()). A job is matched as type:resource for gathering, then by its type; the first group listing it wins. Jobs in 'set_aside' (a meal, an idle act, warming up, a glance round) and pastimes taken up idly don't count: the work set aside for them does. Anyone left over is in 'idle'.",
