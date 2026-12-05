@@ -81,9 +81,16 @@ The [design pillars](VISION.md#2-pillars) explain why rules take this form.
   fords and of other bridges. Once built it is a crossing like a ford for everyone, raiders
   included, but its deck is walked at full speed (a ford is waded at about half), and the
   flood neither shuts it nor sweeps anyone off it. The planner builds one where it saves
-  the most walking. Every walk is counted, the walks that cross a river are kept, and a spot
-  is worth a bridge by the share of all the walking it would save. It is priced by that
-  walk, as roads are (`config/bridges.json`, `bridges.gd`).
+  the most walking, and only when that saving pays back its cost. The walks that cross a
+  river are kept. A spot saves each of them the walk it would no longer need, which gives
+  hand-seconds of walking saved a day. That is set against the bridge's cost in
+  hand-seconds: the builders' work plus the labour of gathering its wood at the tribe's
+  measured rate. It is built only if the saving repays the cost within `payback_days` (8),
+  and it is priced by the labour it saves (`config/bridges.json`, `bridges.gd`).
+- **The War Chief holds a crossing (built).** When a war band's way to its target crosses a
+  ford or a bridge near the target, and our line can get there first, the line holds it:
+  in a ford's shallows, or at the bridge's head on our bank, so the band comes off the
+  narrow deck into the line a few at a time.
 
 ---
 

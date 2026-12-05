@@ -1,12 +1,13 @@
 {
- "_doc": "Bridges (bridges.gd, sim.bridges, docs/simulation.md §2): a `bridge` structure laid across a river is a crossing like a ford (data.gd D.BRIDGES, D.route()), but walked at full speed, never waded, and open while the river is in flood (people go round by it). Where one is worth building is the walk it saves: every walk of ours is counted (its length, `walk`), and those that cross a river are kept as trips (at most `trips_kept`, forgotten past `forget_days`); both fade by half every `half_days`. A spot on a river (sampled every `step` paces, within `reach` of a settlement of ours, explored, at least `gap` from a ford or another bridge) saves each trip between its two banks the walk it no longer needs; its `share` is what it saves over all the walking. The planner (rules.json improvements, society.gd build_price: labour x walk x share) lays one out at the best spot while the share is at least `min_share`; worked out again at most every `every` seconds.",
- "trips_kept": 240,
+ "_doc": "Bridges (bridges.gd, sim.bridges, docs/simulation.md §2): a `bridge` structure laid across a river is a crossing like a ford (data.gd D.BRIDGES, D.route()), but walked at full speed, never waded, and open while the river is in flood (people go round by it). A bridge is worth building when the walking it saves repays what it costs. Every walk of ours that crosses a river is kept as a trip (at most `trips_kept`, forgotten past `forget_days`). A spot on a river (sampled every `step` paces, within `reach` of a settlement of ours, explored, at least `gap` from a ford or another bridge) saves each trip between its two banks the walk it no longer needs: the paces saved a day (over the days the trips cover, at least `min_days`), at the people's walking speed (`walk_speed` with nobody to measure), are hand-seconds saved a day. Its cost in hand-seconds is the builders' work plus the labour of gathering its wood and stone at the tribe's measured rates (society.gd rate_of; a hand-day is work.job_secs). The planner lays one out at the spot that saves the most, if that repays its cost within `payback_days` (society.gd build_price: labour's value times the share of the tribe's working day it saves); worked out again at most every `every` seconds. `snap`: how near the river a bridge placed by hand snaps onto it.",
+ "trips_kept": 400,
  "forget_days": 6,
- "half_days": 2,
+ "min_days": 0.5,
+ "walk_speed": 40,
+ "payback_days": 8,
  "step": 40,
  "reach": 900,
  "gap": 220,
- "min_share": 0.02,
  "every": 20,
  "snap": 140
 }

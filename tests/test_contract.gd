@@ -4099,26 +4099,52 @@ func test_bridges() -> void:
 	check(dry.any(func(q): return q.distance_to(home_end) < 12.0 or q.distance_to(far_end) < 12.0), "in flood the way goes round by the bridge, not through the ford (%s)" % str(dry))
 	check(D.dry_way(from, to) and sim.weigh.trip(u, to, 0.0, "", from)["why"] != "flood", "a trip across by the bridge is no flood trip")
 	sim.nat.flood_left = 0.0
-	# the planner: trips across far from any crossing make a bridge worth laying there
+	# guarding: a war band whose way crosses the bridge is met at the bridge's head
+	var band := {"stage": to + (to - from).normalized() * 300.0, "members": []}
+	var guards: Array = sim.living().slice(0, 3)
+	for g in guards: g.pos = from
+	var post = sim.war._ford_post(band, guards, from + (from - to).normalized() * 200.0)
+	check(post != null and post["bridge"], "the War Chief holds the bridge the band must cross (%s)" % str(post))
+	if post != null:
+		var head: Vector2 = post["pos"]
+		check(not D.in_river(head) and D.same_side(head, from) and head.distance_to(home_end) < 40.0, "at its head on our bank, where the deck meets the land")
+	var mouth: Vector2 = sim.war.ford_mouth(0, D.VILLAGE)
+	var fa: Vector2 = D.FORDS[0]["a"]
+	var fb: Vector2 = D.FORDS[0]["b"]
+	if D.same_side(fb, D.VILLAGE): # (the band comes from across the ford)
+		var tmp := fa
+		fa = fb
+		fb = tmp
+	var fband := {"stage": fb + (fb - fa).normalized() * 600.0, "members": []}
+	if D.same_side(fa, D.VILLAGE):
+		for g in guards: g.pos = mouth + (mouth - D.FORDS[0]["p"]).normalized() * 120.0 # (near enough to get there first)
+		var fpost = sim.war._ford_post(fband, guards, mouth + (mouth - D.FORDS[0]["p"]).normalized() * 250.0)
+		check(fpost != null and not fpost["bridge"] and fpost["pos"].distance_to(mouth) < 1.0, "and a ford in its mouth (%s)" % str(fpost))
+	# the planner: a bridge is laid only where the walking it saves repays its cost
 	var sim2 = _new_sim()
 	check(D.BRIDGES.is_empty(), "a new game's map has no bridge of the last one")
 	sim2.techs["tools"] = true
 	sim2.inv.discover("road_making", sim2.living()[0])
 	sim2.stock["wood"] = 500
 	sim2.soc.public_purse = 1000.0
-	var p1: Vector2 = from
-	var p2: Vector2 = to
 	sim2.reveal(c0, 500.0)
-	for i in 60:
-		var ww = sim2.living()[i % sim2.living().size()]
-		ww.pos = p1
-		sim2.set_dest(ww, p2)
-	check(sim2.bridges.trips.size() >= 60, "walks across the river are counted (%d)" % sim2.bridges.trips.size())
+	sim2.time = D.DAY_LEN * 2.0
+	var walk_across := func(n: int) -> void:
+		for i in n:
+			var ww = sim2.living()[i % sim2.living().size()]
+			ww.pos = from
+			sim2.set_dest(ww, to)
+	walk_across.call(2)
+	var cost: float = sim2.bridges.cost_secs()
+	check(cost > float(sim2.place_cost("bridge")["work"]), "a bridge costs its work and the labour of its wood (%d hand-seconds)" % cost)
+	check(sim2.bridges.best().is_empty() and sim2.soc.build_price({"structure": "bridge"}) == 0.0 and sim2.improve.order("bridge") != "", "a couple of crossings a day don't repay a bridge (%s)" % str(sim2.bridges.appraise(D.bridge_crossing(c0))))
+	sim2.bridges._cache_best = {}
+	walk_across.call(60)
 	var best: Dictionary = sim2.bridges.best()
-	check(not best.is_empty() and best["pos"].distance_to(c0) < 300.0, "the best spot for a bridge is where they cross (%s, share %.2f)" % [str(best.get("pos", "")), best.get("share", 0.0)])
-	check(sim2.soc.build_price({"structure": "bridge"}) > float(sim2.soc.S["build"]["min_price"]), "and the plan prices it by the walk it saves (%.3f)" % sim2.soc.build_price({"structure": "bridge"}))
+	check(not best.is_empty() and best["pos"].distance_to(c0) < 300.0 and best["payback_days"] <= float(sim2.bridges.C["payback_days"]), "many walking the long way round do: the best spot is where they cross (%s)" % str(best))
+	check(sim2.soc.build_price({"structure": "bridge"}) > float(sim2.soc.S["build"]["min_price"]), "and the plan prices it by the labour it saves (%.3f)" % sim2.soc.build_price({"structure": "bridge"}))
 	check(sim2.improve.order("bridge") == "" and sim2.structures.any(func(o): return o.type == "bridge"), "a game master's order lays it out there")
-	check(sim2.bridges.summary().has("best"), "summary() reads the bridges for a game master")
+	check(sim2.bridges.summary()["best"].has("payback_days"), "summary() reads what it saves and costs for a game master")
 
 func test_roads() -> void:
 	print("\n== Trails and roads (config/roads.json) ==")

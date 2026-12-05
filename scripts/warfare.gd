@@ -407,8 +407,8 @@ func _muster(b: Dictionary, ps: Array) -> void:
 	else:
 		var ford = _ford_post(b, sent, at)
 		if ford != null:
-			front = ford
-			said = "ford_log"
+			front = ford["pos"]
+			said = "bridge_log" if ford["bridge"] else "ford_log"
 	var stores = _nearest_built(["granary", "warehouse"], at, 400.0)
 	var keep := 0
 	if sent.size() >= 3 and sim.story.holds(df["reserve"]["when"]): keep = maxi(1, roundi(float(sent.size()) * float(df["reserve"]["share"])))
@@ -428,18 +428,25 @@ func _muster(b: Dictionary, ps: Array) -> void:
 	if said != "": line += " " + sim.story.text(C["texts"][said], v)
 	sim.add_log(line, "vice", [chief] if chief else [])
 
-## Where to hold ford `fi` from the side of `side_of`: in the ford's mouth, still in its shallows
-## by our bank (ground.mouth in from the bank), so whoever crosses meets the line in the water,
-## only as many abreast as the ford is wide.
+## Where to hold ford `fi` from the side of `side_of` (crossing_mouth()).
 func ford_mouth(fi: int, side_of: Vector2) -> Vector2:
-	var f: Dictionary = D.FORDS[fi]
+	return crossing_mouth(D.FORDS[fi], side_of)
+
+## Where to hold a crossing (a ford of D.FORDS or a bridge of D.BRIDGES) from the side of
+## `side_of`. A ford: in its mouth, still in its shallows by our bank (ground.mouth in from the
+## bank), so whoever crosses meets the line in the water, only as many abreast as the ford is
+## wide. A bridge: at its head on our bank (ground.bridge_head past the deck's end), so whoever
+## crosses comes off the narrow deck into the line a few at a time.
+func crossing_mouth(f: Dictionary, side_of: Vector2) -> Vector2:
 	var n: Vector2 = f["n"]
 	if not D.same_side(f["p"] + n * (D.RIVER_HALF + 30.0), side_of): n = -n
-	return f["p"] + n * (D.RIVER_HALF - float(C["defence"]["ground"]["mouth"]))
+	var gr: Dictionary = C["defence"]["ground"]
+	if f.has("id"): return f["p"] + n * (D.RIVER_HALF + 30.0 + float(gr["bridge_head"]))
+	return f["p"] + n * (D.RIVER_HALF - float(gr["mouth"]))
 
-## The end on our side of a ford the band must cross on its way to `at`, when our line can be
-## there ground.margin seconds before the band (docs/battle.md §3.7: there it is met only from
-## the ford); null otherwise.
+## The end on our side of a ford or a bridge the band must cross on its way to `at`, when our
+## line can be there ground.margin seconds before the band (docs/battle.md §3.7: there it is
+## met only from the crossing): {pos, bridge}; null otherwise.
 func _ford_post(b: Dictionary, sent: Array, at: Vector2):
 	var gr: Dictionary = C["defence"]["ground"]
 	var stage: Vector2 = b["stage"]
@@ -448,14 +455,19 @@ func _ford_post(b: Dictionary, sent: Array, at: Vector2):
 	c /= float(maxi(1, sent.size()))
 	var spd := 60.0
 	for p in alive(b): spd = minf(spd, p.spd)
-	for wp in D.route(stage, at):
-		var fi := D.ford_at(wp)
-		if fi < 0: continue
-		var end := ford_mouth(fi, at)
-		if end.distance_to(at) > float(gr["ford_reach"]): continue
-		var t_ours := D.route_len(c, end) / float(gr["walk"])
-		var t_band := D.route_len(stage, end) / maxf(1.0, spd)
-		if t_ours < t_band - float(gr["margin"]): return end
+	var xs: Array = D.FORDS + D.BRIDGES
+	var seen := {}
+	for wp in D.route(stage, at): # (the route's waypoints are the crossings' ends)
+		for f in xs:
+			if (wp as Vector2).distance_to(f["a"]) > 1.0 and (wp as Vector2).distance_to(f["b"]) > 1.0: continue
+			if seen.has(f["p"]): break
+			seen[f["p"]] = true
+			var end := crossing_mouth(f, at)
+			if end.distance_to(at) > float(gr["ford_reach"]): break
+			var t_ours := D.route_len(c, end) / float(gr["walk"])
+			var t_band := D.route_len(stage, end) / maxf(1.0, spd)
+			if t_ours < t_band - float(gr["margin"]): return {"pos": end, "bridge": f.has("id")}
+			break
 	return null
 
 ## The line's place: `dist` out from the target toward the band, drawn back inside the wall

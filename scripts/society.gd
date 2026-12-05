@@ -1947,9 +1947,7 @@ func build_price(r: Dictionary, site: E.Structure = null) -> float:
 	var t: String = str(r.get("structure", r.get("upgrade", "")))
 	var sd: Dictionary = D.STRUCTURES.get(t, {})
 	var n: float = maxf(1.0, sim.living().size())
-	if sd.get("bridge", false): # (the walk saved, as a road's: labour's value times the share of the work spent walking, times the share of the walking it saves: bridges.gd)
-		var share: float = sim.bridges.share_of(D.bridge_crossing(site.pos)) if site != null else float(sim.bridges.best().get("share", 0.0))
-		return float(S["values"]["labour"]) * float(S["levels"][level()].get("walk", 0.3)) * share
+	if sd.get("bridge", false): return sim.bridges.price(site) # (the labour of the walking it saves, if that repays its cost: bridges.gd)
 	if t in b["one_counts"] and sim.structures.any(func(s): return s.type == t and sim.ours(s) and s != site): return 0.0 # (helps once: a second adds nothing)
 	if sd.has("effects") and sd["effects"].any(func(e): return e.get("stat", "") == "spoil"): # (the stores keep: food's value, the more so with a winter ahead)
 		return value("food_now") * 0.3 * (1.0 if 3 in horizon() else 0.5)
