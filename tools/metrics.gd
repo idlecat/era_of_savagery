@@ -297,7 +297,7 @@ func _play(pol: Dictionary, sd: int, land := "random", order_case := false, map_
 		if not sim.improve.asking.is_empty(): sim.improve.choose(sim.improve.asking["options"][0], "")
 		if sim.day() != last_day:
 			last_day = sim.day()
-			_day_sample(sim, soc, daily)
+			_day_sample(sim, soc, daily, nat)
 			_rules(sim, pol, rule_t)
 			var cp: Dictionary = pol.get("contracts", {})
 			if not cp.is_empty() and sim.time - last_seal >= float(cp.get("every_days", 3)) * D.DAY_LEN and not sim.contracts.list.any(func(c): return sim.contracts.is_running(c)):
@@ -370,7 +370,7 @@ func _play(pol: Dictionary, sd: int, land := "random", order_case := false, map_
 	r["adapt"] = {"beast_kills": dg["beast_kills"], "repeat_kills": dg["repeat_kills"], "hunts": dg["hunts_called"], "hunted_slain": dg["hunted_slain"],
 		"habits": dg["habits"], "wariness": dg["wariness"],
 		"news_secs": sim.gossip.spread_log.filter(func(h): return h["kind"] == "danger" and float(h["secs"]) >= 0.0).map(func(h): return float(h["secs"])), "news_n": int(sp["n"])}
-	_day_sample(sim, soc, daily)
+	_day_sample(sim, soc, daily, nat)
 	r["daily"] = daily
 	r["structure"] = _structure(sim, daily, r)
 	r["min_food_days"] = snappedf(float(r.get("min_food_days", 99.0)), 0.01)
@@ -883,9 +883,13 @@ const FACT_MIN := 5
 ## One day's sample: size, methods, the share of the hands per need since the last sample
 ## (from the society sample's running sums), the purses' Gini, the share households keep,
 ## food's shortfall, wealth and the raids suffered so far.
-func _day_sample(sim, soc: Dictionary, daily: Array) -> void:
+func _day_sample(sim, soc: Dictionary, daily: Array, nat: Dictionary) -> void:
 	var cum: Dictionary = soc["cols"].duplicate()
 	var prev: Dictionary = daily[-1]["cum"] if not daily.is_empty() else {}
+	var prev_work := float(daily[-1].get("work_seconds", 0.0)) if not daily.is_empty() else 0.0
+	var prev_walk := float(daily[-1].get("walk_seconds", 0.0)) if not daily.is_empty() else 0.0
+	var work_seconds := float(nat["work"]) - prev_work
+	var walk_seconds := float(nat["walk"]) - prev_walk
 	var d := {}
 	var tot := 0.0
 	for k in cum:
@@ -895,8 +899,9 @@ func _day_sample(sim, soc: Dictionary, daily: Array) -> void:
 	for k in NEED_COLS: share[k] = float(d.get(k, 0.0)) / tot if tot > 0.0 else -1.0
 	var raided := 0
 	for id in sim.rivals.clans: raided += sim.rivals.clans[id].get("ledger", []).filter(func(e): return e["kind"] == "raided").size()
-	daily.append({"day": sim.day(), "pop": sim.living().size(), "methods": sim.techs.keys().filter(func(t): return sim.techs[t]).size(),
-		"share": share, "gini": sim.soc.gini(), "keep": sim.soc.keep_now(), "short_food": float(sim.soc.shortfalls().get("food", 0.0)),
+	daily.append({"day": sim.day(), "pop": sim.living().size(), "level": sim.soc.level(), "methods": sim.techs.keys().filter(func(t): return sim.techs[t]).size(),
+		"share": share, "walk_share": walk_seconds / work_seconds if work_seconds > 0.0 else -1.0, "work_seconds": nat["work"], "walk_seconds": nat["walk"],
+		"gini": sim.soc.gini(), "keep": sim.soc.keep_now(), "short_food": float(sim.soc.shortfalls().get("food", 0.0)),
 		"wealth": sim.soc.wealth(), "raided": raided, "cum": cum})
 
 ## The game's structure at its end (STRUCTURE), each feature 0..1.
@@ -1020,6 +1025,17 @@ func _facts(rows: Array, order_rows: Array = []) -> void:
 			elif int(x["pop"]) >= 150: large.append(float(x["share"]["order"]))
 	var ok2 := NAN if small.size() < FACT_MIN or large.size() < FACT_MIN else (1.0 if _avg(large) > _avg(small) else 0.0)
 	facts.append(["order costs more past face-to-face size", "order's share under 50 people %s (%d days), past 150 %s (%d days)" % [_f(_avg(small)), small.size(), _f(_avg(large)), large.size()], ok2])
+	var walks := {}
+	for r in rs:
+		for x in r["daily"]:
+			if float(x.get("walk_share", -1.0)) < 0.0: continue
+			var level := str(x["level"])
+			if not walks.has(level): walks[level] = []
+			walks[level].append(float(x["walk_share"]))
+	var levels: Array = walks.keys()
+	levels.sort()
+	print("  walk share by society level (measured work time):")
+	for level in levels: print("    %-8s %s (%d daily samples)" % [level, _f(_avg(walks[level])), walks[level].size()])
 	# growth presses against the land: food is shorter when growth stalls
 	var stalled: Array = []
 	var growing: Array = []

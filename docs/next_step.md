@@ -432,7 +432,9 @@ need them — reachable.
   (oral-loss events, meaningful once C1 supplies deaths), **elite capture** (the share of
   offices held by one family over time — a new structure measure for the divergence report),
   and **the walk's share of work time, by level** (1.8: without it, E.1's promise and the
-  roads', granaries' and oxen's are unverifiable).
+  roads', granaries' and oxen's are unverifiable). The emergence report now prints that last
+  measure from daily movement samples grouped by the home settlement's society level; the
+  remaining detectors are open.
 - **M3. Raids: measure the pressure, not the outcome.** Count the bands `raid_plan()`
   considered — size and value weighed, the deterred included — against our wealth: attempts
   should rise with wealth while realized raids fall with defence. A sharper, correct stylized
