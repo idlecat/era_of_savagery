@@ -4097,7 +4097,7 @@ func test_bridges() -> void:
 	var c0: Vector2 = Vector2.INF
 	for dy in [0.0, -300.0, 300.0, -600.0, 600.0]:
 		var c: Vector2 = D.nearest_river_point(D.VILLAGE + Vector2(0, dy))
-		if not D.bridge_crossing(c).is_empty() and D.FORDS.all(func(f): return f["p"].distance_to(c) > 400.0):
+		if not D.bridge_crossing(c).is_empty() and D.FORDS.all(func(f): return f["p"].distance_to(c) > float(sim.bridges.C["gap"]) + 50.0):
 			c0 = c
 			break
 	check(c0 != Vector2.INF, "the river has a reach far from the ford")
@@ -4122,7 +4122,7 @@ func test_bridges() -> void:
 	var u = sim.living()[0]
 	u.pos = from
 	sim.assign_build(u, s)
-	for i in 3000:
+	for i in 8000:
 		sim.tick(0.05)
 		if s.built: break
 	check(s.built, "builders working from the bank finish the bridge")

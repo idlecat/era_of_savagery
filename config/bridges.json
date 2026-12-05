@@ -7,7 +7,7 @@
  "payback_days": 8,
  "step": 40,
  "reach": 900,
- "gap": 220,
+ "gap": 500,
  "every": 20,
  "snap": 140
 }
