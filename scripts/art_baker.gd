@@ -15,7 +15,8 @@ const ArtHomes = preload("res://scripts/art_homes.gd")
 const ArtCivic = preload("res://scripts/art_civic.gd")
 const ArtImport = preload("res://scripts/art_import.gd")
 
-const ART_VERSION := 33
+const ART_VERSION := 34
+const DOCK_YAW_SIGN := -1.0 # (which way a yaw turns on the map)
 const BAKE_SCALE := 2.0
 const PPU := 1.06066 * BAKE_SCALE
 const CACHE_DIR := "user://art_cache_v%d" % ART_VERSION
@@ -571,10 +572,10 @@ func _jobs() -> Array:
 		jobs.append({"key": "farm_" + season, "size": 192, "lift": 4.0, "build": _farm.bind(season)})
 	for snowy in [false, true]:
 		var sfx := "_snow" if snowy else ""
-		for west_bank in [false, true]:
-			var key := "dock_w" if west_bank else "dock"
-			jobs.append({"key": key + sfx, "size": 192, "lift": 4.0, "build": _dock.bind(snowy, west_bank, false)})
-			jobs.append({"key": key + "_props" + sfx, "size": 192, "lift": 4.0, "build": _dock.bind(snowy, west_bank, true)})
+		for d in 8: # (the pier runs out into the water, toward Vector2.from_angle(d * TAU / 8) on the map)
+			var key := "dock_%d" % d
+			jobs.append({"key": key + sfx, "size": 192, "lift": 4.0, "build": _dock.bind(snowy, d, false)})
+			jobs.append({"key": key + "_props" + sfx, "size": 192, "lift": 4.0, "build": _dock.bind(snowy, d, true)})
 		jobs.append({"key": "spring" + sfx, "size": 192, "lift": 4.0, "build": _hot_spring.bind(snowy)})
 		jobs.append({"key": "bones" + sfx, "size": 192, "lift": 8.0, "build": _bones.bind(snowy)})
 		jobs.append({"key": "flint" + sfx, "size": 160, "lift": 8.0, "build": _flint.bind(snowy)})
@@ -839,9 +840,11 @@ func _farm(season: String) -> Node3D:
 	return root
 
 ## Pier on posts running out over the water from the anchor point (towards -x).
-func _dock(snowy: bool, west_bank: bool, props: bool) -> Node3D:
+## The fishing dock, its pier running out from the bank toward map direction d (of 8; 4 = west,
+## the model as built): the planks, or the props on them (rod, basket, fish).
+func _dock(snowy: bool, d: int, props: bool) -> Node3D:
 	var root := Node3D.new()
-	if west_bank: root.rotation_degrees.y = 180.0 # pier runs east into the river
+	root.rotation_degrees.y = DOCK_YAW_SIGN * (d - 4) * 45.0
 	if not props:
 		var plank := mat(Color("#9a7448"), "streak", 0.2, Vector3(1, 1, 5), 0.5, 0.6 if snowy else 0.0)
 		var post := mat(Color("#5a3e24"), "streak", 0.2, Vector3(1, 4, 1), 0.5)

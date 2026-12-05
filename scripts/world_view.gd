@@ -2208,15 +2208,35 @@ func _draw_site_stage(s, b: Vector2) -> bool:
 func _look(s) -> String:
 	return str(D.STRUCTURES[s.type].get("look", s.type))
 
+## Which of the 8 ways the dock's pier runs: from the bank out toward the nearest river.
+func _dock_dir(s) -> int:
+	var into: Vector2 = -D.river_info(s.pos)["n"]
+	if into == Vector2.ZERO: return 4
+	return posmod(roundi(into.angle() / (TAU / 8.0)), 8)
+
 func _dock_key(s) -> String:
-	return "dock_w" if D.river_info(s.pos)["n"].x < 0.0 else "dock"
+	return "dock_%d" % _dock_dir(s)
+
+## The way out along the pier, on the map (a unit vector).
+func _dock_way(s) -> Vector2:
+	return Vector2.from_angle(_dock_dir(s) * TAU / 8.0)
 
 func _draw_dock_deck(s, b: Vector2) -> void:
 	var key := _dock_key(s) + _snowy()
 	if art == null or not art.has(key): return
 	var tint := _pick_glow(s)
-	_ell(b, 46, 14, SHADOW * 0.6)
+	var way := _dock_way(s) # (the deck's shadow on the water, under the planks and cast toward the sun's far side)
+	var side := way.orthogonal() * 9.0
+	var cast := Vector2(3, 2)
+	var near: Vector2 = s.pos - way * 4.0
+	var far: Vector2 = s.pos + way * 52.0
+	_poly_iso([near - side, far - side, far + side, near + side], cast, SHADOW * 0.55)
 	_sprite(key, b, 1.0, tint)
+
+func _poly_iso(pts: Array, shift: Vector2, col: Color) -> void:
+	var out := PackedVector2Array()
+	for q in pts: out.append(iso(q) + shift)
+	ci.draw_colored_polygon(out, col)
 
 func _draw_structure(s) -> void:
 	var b := iso(s.pos)
@@ -2235,8 +2255,8 @@ func _draw_structure(s) -> void:
 	if s.built and _look(s) == "fishing_dock":
 		var key := _dock_key(s)
 		if _sprite(key + "_props" + _snowy(), b):
-			var west_dock := key == "dock_w"
-			var rod := iso(s.pos + Vector2(60 if west_dock else -60, -4 if west_dock else 4))
+			var way := _dock_way(s)
+			var rod := iso(s.pos + way * 60.0 + way.orthogonal() * 4.0)
 			ci.draw_line(rod + Vector2(0, -20), rod + Vector2(-4, 6 + sin(t * 2) * 2), Color(1, 1, 1, 0.45), 1)
 			return
 	if s.built and (ArtCivic.BUILDINGS.has(_look(s)) or _look(s) == "longhouse" or _imported(_look(s))):

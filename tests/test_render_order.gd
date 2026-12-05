@@ -57,7 +57,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 
-	var dock_key := "dock_w" if D.river_info(dock.pos)["n"].x < 0.0 else "dock"
+	var dock_key: String = world._dock_key(dock)
 	var cemetery_key := "s%d_grave0" % cemetery.id
 	var mound: Node2D = world.items.get(cemetery_key + "_mound")
 	var marker: Node2D = world.items.get(cemetery_key)
