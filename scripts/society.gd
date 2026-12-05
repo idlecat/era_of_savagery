@@ -359,11 +359,52 @@ func food_security() -> float:
 	var seasons := horizon()
 	var none: Array = []
 	for j in seasons.size(): none.append(0.0)
-	var c := c_horizon(float(sim.stock["food"]), food_forecast(seasons), none, seasons)
+	var stores := float(sim.stock["food"])
+	var supply := food_forecast(seasons)
+	var c := c_horizon(stores, supply, none, seasons)
+	var secure := _security_fraction(c)
+	if bool(S["work"].get("birth_projection", false)):
+		var extra := projected_birth_demand(seasons, secure)
+		c = c_horizon(stores, supply, none, seasons, extra)
+	_cache_secure = _security_fraction(c) # (treatment projects births from baseline security once: no feedback loop)
+	return _cache_secure
+
+func _security_fraction(coverage: float) -> float:
 	var lo := float(work_val("secure_from"))
 	var hi := float(work_val("secure_to"))
-	_cache_secure = (1.0 if c >= hi else 0.0) if hi <= lo else clampf((c - lo) / (hi - lo), 0.0, 1.0) # (a step when from == to; a ramp brings growth back but lets thin-surplus births tip unlucky bands into a hunger trap: society.md 14.6)
-	return _cache_secure
+	return (1.0 if coverage >= hi else 0.0) if hi <= lo else clampf((coverage - lo) / (hi - lo), 0.0, 1.0)
+
+## Food demand added by expected births over the horizon. The estimate uses the existing
+## security gate once, fixed grown count and mood, seasonal birth multipliers, and current
+## bed room tapered by projected births. It books each birth's food cost on its day and the
+## child's expected meals from birth (half a day on its birth day). No projected birth feeds
+## back into the gate used to estimate later births.
+func projected_birth_demand(seasons: Array, baseline_security: float) -> Array:
+	var extra: Array = []
+	for _si in seasons: extra.append(0.0)
+	if baseline_security <= 0.0: return extra
+	var cb: Dictionary = sim.RULES["births"]
+	var alive: Array = sim.living()
+	var cap: int = sim.pop_cap()
+	if alive.size() >= cap or float(sim.stock["food"]) < float(sim.story.count(cb["min_food"])): return extra
+	var grown := alive.filter(func(u): return u.role != "child").size()
+	var rate := maxf(1.0, float(grown) / float(cb["per_lines"])) / float(cb["every"]) * baseline_security
+	if sim.folk.mood < float(cb["low_mood"]): rate *= float(cb["low_mood_mult"])
+	var sv: Dictionary = sim.RULES["survival"]
+	var fill: float = float(sv["meal_fill"]) + sim.inv.add("meal")
+	var per_child := 0.0
+	var projected_pop := float(alive.size())
+	var projected_births := 0.0
+	for j in seasons.size():
+		var season: int = seasons[j]
+		var seasonal_rate := rate * float(cb["winter"]) if season == 3 else rate
+		var daily: float = seasonal_rate * D.DAY_LEN * sim.crowd_taper(projected_pop / maxf(1.0, float(cap)))
+		daily = minf(daily, maxf(0.0, float(cap) - projected_pop))
+		per_child = float(sv["hunger_rate"]) * D.DAY_LEN * float(sim.hz.C["seasons"]["hunger"][season]) * float(sv["meal"]) / maxf(0.01, fill) * float(S["work"]["walk_food"]) * float(sv["child_hunger"])
+		extra[j] = daily * float(cb["cost"]) + (projected_births + daily * 0.5) * per_child
+		projected_births += daily
+		projected_pop += daily
+	return extra
 
 ## The food work a new hand would take today: a field or dock with a free place, else the
 ## wild food that yields most this season (food_factor), "" if nothing yields. The Steward
@@ -412,7 +453,7 @@ func food_kind(j: Dictionary) -> String:
 
 ## Food's look-ahead coverage: the worst day's (stores spoiling + supply so far) / demand so far.
 ## sup and add: food by day of the horizon (today's food hands held where they are; a new hand).
-func c_horizon(stores: float, sup: Array, add: Array, seasons: Array) -> float:
+func c_horizon(stores: float, sup: Array, add: Array, seasons: Array, extra_need: Array = []) -> float:
 	var keep := 1.0 - minf(0.9, sim.spoil_rate() * D.DAY_LEN)
 	var safe := float(S["spoil_free"]["food"])
 	var have := 0.0
@@ -421,7 +462,7 @@ func c_horizon(stores: float, sup: Array, add: Array, seasons: Array) -> float:
 	var st := stores
 	for j in seasons.size():
 		have += float(sup[j]) + float(add[j])
-		need += food_demand(seasons[j])
+		need += food_demand(seasons[j]) + (float(extra_need[j]) if j < extra_need.size() else 0.0)
 		st = safe + maxf(0.0, st - safe) * keep if st > safe else st
 		worst = minf(worst, (st + have) / maxf(1e-6, need))
 	return worst
@@ -550,7 +591,10 @@ func _weights(site: bool) -> Dictionary:
 		var cw := comfort_want()
 		var cm: Dictionary = S["comfort"]
 		var dcm := float(S["work"]["job_secs"]) / float(cm["art_secs"]) * float(cm["per_piece"]) / maxf(1.0, cw)
-		out["art"] = value("comfort") * n * M.gain(comfort_coverage(), dcm, 1.0)
+		var art_coverage := comfort_coverage()
+		if bool(S["work"].get("art_hand_control", false)):
+			art_coverage = clampf(art_coverage + float(hands.get("art", 0)) * dcm, 0.0, 1.0)
+		out["art"] = value("comfort") * n * M.gain(art_coverage, dcm, 1.0)
 	# needs met by hands: rites (spirit), building (shelter)
 	var lv: Dictionary = S["levels"][level()]["hands"]
 	for c in S["work"]["hand_needs"]:

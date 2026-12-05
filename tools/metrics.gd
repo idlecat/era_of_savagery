@@ -5,6 +5,9 @@
 ## $GODOT --headless --path . --script res://tools/metrics.gd -- [--runs=4] [--days=12] [--seed=1]
 ##     [--policies=steward,hoarder,feaster] [--level=normal] [--map=the_ford|standard...] [--dt=0.1] [--out=/path.csv]
 ##     [--choose=autumn:2,festival:0] (these dilemmas take that option, whatever the policy says)
+##     [--art-price=baseline|birth_projection|art_hands_control] (B2/D10, matched-seed experiment:
+##       baseline gate; project birth food demand from baseline security; or count current art hands
+##       in comfort coverage. Run all three with the same seeds and policies.)
 ##     [--winter=white|wolf|lean|mild] (the first winter is that kind: hz.set_winter, as a game master would)
 ##     [--cap=N] [--decay=N] (G3: the director's tension cap / decay for this run's level, on a copy
 ##     of director.json: nothing on disk changes)
@@ -85,6 +88,11 @@ func _initialize() -> void:
 	for s in OS.get_cmdline_user_args():
 		var kv := s.trim_prefix("--").split("=", true, 1)
 		a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var art_price_mode := str(a.get("art-price", "baseline"))
+	if not art_price_mode in ["baseline", "birth_projection", "art_hands_control"]:
+		push_error("metrics: --art-price must be baseline, birth_projection or art_hands_control")
+		_end(1)
+		return
 	var runs := int(a.get("runs", "4"))
 	var seed0 := int(a.get("seed", "1"))
 	var pols: Array = str(a.get("policies", "steward,hoarder,feaster")).split(",", false)
@@ -183,6 +191,11 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 		if a.has("cap"): lv["cap"] = float(a["cap"])
 		if a.has("decay"): lv["decay"] = float(a["decay"])
 		sim.director.C = dc
+	var art_price_mode := str(a.get("art-price", "baseline"))
+	var society_cfg: Dictionary = sim.soc.S.duplicate(true)
+	society_cfg["work"]["birth_projection"] = art_price_mode == "birth_projection"
+	society_cfg["work"]["art_hand_control"] = art_price_mode == "art_hands_control"
+	sim.soc.S = society_cfg
 	sim.new_game()
 	if a.get("storyteller", "on") == "off": sim.set_storyteller(false) # (the society alone, vision_plan 0.5)
 	if pol.get("steward", true):
@@ -190,8 +203,11 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 		for u in sim.living():
 			if u.role == "" and (best == null or u.lv("lore") > best.lv("lore")): best = u
 		if best: sim.appoint(best, "steward")
-	var r := {"policy": pol["id"], "seed": sd, "land": land if MapGen.SIZES.has(m) else m, "days": 0, "alive": 0, "deaths": 0, "deaths_d20": 0, "starved": 0, "killed": 0, "killed_by": "", "other_deaths": 0, "left": 0,
-		"near_miss": false, "sick_wave": false, "hungry_sick": false, "famine": false, "hungry_hours": 0.0, "min_food_frac": 1.0,
+	var initial_born := {}
+	for u in sim.units:
+		if u.born_t > -1000.0: initial_born[u.id] = true
+	var r := {"policy": pol["id"], "art_price_mode": art_price_mode, "seed": sd, "land": land if MapGen.SIZES.has(m) else m, "days": 0, "alive": 0, "deaths": 0, "deaths_d20": 0, "starved": 0, "killed": 0, "killed_by": "", "other_deaths": 0, "left": 0,
+		"near_miss": false, "sick_wave": false, "hungry_sick": false, "famine": false, "hungry_hours": 0.0, "min_food_frac": 1.0, "births": 0, "children_end": 0, "food_end": 0.0,
 		"dilemmas": 0, "dilemma_fired": {}, "feats": 0, "interrupts": 0, "crises": 0, "sealed": 0, "seal_refused": 0,
 		"pauses_per_hour": 0.0, "max_gap_days": 0.0, "era2_day": -1, "ranks": 0, "first_rank_day": -1, "craft_gate_day": -1, "causes": [],
 		"winter_kind": "", "autumn_pick": "", "winter_deaths": 0, "winter_min_food": 1.0, "winter_hungry_h": 0.0,
@@ -258,6 +274,9 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 			_society(sim, soc)
 	r["days"] = snappedf(sim.time / D.DAY_LEN, 0.1)
 	r["alive"] = sim.living().size()
+	r["births"] = sim.units.filter(func(u): return u.born_t > -1000.0 and not initial_born.has(u.id)).size()
+	r["children_end"] = sim.living().filter(func(u): return u.role == "child").size()
+	r["food_end"] = float(sim.stock["food"])
 	r["famine"] = r["starved"] > 0 or r["hungry_sick"] or r["left"] > 0 # (a sickness wave counts when it strikes a hungry camp)
 	r["hungry_hours"] = snappedf(r["hungry_hours"], 0.1)
 	var hours := maxf(1.0, sim.time / (D.DAY_LEN / 24.0))
@@ -407,7 +426,7 @@ func _short(r: Dictionary) -> String:
 		r["alive"], r["deaths"], r["starved"], r["killed"], (" by " + String(r.get("killed_by", ""))) if String(r.get("killed_by", "")) != "" else "", r["other_deaths"], (": " + String(r.get("other_by", ""))) if String(r.get("other_by", "")) != "" else "", r["left"], r["hungry_hours"], r["sick_wave"], roundi(r["min_food_frac"] * 100), r["near_miss"], r["famine"], r["sealed"], r["interrupts"], r["pauses_per_hour"], r["max_gap_days"], r["era2_day"], r["ranks"], r["craft_gate_day"]]
 
 func _report(rows: Array, pols: Array) -> void:
-	print("\n== G1 metrics (%s days, %s, %s%s) ==" % [a.get("days", "12"), a.get("map", "the_ford"), a.get("level", "normal"), (", director cap %s decay %s" % [a.get("cap", "-"), a.get("decay", "-")]) if a.has("cap") or a.has("decay") else ""])
+	print("\n== G1 metrics (%s days, %s, %s, art-price: %s%s) ==" % [a.get("days", "12"), a.get("map", "the_ford"), a.get("level", "normal"), a.get("art-price", "baseline"), (", director cap %s decay %s" % [a.get("cap", "-"), a.get("decay", "-")]) if a.has("cap") or a.has("decay") else ""])
 	print("policy    runs  near-miss  famine  deaths  starved  killed  left  empty-h  min-food  sealed  intr  pause/h  max-gap  era2  ranks  craft-gate")
 	var summ := {}
 	for pid in pols:
@@ -434,6 +453,7 @@ func _report(rows: Array, pols: Array) -> void:
 		var d: float = absf(summ["hoarder"]["min_food"] - summ["feaster"]["min_food"]) + absf(summ["hoarder"]["famine"] - summ["feaster"]["famine"]) + absf(summ["hoarder"]["near_miss"] - summ["feaster"]["near_miss"])
 		print("Skill sensitivity (hoarder vs feaster: min food + famine + near-miss gaps): %.2f%s" % [d, "  <- food decisions barely matter" if d < 0.15 else ""])
 	if a.has("emergence"): _dilemma_report(rows, pols)
+	_art_price_report(rows, pols)
 	_calibration(rows)
 	_naturalness(rows, pols)
 	_adaptation(rows, pols)
@@ -477,6 +497,14 @@ func _report(rows: Array, pols: Array) -> void:
 ## top-forecast reason was the first abort (the G1 floor: ~60%), and whether the risk read
 ## at sealing matches how often contracts were interrupted at all (pooled over policies;
 ## per reason: mean forecast chance vs how often it was the first abort).
+## B2/D10: outcomes needed to compare the birth projection, current behavior and art-hand control.
+func _art_price_report(rows: Array, pols: Array) -> void:
+	print("\nArt-price experiment (%s; compare matched seeds across modes):" % a.get("art-price", "baseline"))
+	for pid in pols:
+		var rs: Array = rows.filter(func(r): return r["policy"] == pid)
+		if rs.is_empty(): continue
+		print("  %s: births %.1f, children end %.1f, food end %.0f, minimum food %.2f days, famine %d%%" % [pid, _mean(rs, "births"), _mean(rs, "children_end"), _mean(rs, "food_end"), _mean(rs, "min_food_days"), roundi(float(rs.filter(func(r): return r["famine"]).size()) * 100.0 / rs.size())])
+
 func _calibration(rows: Array) -> void:
 	var fcs: Array = []
 	for r in rows: fcs.append_array(r["forecasts"])

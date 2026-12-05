@@ -194,6 +194,9 @@ fingerprints untouched (except where it saves a new field, A1).
 the risk of outside work — is no experiment: risk has been a cost of every choice since
 households stage 2, and §14.26 measured the carvers with it priced and found "Risk was not
 the reason".)
+
+**D10 pilot (2026-12-05):** two matched seeds (47–48), 12 days on The Ford, policies steward/hoarder/feaster, normal challenge. The birth projection reduced mean births from 3.5→1.0 for the Steward and 6.0→1.0 for the hoarder; feaster changed 1.0→0.5. Mean end food changed 47→68, 67→94 and 52→30 respectively. Mean minimum stores (in days of eating) changed 0.00→0.00, 0.56→0.85 and 0.01→0.00. The art-hands control left births at 2.5, 6.5 and 1.0, with minimum stores 0.07, 0.46 and 0.01 days. Famine incidence was unchanged: 50% of Steward runs, 0% for the other policies, in all three modes. This supports the mechanism — the projection prevents births spending stores assumed secure — but two seeds are too few to establish a balance improvement; it did not reduce famine in this pilot. D10 stays open pending a larger run and the designer's choice.
+
 - **Rejected for the game, kept for the calculator: an endogenous horizon forecast.** Both
   reviews first proposed counting in the horizon's supply the hands the allocation *would*
   switch to food — a less alarmist forecast. It is withdrawn: a more optimistic horizon
@@ -490,16 +493,17 @@ checkable by eye, so both start at once:
    Verify A1's save/load display, A2's bounded history and walk measure, A3's settlement
    selection, and A4's links with focused checks. Presentation should leave replay fingerprints
    unchanged except for A1's saved field; A6 adds reporting only.
-2. **Run the art-price experiment (D10, B2)** as a separate metrics change. Compare the
-   existing gate with a configurable, documented birth-demand projection over the existing
-   security horizon; count art hands only in the control. Use matched seeds and policies,
-   report births, stores and famine outcomes, and account for the food-security cache. Do not
-   add an iterative feedback calculation unless that is itself the experiment.
-
-   **Designer blocker:** D10 authorizes testing the birth gate, but the repository findings do
-   not establish how to convert expected births into food demand across the security horizon.
-   Choose and document that projection rule before comparing or interpreting the treatment;
-   keep it non-iterative for this experiment. The art-hand control remains as specified.
+2. **Run the art-price experiment (D10, B2)** with the three `tools/metrics.gd --art-price`
+   modes: `baseline`, `birth_projection` and `art_hands_control`. Use the same policies and
+   seeds for each mode; report births, end children, ending and minimum stores, and famine.
+   `birth_projection` estimates births once from the baseline food-security gate, the current
+   grown count and mood, the seasonal birth rate, and bed crowding as projected births use
+   room. Each projected birth spends its configured food cost on its birth day; its food demand
+   is counted from then on (half a day on the birth day, a full day on later horizon days).
+   The forecast is deliberately non-iterative: projected births do not feed back into the
+   security value used to estimate later births. `art_hands_control` alone adds current art
+   hands' expected output to comfort coverage. These are measurement modes, not default game
+   rules; D10's later decision whether to keep either change remains open.
 3. **Decide D5**, then C1 (one parameter and a chronicle line) and C2. This decides whether
    succession, oral loss, inheritance, rank trials and the sagas ever fire at all.
 4. **The flows fix (B1)** — the prerequisite of every class-forming rule.
