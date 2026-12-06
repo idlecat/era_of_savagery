@@ -530,24 +530,38 @@ func _weights(site: bool) -> Dictionary:
 var _cache_explore_t := -100.0
 var _cache_explore := 1.0
 var _cache_explore_area := 0.0
+## The land cells within reach, kept: the sweep is thousands of cells each asking D.is_water()
+## (the river's distance, per cell), and the land only changes when the reach does (the level
+## grows) or a bridge is built or pulled down — what changes every few seconds is which cells
+## are explored, so only the flags are counted per refresh. The weights ask it every 5 s of
+## game time; the sweep was milliseconds of it and the kept cells a fraction of one. (It was
+## the first guess at a town's ~25 ms vice-round hitch — not the cause: that was the safety
+## recompute's threat.force, docs/turn_model.md 1h.)
+var _cache_land_cells: Array = [] # cell indices (j * fog_w + i) within reach, not water
+var _cache_land_key: Array = [] # [the reach, D.BRIDGES.size()] when the cells were swept
 func explored_coverage() -> float:
 	if not sim.fog_enabled or sim.fog_w == 0: return 1.0
 	if absf(sim.time - _cache_explore_t) < 5.0: return _cache_explore
 	_cache_explore_t = sim.time
 	var r := float(S["explore"]["reach"].get(level(), 1400.0))
-	var c0: Vector2 = D.VILLAGE
-	var land := 0
+	if not (_cache_land_key.size() == 2 and _cache_land_key[0] == r and _cache_land_key[1] == D.BRIDGES.size()):
+		var c0: Vector2 = D.VILLAGE
+		var cells: Array = []
+		var i0 := clampi(int((c0.x - r) / D.FOG_CELL), 0, sim.fog_w - 1)
+		var i1 := clampi(int((c0.x + r) / D.FOG_CELL), 0, sim.fog_w - 1)
+		var j0 := clampi(int((c0.y - r) / D.FOG_CELL), 0, sim.fog_h - 1)
+		var j1 := clampi(int((c0.y + r) / D.FOG_CELL), 0, sim.fog_h - 1)
+		for j in range(j0, j1 + 1):
+			for i in range(i0, i1 + 1):
+				var c := Vector2((i + 0.5) * D.FOG_CELL, (j + 0.5) * D.FOG_CELL)
+				if c.distance_squared_to(c0) > r * r or D.is_water(c): continue
+				cells.append(j * sim.fog_w + i)
+		_cache_land_cells = cells
+		_cache_land_key = [r, D.BRIDGES.size()]
+	var land := _cache_land_cells.size()
 	var seen := 0
-	var i0 := clampi(int((c0.x - r) / D.FOG_CELL), 0, sim.fog_w - 1)
-	var i1 := clampi(int((c0.x + r) / D.FOG_CELL), 0, sim.fog_w - 1)
-	var j0 := clampi(int((c0.y - r) / D.FOG_CELL), 0, sim.fog_h - 1)
-	var j1 := clampi(int((c0.y + r) / D.FOG_CELL), 0, sim.fog_h - 1)
-	for j in range(j0, j1 + 1):
-		for i in range(i0, i1 + 1):
-			var c := Vector2((i + 0.5) * D.FOG_CELL, (j + 0.5) * D.FOG_CELL)
-			if c.distance_squared_to(c0) > r * r or D.is_water(c): continue
-			land += 1
-			if sim.explored[j * sim.fog_w + i] == 1: seen += 1
+	for ci in _cache_land_cells:
+		if sim.explored[ci] == 1: seen += 1
 	_cache_explore = float(seen) / float(land) if land > 0 else 1.0
 	_cache_explore_area = float(land) * D.FOG_CELL * D.FOG_CELL
 	return _cache_explore
@@ -1808,7 +1822,7 @@ func safety_coverage() -> float:
 		return _cache_safety
 	var able: Array = sim.living().filter(func(u): return sim.threat.able(u) or u.job.get("type", "") == "train")
 	var want: float = sim.threat.need(band, sim.wall_def(D.VILLAGE)) # (a wall round the village: the raiders' blows land softer on those inside)
-	_cache_safety = minf(1.0 if want <= 0.0 else clampf(sim.threat.force(able, band) / want, 0.0, 1.0), sim.danger.coverage())
+	_cache_safety = minf(1.0 if want <= 0.0 else clampf(sim.threat.force(able, band, want) / want, 0.0, 1.0), sim.danger.coverage())
 	return _cache_safety
 
 ## Safety's demand in hands, for a game master: the squad threat.gd would send against that band.

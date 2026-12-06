@@ -7033,10 +7033,13 @@ func test_people_memo() -> void:
 	print("\n== Who is at what, kept for the tick: the same as counting afresh ==")
 	var sim = Bench.prepare(300)
 	sim.soc._cache_memo_check = true
+	sim._cache_slot_check = true # (the places held at nodes, kept as jobs change: compared against the scan they replace)
 	for k in 400: Bench.ticks(sim, 0.05)
 	var hits: int = sim.soc._cache_memo_hits
 	check(hits >= 50, "a town of 300 asks again within a tick (%d answers kept)" % hits)
 	check(sim.soc._cache_memo_wrong == 0, "and every kept answer equals a fresh count (%d differed)" % sim.soc._cache_memo_wrong)
+	check(sim._cache_slot_hits > 0, "gatherers take nodes often enough to ask the kept places (%d asked)" % sim._cache_slot_hits)
+	check(sim._cache_slot_wrong == 0, "and every kept place equals the scan it replaces (%d differed)" % sim._cache_slot_wrong)
 	sim.dispose()
 
 ## Every script of the game compiles: a parse error in one the suite only preloads (main.gd,

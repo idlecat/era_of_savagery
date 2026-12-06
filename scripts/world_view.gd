@@ -447,15 +447,16 @@ func _process(delta: float) -> void:
 	if sim.guardian and not sim.guardian.dead: _track("g", sim.guardian.pos)
 	attacking.clear()
 	for p in sim.predators:
-		_track("p%d" % p.id, glide("p%d" % p.id, p.pos, tick_step))
+		var pk := _pkey(p.id)
+		_track(pk, glide(pk, p.pos, tick_step))
 		if p.dead or p.fled or p.fleeing or p.kind == "hunter" or p.kind == "trader": continue
 		for u in sim.units_near(p.pos, 26.0): # (the grid, not every person per beast)
 			if not u.dead and u.pos.distance_to(p.pos) < 26.0:
-				attacking["p%d" % p.id] = true
-				heading["p%d" % p.id] = (iso(u.pos) - iso(p.pos)).normalized()
+				attacking[pk] = true
+				heading[pk] = (iso(u.pos) - iso(p.pos)).normalized()
 				break
 	for n in _moving_nodes: # (the deer; burning trees stand still)
-		if n.kind == "deer": _track("n%d" % n.id, n.pos)
+		if n.kind == "deer": _track(_nkey(n.id), n.pos)
 	_pm("beasts, deer")
 	sim.hold_lists() # (the sim's once-a-tick lists stay as they are while every person is asked for)
 	_sync_items()
@@ -736,6 +737,30 @@ func _ukey(u) -> String:
 		_ukeys[u.id] = k
 	return k
 
+## The same for the beasts, the nodes and the buildings: their keys are asked every frame
+## too (tracking, glides, the picture tables), and a town has hundreds of them.
+var _pkeys := {}
+var _skeys := {}
+var _nkeys := {}
+func _pkey(id: int) -> String:
+	var k: String = _pkeys.get(id, "")
+	if k == "":
+		k = "p%d" % id
+		_pkeys[id] = k
+	return k
+func _skey(id: int) -> String:
+	var k: String = _skeys.get(id, "")
+	if k == "":
+		k = "s%d" % id
+		_skeys[id] = k
+	return k
+func _nkey(id: int) -> String:
+	var k: String = _nkeys.get(id, "")
+	if k == "":
+		k = "n%d" % id
+		_nkeys[id] = k
+	return k
+
 ## Whether `key` walks, and which way it faces, from how far it moved since the last frame.
 ## Someone out of danger steps only every few ticks (rules.json lod: `every`, `calm_every`),
 ## and a frame runs a tick or more, so a walker stands still on some frames: they count as
@@ -779,7 +804,7 @@ var tick_step := 0.05
 ## Where person `u` is drawn this frame (glide()); their place in the sim if not drawn yet.
 func upos(u) -> Vector2: return _drawn.get(_ukey(u), u.pos)
 ## Where beast or clansman `p` is drawn this frame.
-func ppos(p) -> Vector2: return _drawn.get("p%d" % p.id, p.pos)
+func ppos(p) -> Vector2: return _drawn.get(_pkey(p.id), p.pos)
 
 var still_frames := {} # key -> frames since it last moved
 var _move_hold := 1 # (the frames a walker may stand and still walk: set once a frame)
@@ -1555,7 +1580,7 @@ func _draw_nature() -> void:
 
 func _draw_wolf(p) -> void:
 	var b := iso(ppos(p))
-	var key := "p%d" % p.id
+	var key := _pkey(p.id)
 	var f: float = facing.get(key, 1)
 	var walk: bool = moving.get(key, false)
 	_ell(b + Vector2(2, 1), 13, 4.5, SHADOW)
@@ -1735,7 +1760,7 @@ func _draw_water_fx() -> void:
 			_wade(u.pos, u.id, moving.get(_ukey(u), false))
 	for pr in sim.predators:
 		if not pr.dead and not pr.fled and _in_view(pr.pos) and sim.is_visible(pr.pos) and D.wading(pr.pos):
-			_wade(pr.pos, pr.id + 7919, moving.get("p%d" % pr.id, false))
+			_wade(pr.pos, pr.id + 7919, moving.get(_pkey(pr.id), false))
 	# low sun and moonlight scatter on the water: twinkling glints
 	var glow_amt := 0.0
 	if sim.is_day_part("dusk"): glow_amt = sin(_part_k("dusk") * PI)
@@ -1975,7 +2000,7 @@ func _draw_node(n) -> void:
 		"carcass":
 			if n.from_deer and _sprite("deer_dead_%d_0" % (n.id % 8), b, 1.1): return
 		"deer":
-			if _beast_sprite("deer", "n%d" % n.id, b): return
+			if _beast_sprite("deer", _nkey(n.id), b): return
 		"boulder":
 			var bk := clampf(n.amount / 40.0, 0.45, 1.0)
 			var rk := "rock_%d" % (n.id % 3) + _snowy()
@@ -2015,7 +2040,7 @@ func _draw_node(n) -> void:
 				ci.draw_circle(b + Vector2(cos(i * 2.4) * 8, -8 + sin(i * 2.4) * 5), 2, Color("#d23c4b"))
 		"deer":
 			_scale_about(b, FIG_SCALE)
-			var key := "n%d" % n.id
+			var key := _nkey(n.id)
 			var f: float = facing.get(key, 1)
 			var walk: bool = moving.get(key, false)
 			_ell(b + Vector2(2, 1), 11, 4, SHADOW)
@@ -2867,7 +2892,7 @@ func _draw_unit(u) -> void:
 	if u.dead and _carried(u): # across the bearer's shoulders, crosswise to the way they walk
 		var cb := b + Vector2(0, -30)
 		if art and art.has("man_dead_0_0"):
-			var cn := "man_dead_%d_0" % ((_dir_index("u%d" % u.id) + 2) % 8)
+			var cn := "man_dead_%d_0" % ((_dir_index(_ukey(u)) + 2) % 8)
 			_sprite(cn, cb, 0.8)
 			_sprite(cn + "_cloth", cb, 0.8, u.color)
 		else:
@@ -2875,7 +2900,7 @@ func _draw_unit(u) -> void:
 			ci.draw_circle(cb + Vector2(11, -2), 3.5, Color(0.85, 0.7, 0.55))
 		return
 	if u.dead and art and art.has("man_dead_0_0"):
-		var dn := "man_dead_%d_0" % _dir_index("u%d" % u.id)
+		var dn := "man_dead_%d_0" % _dir_index(_ukey(u))
 		_sprite(dn, b, 0.95, Color(1, 1, 1, 0.85))
 		_sprite(dn + "_cloth", b, 0.95, Color(u.color, 0.85))
 		return
@@ -2888,7 +2913,7 @@ func _draw_unit(u) -> void:
 	if u.sleeping:
 		_draw_sleeper(u, b)
 		return
-	var key := "u%d" % u.id
+	var key := _ukey(u)
 	var f: float = facing.get(key, 1)
 	var walk: bool = moving.get(key, false)
 	var sel: bool = u.id in selected
@@ -2999,7 +3024,7 @@ func _draw_sleeper(u, b: Vector2) -> void:
 	_ell(b + Vector2(1, 1), 17, 6.5, Color("#6e5236")) # a hide bedroll
 	_ell(b, 15, 5.2, Color("#9a7650"))
 	if art and art.has("man_dead_0_0"):
-		var dn := "man_dead_%d_0" % _dir_index("u%d" % u.id)
+		var dn := "man_dead_%d_0" % _dir_index(_ukey(u))
 		_sprite(dn, b, 0.95)
 		_sprite(dn + "_cloth", b, 0.95, u.color)
 	else:
@@ -3452,11 +3477,11 @@ func _draw_pred(p) -> void:
 	if p.clan != "":
 		_draw_clansman(p, b)
 		return
-	if _beast_sprite(p.kind, "p%d" % p.id, b, 1.15 / FIG_SCALE): return
+	if _beast_sprite(p.kind, _pkey(p.id), b, 1.15 / FIG_SCALE): return
 	if p.kind == "wolf":
 		_draw_wolf(p)
 		return
-	var key := "p%d" % p.id
+	var key := _pkey(p.id)
 	var f: float = facing.get(key, 1)
 	var walk: bool = moving.get(key, false)
 	_ell(b + Vector2(3, 1), 18, 6, SHADOW)
@@ -3484,7 +3509,7 @@ func _draw_pred(p) -> void:
 ## A person of a rival clan: the villager sprites, clothes in the clan's colour,
 ## warriors with spears and red war paint, raiders carrying off a bundle of food.
 func _draw_clansman(p, b: Vector2) -> void:
-	var key := "p%d" % p.id
+	var key := _pkey(p.id)
 	var col: Color = sim.rivals.clans[p.clan]["color"]
 	var walk: bool = moving.get(key, false)
 	var war: bool = p.kind == "warrior"
@@ -3990,7 +4015,7 @@ func _sync_items() -> void:
 	var wind_sig := 1000000 * int(round(wk * 6.0)) if wk >= 0.3 else 0 # gusts re-bend the crowns
 	var wind_view := view.grow(200.0) # tall crowns reach in from just off the edge
 	for n in (sim.nodes if full else _moving_nodes):
-		var key := "n%d" % n.id
+		var key := _nkey(n.id)
 		seen[key] = true
 		var anim: bool = n.kind == "deer" or sim.nat.burning.has(n.id)
 		if full and anim: _moving_nodes.append(n)
@@ -4094,7 +4119,7 @@ func _sync_items() -> void:
 				_stake_n += keys.size()
 		elif st.type == "roadworks": pass # (drawn on the ground: _draw_ground_part)
 		elif st.type != "farm_plot" or (st.built and art != null and art.has("farm_spring")):
-			var key := "s%d" % st.id
+			var key := _skey(st.id)
 			seen[key] = true
 			var anim: bool = st.type in ["bonfire", "fishing_dock", "aurochs_pen", "smelter", "council_ring", "smokehouse", "cookhouse", "tavern", "potters_yard"] or not st.built or st.reno \
 				or (st.built and sim.mkt.is_market(st.type)) \
@@ -4165,7 +4190,7 @@ func _sync_items() -> void:
 		it.stale = false
 	_pm("sync: people")
 	for p in sim.predators:
-		var key := "p%d" % p.id
+		var key := _pkey(p.id)
 		seen[key] = true
 		var it := _item(key, 3, p, iso(ppos(p)), true)
 		it.visible = not p.dead and not p.fled and sim.is_visible(p.pos)

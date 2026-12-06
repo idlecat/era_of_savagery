@@ -24,16 +24,39 @@ func _init(s) -> void:
 ## All the weapons, as config dictionaries, in config order.
 func weapons() -> Array: return C.get("weapons", [])
 
-## A weapon's config ({} = no such weapon).
+## A weapon's config ({} = no such weapon). Kept by id: def() was a linear scan of the list,
+## and wielded() asks it three times per weapon (can_use's two, score's one), which made the
+## town's safety recompute (threat.force over every able hand, every vice round) a ~25 ms
+## hitch. The configs are read-only (Config.load_cfg), so the cache shares them.
+var _cache_defs := {}
+var _cache_defs_key: Array = []
 func def(id: String) -> Dictionary:
-	for w in weapons():
-		if w["id"] == id: return w
-	return {}
+	if not (_cache_defs_key.size() == 1 and is_same(_cache_defs_key[0], weapons())):
+		_cache_defs = {}
+		for w in weapons(): _cache_defs[w["id"]] = w
+		_cache_defs_key = [weapons()]
+	return _cache_defs.get(id, {})
 
-## Whether the tribe has the weapon (its `when` holds).
+## Whether the tribe has the weapon (its `when` holds). The weapons' `when` is config data and
+## today only ever asks an invention or nothing, so that answer is kept on the invention state:
+## wielded() asks it for every weapon, and a town's safety recompute (threat.force over every
+## able hand, twice per person) made story.holds()'s boundary check a ~25 ms hitch. A `when` of
+## any other shape is checked fresh, so a new condition kind never meets a stale answer.
+var _cache_when := {}
+var _cache_when_key: Array = []
 func open(id: String) -> bool:
 	var w := def(id)
-	return not w.is_empty() and sim.story.holds(w.get("when", {}))
+	if w.is_empty(): return false
+	var when = w.get("when", {})
+	if not (when is Dictionary and (when.is_empty() or (when.size() == 1 and when.has("invention")))): return sim.story.holds(when)
+	var key := [sim._cache_serial, sim.inv.known.size()]
+	if key != _cache_when_key:
+		_cache_when = {}
+		_cache_when_key = key
+	if _cache_when.has(id): return _cache_when[id]
+	var r: bool = sim.story.holds(when)
+	_cache_when[id] = r
+	return r
 
 ## The ids of the weapons the tribe has.
 func open_ids() -> Array: return weapons().filter(func(w): return open(w["id"])).map(func(w): return w["id"])

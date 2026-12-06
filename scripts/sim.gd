@@ -254,6 +254,10 @@ func dispose() -> void:
 
 func uid() -> int:
 	next_id += 1
+	# the live list of nodes is rebuilt after any new id, as it was when the tables of nodes
+	# were made with every id: a tree's kind change (felled, burnt) is seen by the regrowth
+	# at once, and a new node is in it the next tick.
+	_cache_live_t = 0.0
 	return next_id
 
 # ------------------------------------------------------------------ setup
@@ -471,6 +475,17 @@ func add_node(kind: String, res: String, p: Vector2, amount: float) -> E.ResNode
 	var n := E.ResNode.new()
 	n.id = uid(); n.kind = kind; n.res = res; n.pos = p; n.amount = amount; n.max_amount = amount
 	nodes.append(n)
+	_cache_nodes_rev += 1
+	# keep the id/resource tables exact without a reindex: a herd arriving adds many nodes at
+	# once, and a full _index_nodes() per one was O(nodes) each time (as for a node gone)
+	if _cache_nodes_key.size() == 3 and is_same(_cache_nodes_key[0], nodes) and _cache_nodes_key[1] == nodes.size() - 1 \
+			and _cache_nodes_key[2] == _cache_nodes_rev - 1:
+		_cache_nodes[n.id] = n
+		if not _cache_by_res.has(n.res): _cache_by_res[n.res] = []
+		_cache_by_res[n.res].append(n)
+		_cache_nodes_key[1] = nodes.size()
+		_cache_nodes_key[2] = _cache_nodes_rev
+		_cache_live_t = 0.0 # (the live list takes it next update, as a full reindex did)
 	return n
 
 func _forest(c: Vector2, count: int, spread: float) -> void:
@@ -693,7 +708,12 @@ var _cache_nodes := {}
 var _cache_by_res := {} # res -> [nodes]
 var _cache_live: Array = [] # nodes that grow, regrow or move (not trees or boulders), refreshed every second
 var _cache_live_t := 0.0
-var _cache_nodes_key: Array = [] # [the nodes array, its size, next_id] when the tables were made
+var _cache_nodes_key: Array = [] # [the nodes array, its size, _cache_nodes_rev] when the tables were made
+## Bumped only where nodes are added or removed (add_node, forget_node), and kept in the
+## tables' key: the global next_id was in it before, so every birth, building or beast made
+## between two gathers invalidated the tables of every node on the map. Not saved (a _cache):
+## a loaded game's tables are made afresh at the first ask, as its list is.
+var _cache_nodes_rev := 0
 func node_by_id(id: int) -> E.ResNode:
 	if id < 0: return null
 	_index_nodes()
@@ -705,14 +725,14 @@ func nodes_of(res: String) -> Array:
 	return _cache_by_res.get(res, [])
 
 func _index_nodes() -> void:
-	if _cache_nodes_key.size() == 3 and is_same(_cache_nodes_key[0], nodes) and _cache_nodes_key[1] == nodes.size() and _cache_nodes_key[2] == next_id: return
+	if _cache_nodes_key.size() == 3 and is_same(_cache_nodes_key[0], nodes) and _cache_nodes_key[1] == nodes.size() and _cache_nodes_key[2] == _cache_nodes_rev: return
 	_cache_nodes.clear()
 	_cache_by_res.clear()
 	for n in nodes:
 		_cache_nodes[n.id] = n
 		if not _cache_by_res.has(n.res): _cache_by_res[n.res] = []
 		_cache_by_res[n.res].append(n)
-	_cache_nodes_key = [nodes, nodes.size(), next_id]
+	_cache_nodes_key = [nodes, nodes.size(), _cache_nodes_rev]
 	_cache_live_t = 0.0
 
 func pred_by_id(id: int) -> E.Predator:
@@ -1327,6 +1347,7 @@ func jobs_changed(u: E.Unit) -> void:
 
 func set_job(u: E.Unit, job: Dictionary, key := "") -> void:
 	if u.role == "leaving" and job.get("type") != "depart": return
+	slot_drop(u) # (the place their old job holds at a node, given up)
 	u.job = job
 	u.job_key = key
 	u.job_t = time
@@ -1334,6 +1355,7 @@ func set_job(u: E.Unit, job: Dictionary, key := "") -> void:
 	u.dest = null
 	u.gather_t = 0.0
 	u.face = null
+	slot_take(u) # (and the place the new one holds, if it goes to a node)
 
 ## Make u's current job a stint (rules.json vice.steward `shift`): when it is over they
 ## come back idle (a gatherer hauls the load home first) and are given what is needed then.
@@ -1436,6 +1458,18 @@ func _find_node_raw(res: String, from: Vector2, bank: int, max_dist: float, kind
 	return best
 
 # ------------------------------------------------------------------ unit update
+## Whether the cold can kill now (winter, or a weather deadly with cold), asked once a tick:
+## every person's needs, the freezing reaction and the warm response ask it, and it only
+## changes with the season or the weather, which change in hz.update — after the people
+## loop — so the value is the same for the whole tick.
+var _cache_cold_kill := false
+var _cache_cold_kill_t := -1.0
+func cold_kill() -> bool:
+	if in_tick() and _cache_cold_kill_t == time: return _cache_cold_kill
+	_cache_cold_kill = hz.cold_can_kill()
+	if in_tick(): _cache_cold_kill_t = time
+	return _cache_cold_kill
+
 ## `warm_at`: 1 or 0 if the turn's warmth phase already said whether `u` stands within a
 ## fire's reach (by place alone: indoors and fuel are asked here), -1 to ask now.
 func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
@@ -1456,7 +1490,7 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 		u.xp_flush_t = 1.6
 
 	# Freezing: the "freezing" reactions (go to the nearest fire).
-	if hz.cold_can_kill() and u.job.get("type", "") != "warm" and not in_hut(u): react.trigger("freezing", {"victim": u, "at": u.pos})
+	if cold_kill() and u.job.get("type", "") != "warm" and not in_hut(u): react.trigger("freezing", {"victim": u, "at": u.pos})
 	if u.role == "envoy" and u.job.get("type", "") != "envoy" and u.resume_job.get("type", "") != "envoy":
 		u.role = "" # recalled: the mission is off
 		# In a battle the battle moves them while they step back, run, rally or leave the field (battle.gd)
@@ -1730,14 +1764,77 @@ func gather_spot(u: E.Unit, n: E.ResNode, near: float, slot: int) -> Vector2:
 
 ## The first place at node `id` that nobody holds (a job says which place it is): a gatherer
 ## taking a node nobody works gets place 0, the next one place 1, and so on.
+## The places held are kept in `_cache_slot_use` (node id -> place -> how many hold it),
+## given up and taken as jobs change (`slot_drop` before an edit of a job's node or place,
+## `slot_take` after, and `set_job` for both), so asking scans the few places round a node
+## and not every person: a town re-weighs its gatherers often, and the scan was O(people)
+## per node taken. A job given a node without a place holds place 0 until it works, as the
+## scan always counted it. `_cache_slot_check` (a test) compares every answer against the
+## scan it replaces, and heals the tables when a test edits a job in place.
+var _cache_slot_use := {}
+var _cache_slot_built := false
+var _cache_slot_check := false
+var _cache_slot_hits := 0
+var _cache_slot_wrong := 0
 func _free_slot(id: int) -> int:
-	var used := {}
+	if not _cache_slot_built: _slots_build()
+	var kept := _slot_lowest(id)
+	if not _cache_slot_check: return kept
+	var scan := {}
 	for u in units:
 		if u.dead or int(u.job.get("node_id", -1)) != id: continue
-		used[int(u.job.get("slot", 0))] = true
+		scan[int(u.job.get("slot", 0))] = true
 	var k := 0
-	while used.has(k): k += 1
+	while scan.has(k): k += 1
+	_cache_slot_hits += 1
+	if k != kept:
+		_cache_slot_wrong += 1
+		_slots_build() # (healed: the game goes on with exact tables)
+		return k
+	return kept
+func _slot_lowest(id: int) -> int:
+	var m: Dictionary = _cache_slot_use.get(id, {})
+	var k := 0
+	while int(m.get(k, 0)) > 0: k += 1
 	return k
+func _slots_build() -> void:
+	_cache_slot_use = {}
+	_cache_slot_built = true
+	for u in units:
+		if u.dead: continue
+		var nid := int(u.job.get("node_id", -1))
+		if nid < 0: continue
+		var k := int(u.job.get("slot", 0))
+		var m: Dictionary = _cache_slot_use.get(nid, {})
+		m[k] = int(m.get(k, 0)) + 1
+		_cache_slot_use[nid] = m
+## Give up the place `u`'s job holds at a node: call before editing the job's `node_id` or
+## `slot`, or before clearing its job (a death, a departure). Before the tables are first
+## asked there is nothing to give up (then nothing was ever counted).
+func slot_drop(u: E.Unit) -> void:
+	if not _cache_slot_built: return
+	var j: Dictionary = u.job
+	var nid := int(j.get("node_id", -1))
+	if nid < 0: return
+	var k := int(j.get("slot", 0))
+	var m: Dictionary = _cache_slot_use.get(nid, {})
+	var c := int(m.get(k, 0))
+	if c <= 1: m.erase(k)
+	else: m[k] = c - 1
+	if m.is_empty(): _cache_slot_use.erase(nid)
+## Take the place `u`'s job now holds at a node: call after setting its `node_id` and
+## `slot`. The first take makes the tables, counting everyone's job as it stands.
+func slot_take(u: E.Unit) -> void:
+	if not _cache_slot_built:
+		_slots_build()
+		return
+	var j: Dictionary = u.job
+	var nid := int(j.get("node_id", -1))
+	if nid < 0: return
+	var k := int(j.get("slot", 0))
+	var m: Dictionary = _cache_slot_use.get(nid, {})
+	m[k] = int(m.get(k, 0)) + 1
+	_cache_slot_use[nid] = m
 
 func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 	var cap := carry_cap(u)
@@ -1754,6 +1851,7 @@ func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 			j["phase"] = "collect"
 			var kept := node_by_id(j["node_id"]) if j["node_id"] >= 0 else null # back to a half-butchered kill (rules.json gathering)
 			if kept == null or not kept.kind in RULES["gathering"]["return_to"]:
+				slot_drop(u) # (the place they had at the old node)
 				j["node_id"] = -1
 				jobs_changed(u) # (food_kind() reads it)
 		return
@@ -1776,13 +1874,20 @@ func _do_gather(u: E.Unit, j: Dictionary, dt: float) -> void:
 				weigh.note_refused(u, why)
 				set_job(u, {})
 			return
-		j["slot"] = _free_slot(n.id) # (their place among those working it: where they stand)
+		var k := _free_slot(n.id) # (their place among those working it: where they stand; asked before the job changes, as the scan always was)
+		slot_drop(u) # (the place they had, if any: a node gone or worked out)
+		j["slot"] = k
 		j["node_id"] = n.id
+		slot_take(u)
 		jobs_changed(u) # (food_kind() reads it)
 		var cl := node_claims()
 		cl[n.id] = int(cl.get(n.id, 0)) + 1 # (the next to look this tick sees it taken)
 		j["weigh_t"] = time + float(weigh.C["recheck"])
-	if not j.has("slot"): j["slot"] = _free_slot(n.id) # (sent to a node, not picked by them)
+	if not j.has("slot"):
+		var k := _free_slot(n.id) # (sent to a node, not picked by them: where they stand; place 0 as counted until now)
+		slot_drop(u)
+		j["slot"] = k
+		slot_take(u)
 	if n.kind == "boulder" and not can("tools"):
 		set_job(u, {})
 		popup(u.pos + Vector2(0, -30), tr("Needs Polished Stone Tools"), Color("#ff9b7a"))
@@ -1849,19 +1954,26 @@ func _deplete(n: E.ResNode) -> void:
 	elif n.kind == "carcass" or n.kind == "boulder" or (D.FINDS.has(n.kind) and D.FINDS[n.kind]["regrow"] <= 0.0):
 		_node_gone(n) # (a worked-out seam is gone; plants grow back)
 
-## A node is used up (a butchered or rotted carcass, a worked-out seam): it leaves the map,
-## and a deer taken brings the herds back in time (no new herds arrive in winter).
-func _node_gone(n: E.ResNode) -> void:
+## A node leaves the map without its story (a herd's winter migration, hazards.gd): the
+## tables of nodes are kept exact as for any node gone, without a reindex per node.
+func forget_node(n: E.ResNode) -> void:
 	nodes.erase(n)
+	_cache_nodes_rev += 1
 	# keep the id/resource tables exact without re-scanning every node: a big hunt rots many
 	# carcasses, and a full _index_nodes() per one was O(nodes) each time
 	if _cache_nodes_key.size() == 3 and is_same(_cache_nodes_key[0], nodes) and _cache_nodes_key[1] == nodes.size() + 1 \
-			and _cache_nodes_key[2] == next_id and _cache_nodes.get(n.id) == n:
+			and _cache_nodes_key[2] == _cache_nodes_rev - 1 and _cache_nodes.get(n.id) == n:
 		_cache_nodes.erase(n.id)
 		var same: Array = _cache_by_res.get(n.res, [])
 		same.erase(n)
 		_cache_nodes_key[1] = nodes.size()
+		_cache_nodes_key[2] = _cache_nodes_rev
 		_cache_live_t = 0.0 # (the live list drops it next update, as a full reindex did)
+
+## A node is used up (a butchered or rotted carcass, a worked-out seam): it leaves the map,
+## and a deer taken brings the herds back in time (no new herds arrive in winter).
+func _node_gone(n: E.ResNode) -> void:
+	forget_node(n)
 	if n.from_deer and not hz.winter(): # how many come depends on the hunt
 		var hm := inv.mul("herd")
 		for i in floori(hm) + (1 if randf() < hm - floorf(hm) else 0): spawn_deer(n.bank, true)
@@ -1882,6 +1994,7 @@ func _rot(n: E.ResNode, dt: float, winter: bool) -> void:
 ## "spoiled", "rotted", "oxen", "births", "raided", "paid", "flood"), summed over the game.
 ## Read by tools/metrics.gd (its society report) and a game master (food_summary()).
 var food_ledger := {"in": {}, "out": {}}
+var _cache_idle_src := {} # "idle:<type>" sources, made once (the stores' yield asks them per building a tick)
 func note_food(way: String, src: String, amt: float) -> void:
 	if amt <= 0.0 or not way in ["in", "out"]: return
 	food_ledger[way][src] = float(food_ledger[way].get(src, 0.0)) + amt
@@ -3080,9 +3193,9 @@ func unit_needs(u: E.Unit, dt: float, warm_at := -1) -> void:
 			popup(u.pos + Vector2(0, -30), tr("Recovered"), Color("#b6f28a"))
 		elif u.hp > u.max_hp * (0.0 if u.hunger < float(hl["fever_hungry"]) or hz.winter() else float(hl["fever_floor"])):
 			hurt_unit(u, float(hl["fever"]) * dt, null) # fever
-	if cold > 0 and (hz.cold_can_kill() or u.hp > u.max_hp * float(hl["cold_floor"])):
+	if cold > 0 and (cold_kill() or u.hp > u.max_hp * float(hl["cold_floor"])):
 		hurt_unit(u, cold * dt, null)
-		if u.hp < u.max_hp * float(hl["freezing_warn"]) and hz.cold_can_kill() and fmod(time, 6.0) < dt:
+		if u.hp < u.max_hp * float(hl["freezing_warn"]) and cold_kill() and fmod(time, 6.0) < dt:
 			popup(u.pos + Vector2(0, -30), tr("Freezing!"), Color("#a8d8ff"))
 	elif u.hunger > float(hl["fed_above"]) and u.sick <= 0 and time - u.last_hit_t > float(hl["calm_secs"]):
 		if knows_find("yarrow") and u.hp < u.max_hp * float(hl["poultice_below"]) and time > u.salve_t and u.pos.distance_to(D.VILLAGE) < float(hl["poultice_reach"]) and spend({"herbs": 1}):
@@ -3113,6 +3226,7 @@ func kill_unit(u: E.Unit, killer) -> void:
 	u.dead = true
 	note_gone() # (living() makes its list again)
 	u.hp = 0
+	slot_drop(u) # (the place their job holds at a node, given up)
 	u.job = {}
 	u.fell_t = time
 	wake(u)
@@ -3417,7 +3531,11 @@ func _tick(dt: float) -> void:
 		if sd.has("food"):
 			var own: float = float(sd["food"]) * dt * (1.3 if evo.has_trad("harvest_festival") else 1.0) * hz.food_mult(s.type) * nat.food_mult(s) * inv.mul("yield", s.type)
 			stock["food"] += own
-			note_food("in", "idle:" + s.type, own)
+			var src: String = _cache_idle_src.get(s.type, "")
+			if src == "":
+				src = "idle:" + s.type
+				_cache_idle_src[s.type] = src
+			note_food("in", src, own)
 		stock["lore"] += sd.get("lore", 0.0) * dt
 	stock["lore"] += (0.03 + inv.lore_rate()) * dt
 	if _cache_parts_on: _mark("stores and buildings' yield")

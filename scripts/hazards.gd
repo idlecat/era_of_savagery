@@ -255,7 +255,7 @@ func _season_news() -> void:
 func _herds_leave() -> void:
 	var deer: Array = sim.nodes.filter(func(n): return n.kind == "deer")
 	deer.shuffle()
-	for n in deer.slice(0, roundi(deer.size() * clampf(0.5 * winter_mod("herds_leave"), 0.0, 1.0))): sim.nodes.erase(n)
+	for n in deer.slice(0, roundi(deer.size() * clampf(0.5 * winter_mod("herds_leave"), 0.0, 1.0))): sim.forget_node(n) # (the tables of nodes kept exact, as for any node gone)
 
 func _herds_return() -> void:
 	var want: Dictionary = sim.herd_sizes(26.0 * D.area_k())

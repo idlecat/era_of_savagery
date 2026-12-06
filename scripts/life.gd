@@ -1050,6 +1050,7 @@ func do_depart(u: E.Unit, j: Dictionary, dt: float) -> void:
 	sim.note_gone() # (the lists of the living are made again at once)
 	u.buried = true
 	u.hp = 0.0
+	sim.slot_drop(u) # (the place their job holds at a node, given up)
 	u.job = {}
 	u.fell_t = sim.time
 	u.death_cause = tr("left the tribe")

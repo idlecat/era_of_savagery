@@ -401,6 +401,79 @@ bands, and the tick is timed in a release export against the same step's serial 
    - Steps 2 and 4 below (movement, work progress as kernels) are on hold on this
      evidence: before trying them again, find a way to keep arrival within the tick, or
      a share of the tick large enough to pay for the change in the games.
+1g. **Serial savings that keep the games the same** (2026-12-05). Four small cuts, each
+   checked against the old build with `tools/replay.gd` (the fingerprints identical, all
+   five games, three days), the suite and the balance canary (old and new print the same
+   moved metrics; the six that moved were already moved on this machine):
+   - The tables of nodes are no longer made afresh whenever an id is handed out.
+     `_index_nodes()` keyed its cache on the global `next_id`, so every birth, finished
+     building, spawned beast or caravan invalidated the tables of every node on the map
+     and the next gather query rebuilt them — O(nodes) in a deep forest, for work that
+     had nothing to do with nodes. They are kept exact instead: `_cache_nodes_rev`,
+     bumped only where nodes are added or removed (`add_node`, and the new public
+     `forget_node()` — what `_node_gone()` did, now also used by the herds' winter
+     migration in hazards.gd), maintains the id/resource tables as nodes come and go.
+     One side effect of the old coupling is kept on purpose: `uid()` resets the live
+     list's refresh, because the regrowth of a felled tree's stump is seen at the same
+     moment it was before (without it the fingerprints moved on day 2 — the forest's
+     regrow timing feeds the RNG).
+   - `_free_slot()` reads a kept mask (node id → place → how many hold it) instead of
+     scanning every person for each node taken: `slot_drop()`/`slot_take()` around the
+     edits of a job's node or place (`set_job`, `_do_gather`'s re-weighs, a death, a
+     departure, the demo's direct assigns). A job given a node without a place holds
+     place 0, as the scan always counted it. `_cache_slot_check` (a test) compares every
+     answer against the scan it replaces and heals the tables when a test edits a job in
+     place; `test_people_memo` runs it over a town of 300.
+   - `cold_kill()`: whether the cold can kill is asked once a tick and kept (the needs'
+     three per-person asks; it only changes with the season or the weather, and those
+     change at the tick's edges, after the people loop's first ask). The warm response and
+     the weigh's cold checks ask `hz` directly: they run on the cold path or outside the
+     tick, where a kept answer doesn't apply.
+   - `world_view` keeps the beasts', nodes' and buildings' picture keys as it kept the
+     people's (`_pkey`/`_skey`/`_nkey`), and the food ledger's "idle:<type>" sources are
+     made once.
+   What it measured (debug build, 500 people, one thread, three runs each): the tick
+   21.8 → 21.7 ms, gathering's part −5%; the node-table cut grows with the nodes on the
+   map (The Ford is parkland; a deep forest has thousands) and with the ids handed out.
+   Not done, and why: hoisting the tribe-wide factors of `unit_needs` (the hunger drain's
+   `inv.mul`/`soc.hunger_mult`/tradition terms) into per-tick fields — they are read per
+   person because they can change within a tick (an invention is unlocked by practice in
+   the people loop; society's state drifts with the stores as they are spent), so a
+   hoist would freeze them at the tick's start and change the games, for ~1–3%.
+1h. **The spike every few seconds: the vice round's safety recompute** (2026-12-05).
+   The release bench showed what the debug parts table had hinted at: a ~25 ms tick about
+   once every five seconds of game time (`unit_idle`, `soc.weights` and the people's "no
+   task" all in the same tick — one spike in 160 ticks over 8 s, in three runs). It was
+   the vice round's safety recompute (`society.safety_coverage()`, every `vice.every`):
+   when a band is expected it asked `threat.force()` over every able hand (~300 people in
+   a town of 500), and each person's `unit_atk()` and `arms.cd()` each recomputed
+   `arms.wielded()`, which scans every weapon — per weapon `can_use()` asked `open()` →
+   `story.holds()`'s boundary check, and `def()` was a linear scan of the weapon list,
+   asked three times per weapon. What it cost, measured (release, 500, one thread,
+   `--parts`): the recompute 27.5 ms, of which `wielded`'s scan 24.6 µs and `unit_atk`
+   42.8 µs a person. Cuts, each keeping the games the same:
+   - `force()` grew a `stop_at`: the coverage clamps `force/want` to 1 and every term of
+     the sums is positive, so the scan ends once the partial product reaches `want` — the
+     rest could only grow it and the clamped answer is the same. The other callers (the
+     War Chief's odds, the war doctrine's refusals) keep the exact sum (`INF` by default).
+     27.5 ms → 1.1 ms longest: a defended town stops after a few hands; an undefended one
+     scans everyone, and there everyone is few.
+   - `arms.def(id)` is kept by id (a pure lookup of the read-only config; it was a linear
+     scan asked ~3 times per weapon per `wielded`).
+   - `arms.open(id)` is kept on the invention state (`sim._cache_serial`,
+     `sim.inv.known.size()`) — but only for a `when` that asks an invention or nothing,
+     which is all the weapons ask today; a `when` of any other shape is checked fresh, so
+     a new condition kind never meets a stale answer. `wielded`'s scan 24.6 → 12.6 µs.
+   - The fog sweep behind the same recompute: `explored_coverage()` re-read every fog cell
+     of the reach (~3,850 at The Ford, `D.is_water()` each) on every recompute. The land
+     cells are kept now (`_cache_land_cells`, on the reach and the bridges) and only the
+     `explored` flags are recounted (explore's longest fell to ~946 µs). It was the first
+     guess at the spike, not the cause — but a real cut.
+   What it measured (release, 500, one thread): the tick is the same ~17.3 ms — only the
+   spike was removed; the longest spans fell from 25.4/24.7 ms (`unit_idle`/`soc.weights`)
+   to 3.3–3.9 ms over 800 ticks in two 20 s runs. The replay fingerprints are identical
+   (five games, three days), the suite passes (168), and the balance canary prints the
+   same verdict as 1g.
 2. **Movement**: `step_move`, `approach`, routing over fords (`D.route`) and round walls
    (`walls.gd`). Reads only static data, writes only the mover's position.
 3. **Abort conditions as data**: the night rest (`_night_rest`), freezing, starving,

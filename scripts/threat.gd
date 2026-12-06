@@ -87,13 +87,17 @@ func fighter_power(u: E.Unit, ps: Array) -> float:
 	return d[0] * d[1]
 
 ## The force `people` make against the group: all their health times all their blows.
-func force(people: Array, ps: Array) -> float:
+func force(people: Array, ps: Array, stop_at := INF) -> float:
+	# (stop_at: the summing stops once the partial product reaches it — every term is positive,
+	# so the rest could only make it larger, and a caller that clamps the quotient (society's
+	# safety coverage) sees the same number; without it the sum is exact, as before)
 	var hp := 0.0
 	var dps := 0.0
 	for u in people:
 		var d := _hp_dps(u, ps)
 		hp += d[0]
 		dps += d[1]
+		if hp * dps >= stop_at: return hp * dps
 	return hp * dps
 
 ## The force the tribe wants against the group: `margin` times its power (`extra_def`: the

@@ -853,6 +853,7 @@ func _debug_shot(args: Dictionary) -> void:
 					var kept := 0
 					for u in sim.living():
 						if u.role == "child" or kept >= sim.mkt.stalls(st) - 1: continue
+						sim.slot_drop(u) # (the place their old job holds at a node, given up: this demo sets jobs directly)
 						u.job = {"type": "craft", "good": "pots", "struct_id": st.id, "t": 0.0}
 						u.inside = st.id
 						u.pos = st.pos
