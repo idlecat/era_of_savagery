@@ -459,8 +459,12 @@ need them — reachable.
   60 departures. Two further 400-day runs (storyteller off, The Ford) also reached Town but
   not City: `households` seed 2 reached it on day 160 and ended with 349 living people after 60
   departures; `commons` seed 1 reached it on day 166 and ended with 255 people. Both had famine.
-  M5 remains unmet across all three tested runs; the sample is still too small to establish the
-  full policy/seed range. The growth frame: at ~1 person a day a city is 300+ days out — fine
+  A fourth run, `hoarder` seed 2, reached Town on day 186 and ended with 270 people after 60
+  departures and 15 deaths; it had famine, 320 births, and 12 empty-store hours. Its policy
+  sealed 88 `seek` contracts (11 interrupted); with storyteller off, `seek` remains allowed
+  because only research and war contracts belong to the storyteller. None of the four tested
+  runs reached City, and this sample is still too small to establish the full policy/seed range.
+  The growth frame: at ~1 person a day a city is 300+ days out — fine
   for a campaign *if* the middle game is rich (tracks A, D, F are what make it rich); births are
   the lever, D1 the frame.
 - **M6. Measure the middle game's fun, not only the band's.** `--emergence` now reports
