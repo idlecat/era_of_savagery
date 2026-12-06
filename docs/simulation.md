@@ -489,43 +489,92 @@ A person choosing work weighs every job by
   falls off with how far its worth is below the person's best. The draw comes from the
   world's seeded chance, so it is the same every time.
 
-### 9.4 The Steward (built; scope changes with the society)
+### 9.4 The Steward (built; the later postures designed)
 
-The Steward is a coordinator, not a permanent source of orders. What the office can decide
-changes as the tribe grows beyond face-to-face coordination. The transition is gradual: an
-older power remains available while the society is small enough to use it, but each higher
-level takes more of the office's time and leaves more ordinary work to households.
+A Steward is one person with one round to spend. Neither the office's power nor its duty ever
+changes: it names work for a hand that would not have chosen it, and it holds a standing aim
+the tribe works toward. What changes is how far one person's attention reaches against the
+number of hands and the number of things already accounted for. The society model does the
+accounting (§9.3), and what it accounts for grows with the tribe: **civic**, the share of an
+idle hand the Steward may place, falls as the tribe outgrows face-to-face size; **keep**, the
+share of a hand's worth its family keeps, rises with each level of settlement (§12.1), so a
+household's own work pays it; a **career** holds its trade while it pays its holder best
+(§9.5); the **market** prices what families make for one another (§12.7); and **law and
+records** hold what a memory cannot (§11.1). The office is pressed from both sides at once:
+more hands to reach, and fewer hands that need reaching.
 
-- **Band — direct allocation.** At first the Steward is a foreman. Each round they place a
-  share of idle hands, equal to civic (in a band, nearly everyone), one person after another,
-  at the work where price × that person's productivity is greatest. The order is a named,
-  inspectable work assignment: gather food, cut wood, build this site, perform rites, or
-  rest. The rest choose for themselves. The Steward can also call an idle person to an
-  urgent chore, and lays out the next improvements.
-- **Village — priorities and targets.** Once the tribe has enough people and institutions
-  that one person cannot know every hand's circumstances, the Steward's primary decisions
-  become the target stores, the priority of needs, the reserve to keep back, and which public
-  works or improvements are wanted. The society model allocates ordinary hands within those
-  targets; the Steward still directly assigns urgent work, scarce specialist places and
-  exceptional crews, but no longer needs to issue every routine person's job.
-- **Town and beyond — policy and public capacity.** With a Council and a durable public
-  purse, the Steward proposes or carries out high-level policies: how much labour and wealth
-  go to the commons, food security and reserves, land and labour arrangements, trade, faith,
-  roads and defence. Policies change the prices, rights and priorities that households use
-  when choosing work; they do not dictate every person's outcome. Budgets and public works
-  are chosen by their expected public gain, while families and careers handle ordinary
-  production. A policy takes effect through the same settling time and consequences as any
-  other Council choice (§12.6).
+**Two ways to spend the office's attention.**
+- A **placement** is exact and short: one person, one round, one named job — gather food, cut
+  wood, build this site, keep this watch, perform the rites, rest. It overrides the person's
+  own choice until the job ends or is changed, and it is shown as what it is: the person's
+  sheet names who set their work.
+- A **brief** is blunt and standing: the reserve to keep back, which need to lift when
+  several go unmet at once, which public work is wanted next, which specialist places are
+  kept filled, which crews must be exact (a wall, a gate, a hunt, an outpost's first fire),
+  and which settlement's need ranks first. Everyone then chooses their own work within it.
 
-The hand-off is measured by the society's level and its binding constraint, not by a single
-population breakpoint. A shortage, danger or new settlement can temporarily pull the Steward
-back toward direct orders; prosperity and institutions let the office work at the higher
-resolution again. This keeps the role legible at every scale: the player can always issue a
-specific order, but later the meaningful decisions are the rules under which people respond.
-The Steward hands out no work in the night hours, decides routine matters if allowed, and
-lays out improvements (§13.3). Chores that need someone now (herding the oxen, a burial) go
-to whoever is idle or at an idle act before anyone at work. **The offices:** the Steward and
-the War Chief share one slot at first; the Tribal Code or the Council of Elders opens a second.
+An office may hold only so many live directives at once, a placement and a standing aim
+alike counting one, and the share of the round's idle hands it may place is civic.
+Institutions add to that count — a code that can be read, records that outlast a head, a
+council that may be asked — but the tribe adds hands faster than institutions add
+directives. So the office's hand on the tribe's work, the placements it makes per grown-up
+per round, falls from nearly all of them to a handful as the tribe grows, and the reach it
+keeps is spent on the brief. **That fall is the whole of the transition; nothing else is
+switched.**
+
+**At any size, the office places a hand where the price is late, blind or absent:**
+- **Late:** the price is read a round or a day at a time, while a raid at dawn, a flood
+  rising, a birth, or a beast in the open is now.
+- **Blind:** what no price sees — the danger one family remembers and another does not
+  (§14.8), a walk nobody has worn yet, the season past the horizon window, what a person
+  knows of their own ground and their own kin.
+- **Absent:** work that pays nothing in any need — a burial, a watch, an open gate, a rite.
+
+**The three postures.** They describe one office at three ages; the levels say where each is
+usually right, not where anything flips.
+- **Band: the office is the price.** Nearly every idle hand is placed every round (the share
+  is civic, high in a band), one after another, each where price × that person's productivity
+  is greatest. The brief is not written, because it is the same for everyone and obvious. The
+  Steward also calls an idle person to a chore that needs someone now, and lays out the next
+  improvement (§13.3). (built)
+- **Camp and village: the brief is written.** One person can no longer know every hand's
+  circumstances, so the office stops placing routine hands and holds the brief instead; the
+  society model allocates ordinary work within it, and placements go to the late, the blind
+  and the absent, and to the crews that must be exact. A placed person is still counted
+  before the next is placed, so an early placement changes what the next one is worth.
+  (designed)
+- **Town, city and outposts: the brief is an institution.** The office's day is mostly the
+  brief, the commons' purse and the settlements ranked against each other: which capacity to
+  buy next (walls, roads, granaries, a market — by expected public gain, §12.3, §13.3), what
+  a settlement short of something must be sent, and what to tell the Council the tribe lacks.
+  Families, careers and the market do the producing. A policy is the Council's (§17.1): the
+  office carries it out and does not make it. (designed)
+
+**A brief outlives a head only if it can be read** (designed). A Steward strong in lore sets
+the reserve and the order of needs nearer what the binding constraint asks; a weaker one
+leaves work for the price to correct. An uncodified brief dies with its holder as any method
+does (§11.1), and the tribe falls back on the price alone until the next Steward writes one.
+
+**The hand-off runs both ways, and the test is the same.** A shortage the price already sees
+needs no placement: people move to food by themselves. What pulls the office back down to
+placements is a price that has just gone late, blind or absent — an unknown beast becoming
+common talk, a crew that must be exact, a settlement to be founded, a reserve the horizon
+cannot see — and what lets it go again is the price doing its work. The posture is therefore
+a description of an office's day, never a state the game enters: no population is a
+threshold, and a tribe that grows from a band into a village in one generation passes through
+the change without a step in it.
+
+**How we would know it works** (to check once the later postures are built): placements per
+grown-up per round fall as the tribe grows while coverage holds — no need sits below its
+floor that the price could have met — and output per head does not fall as the office's hand
+is withdrawn (§12.6). A second, quieter measure: the share of placements that changed the
+person's own choice, which is the office's real influence, and should stay near all of them.
+
+The Steward hands out no work in the night hours, decides routine matters if allowed (a
+standing answer is a brief item like any other), and lays out improvements (§13.3). Chores
+that need someone now (herding the oxen, a burial) go to whoever is idle or at an idle act
+before anyone at work. **The offices:** the Steward and the War Chief share one slot at
+first; the Tribal Code or the Council of Elders opens a second.
 
 ### 9.5 Careers (built)
 
@@ -803,8 +852,9 @@ haven, sleep), and rules ask for the role, never for a building type.
 ### 13.3 What gets built (built)
 
 - **Improvements** (homes, granaries, fields, shrines, pens, warehouses, a smokehouse) are
-  laid out by price: what the need least covered calls for, while it pays. One site at a
-  time, paid from the stores, keeping some wood back.
+  laid out by price: what the need least covered calls for, while it pays. What the Steward's
+  brief wants is laid out first, and the price orders the rest (§9.4). One site at a time,
+  paid from the stores, keeping some wood back.
 - **Buildings that lend an effect** while one of ours stands (a healer's house: the hurt and
   the sick mend faster; a bathhouse: mood; a scribes' house: insight and lore; a mill: the
   fields' yield; a bakery: hunger grows slower; barracks: defence; an archery range: attack and
@@ -1195,6 +1245,10 @@ Standing policies:
 **How they act:**
 - Each choice moves parameters only: channel values, keep, culture drift and work leans.
 - A change costs a little mood and takes a day to take hold.
+- **A policy is not the Steward's brief.** A policy sets the values, the rights and the keep
+  under which every hand is priced; the office's brief (§9.4) sets the targets within them and
+  cannot move a value. So the player's late-game decisions are two knobs, not one: what work
+  is worth, and what the tribe is aiming at.
 - Elders whose temperament likes or dislikes a choice argue for and against it.
 
 ### 17.2 Dilemmas raised by the state (built)
@@ -1233,12 +1287,25 @@ They arise from conditions, not from a timer or a size:
 
 An order lasts until changed and overrides the person's own choice.
 
+**Three grains of control, kept together.** A specific order is exact and short-lived (the
+list above). The **Steward's brief** (§9.4) is standing and blunt: the reserve to keep, the need to
+lift, the public work wanted next, the settlement that ranks first, the places kept filled. A
+**Council policy** (§17.1) is slowest and widest: it sets the values, the rights and the keep
+under which everyone else chooses. Nothing is lost as the tribe grows — all three levers stay
+— but the later game is played mostly with the second and third, because the first is one
+person's attention and there are more people than that.
+
+**Who writes the brief.** The player writes it, or lets the Steward keep it by the binding
+constraint (what a hands-off player and the automated mode do, §17.5). Writing it is a named
+operation like any other (§17.4), so a game master can set a tribe's priorities without
+touching a single person's job.
+
 ### 17.4 A game master (built, extended as systems are added)
 
 Everything the player can do is a named operation with plain arguments: story actions,
-reactions, dilemmas, policies, orders and spawns. Everything a game master needs to read
-is a plain summary: the society, the families, the clans, the hazards, the culture, the
-remembered danger and who has heard what.
+reactions, dilemmas, policies, orders, the Steward's brief and spawns. Everything a game master
+needs to read is a plain summary: the society, the families, the clans, the hazards, the
+culture, the remembered danger and who has heard what — and who set whose work.
 Input from outside is checked: unknown ids are refused, numbers are clamped, and nothing
 bypasses the rules.
 
@@ -1262,6 +1329,10 @@ and off at any time (and `--auto` starts a game with it on); it is saved with th
   plan.
 - **The Steward lays out improvements** while the mode is on; the player's own setting comes
   back when it is turned off.
+- **The brief writes itself by the binding constraint:** the need least covered calls for the
+  lifting, the reserve is the one the tribe's births and winter ask for, and the public work is
+  the one the planner prices highest (§9.4). A brief the player wrote comes back when the
+  mode is turned off, as the improvement setting does.
 - **Achievements** show as banners, not as dialogs that wait.
 - **Endings:** a victory is told and the chronicle goes on. At a defeat (or when the tribe
   is taken in by another) the ending is shown for a few seconds and a new chronicle begins
@@ -1307,6 +1378,8 @@ own chance.
 
 - **The world:** no stock is ever negative; no one is in two places; a dead person never
   acts; an office and its title agree; every job is of a known kind.
+- **The office:** a Steward places no more hands in a round than civic allows, and holds no
+  more live directives than its reach; a person's sheet names whoever last set their work.
 - **The books:** the food ledger balances.
 - **Families:** every person belongs to exactly one family; a living person's living spouse
   is married to them.
@@ -1320,6 +1393,9 @@ own chance.
 | # | Question | Where |
 |---|---|---|
 | D1 | How long a game year stands for in history once the tribe outgrows a band | vision_plan.md |
+| D2 | The Steward's directives: one attention count per office, or one budget per kind of decision (placement, reserve, improvement, settlement)? Is the brief visible and editable from a band, or only once it is written (camp up)? | §9.4, §17.3 |
+| D3 | Does an uncodified brief die with the Steward, as a method does — or does the office hand its brief to a successor, which would make the Tribal Code's value the *sharing* of it rather than its survival? | §9.4, §11.1 |
+| D4 | Does the brief reach an outpost as fast as word travels (§14.9), so a far settlement lives on an older aim — or does an office hold its settlements at one aim the moment it sets it? | §9.4, §13.5 |
 | F2 | Feuds between families as their own state, or the sum of their members' bonds | families.md §8 |
 | S1 | **Scale:** how coarsely people may be simulated when nothing is happening to them (update rate by relevance, then group simulation of routine work), keeping every person an individual | to be designed |
 | B1 | The battle design's later phases | battle.md |
