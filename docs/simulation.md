@@ -411,11 +411,14 @@ A second of work yields
   from the stores (or a purse: §12) and built by hands at the site.
 - **Making:** tools, cloth, pots (made indoors at home, wearing out with use), art (carved
   figurines, beads, painted homes), and rarely a named **treasure** that lifts the mood
-  for good.
+  for good. When a home exists, art is done inside it.
 - **Services:** healing (a healer with the lore tends a few of the sick near them at once),
   keeping order (§9.1), teaching, the rites, guarding, training (sparring at the weapon rack
   while the tribe is weaker than the biggest band a clan could send), and cooking (cooks at
-  a cookhouse feed a number of people each, and those fed eat less for the same fill).
+  a cookhouse feed a number of people each, and those fed eat less for the same fill). Once the
+  corresponding civic buildings stand, healing uses the healer's house, order the council
+  ring, training the barracks, experiments the scribes' house, and rites the temple, altar or
+  shrine. Without one, each keeps its existing outdoor fallback.
 - **Tending oxen:** pens hold a small herd. An ox goes with a gatherer (+50% load) and
   gives milk while cared for. Neglected oxen won't carry and eventually break out. A herd
   left without fodder loses an ox to the pot.
