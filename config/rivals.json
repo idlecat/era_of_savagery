@@ -312,6 +312,10 @@
   },
   "blood_feud_beat": 0.5,
   "beat_damage": 0.35,
+  "mood_below": -40.0,
+  "counter_margin": 2.0,
+  "refuse_below": -90.0,
+  "generous_below": -25.0,
   "seal": {
    "base": 5.0,
    "per_value": 0.4,

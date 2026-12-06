@@ -948,7 +948,7 @@ func deal_value(id: String, t: Dictionary, envoy: E.Unit, round_i := 0) -> float
 func inclination(v: float) -> String:
 	if v >= 15: return "pleased - this is a good deal for your clan"
 	if v >= 0: return "willing - the deal is fair enough"
-	if v >= -40: return "unconvinced - you want more for your clan"
+	if v >= float(C["parley"]["mood_below"]): return "unconvinced - you want more for your clan"
 	return "unwilling - the offer insults you"
 
 ## What the chief would accept instead: take back what they give, then ask for food
@@ -957,7 +957,7 @@ func counter_terms(id: String, t: Dictionary, envoy: E.Unit, round_i: int) -> Di
 	var c: Dictionary = clans[id]
 	var w := _weights(c)
 	var o: Dictionary = t.duplicate(true)
-	var gap := -deal_value(id, o, envoy, round_i) + 2.0
+	var gap := -deal_value(id, o, envoy, round_i) + float(C["parley"]["counter_margin"])
 	for r in RES:
 		if gap <= 0: break
 		var back: int = mini(o["clan_gives"][r], ceili(gap / w[r]))
@@ -1028,7 +1028,7 @@ func _chief_answer(ctx: Dictionary, envoy: E.Unit, c: Dictionary, martial: bool,
 	if v >= 0:
 		return {"verdict": "accept", "terms": offer, "speech": (tr("Ha! %s. Done - and may your spears stay far from ours.") if martial else tr("The water is calm. %s - let it be so between our peoples.")) % terms_text(offer)}
 	var ct := counter_terms(id, offer, envoy, ctx["round"])
-	if ct.is_empty() or v < -90:
+	if ct.is_empty() or v < float(C["parley"]["refuse_below"]):
 		return {"verdict": "refuse", "terms": offer, "speech": tr("You come to my fire with this? Go home, little envoy, before my warriors lose patience.") if martial else tr("Your words are thin as reeds. There is nothing for us here.")}
 	var sp: String = tr("Not enough. %s - that I would take.") % terms_text(ct) if martial \
 		else tr("The river does not hurry, and neither do we. %s - then there will be peace on the water.") % terms_text(ct)
@@ -1041,7 +1041,7 @@ func check_reply(id: String, raw: Dictionary, offer: Dictionary, envoy: E.Unit, 
 	var terms := sanitize_terms(raw.get("terms", offer), offer, id)
 	if verdict == "accept": terms = offer.duplicate(true)
 	var v := deal_value(id, terms, envoy, round_i)
-	if verdict in ["accept", "counter"] and v < -25.0: # too generous for the clan: hold to the engine's terms
+	if verdict in ["accept", "counter"] and v < float(C["parley"]["generous_below"]): # too generous for the clan: hold to the engine's terms
 		if fallback["verdict"] == "refuse": return {"verdict": "refuse", "terms": offer, "speech": raw.get("speech", fallback["speech"])}
 		return {"verdict": "counter", "terms": fallback["terms"], "speech": str(raw.get("speech", "")), "note": "clamped"}
 	return {"verdict": verdict, "terms": terms, "speech": str(raw.get("speech", ""))}

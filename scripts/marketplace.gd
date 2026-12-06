@@ -104,7 +104,7 @@ func sell(u: E.Unit, good: String, s: E.Structure) -> bool:
 	var buyer: E.Unit = soc.buyer_for(good, cost, seller)
 	if buyer == null: return false
 	soc.pay_for(buyer, good, cost, seller)
-	var dues := cost * float(D.STRUCTURES[s.type]["market"]["dues"])
+	var dues := cost * clampf(float(D.STRUCTURES[s.type]["market"]["dues"]), 0.0, 1.0) # (a due above the price would make the seller pay the buyer)
 	seller.purse += cost - dues
 	sim.fam.note_brought(seller, u, cost - dues)
 	soc.public_purse += dues

@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_flood_walk, test_dry_beds, test_beds_in_reach, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_trail_routing, test_bridges, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_civic_work_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_marketplace, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade, test_marriage, test_automated_mode]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_flood_walk, test_dry_beds, test_beds_in_reach, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_trail_routing, test_bridges, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_unit_picture, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_civic_work_indoors, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_marketplace, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade, test_marriage, test_automated_mode]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -726,7 +726,13 @@ func test_translations() -> void:
 	# culture packs carry their own Chinese (zh.json)
 	for id in Cultures.ids():
 		for k in Cultures.missing_zh(Cultures.by_id(id)): missing.append("[%s] %s" % [id, k])
-	for cfg in ["events", "reactions", "dilemmas", "rivals", "rules", "legacy", "policies", "emergency", "director", "lands", "roads", "discovery", "life", "structures", "ranks", "contract_log", "hunt", "weapons", "challenges", "careers", "weigh", "society", "techs", "warfare", "battle", "danger", "gossip", "autopilot"]: # the rule configs' texts
+	# the rule configs' texts: every config in the directory is checked, so a new one can't slip
+	# through unchecked -- a config with no player-facing texts is exempted here, with its reason
+	var cfg_exempt := {"audio": "its warn/danger keys hold synth cue ids (synth.gd recipes), not display texts"}
+	for cf in DirAccess.get_files_at("res://config"):
+		if not cf.ends_with(".json"): continue
+		var cfg := cf.trim_suffix(".json")
+		if cfg in cfg_exempt: continue
 		for k in preload("res://scripts/config.gd").texts(preload("res://scripts/config.gd").load_cfg(cfg)):
 			if not ZH.STRINGS.has(k) or ZH.STRINGS[k] == "": missing.append("[config/%s] %s" % [cfg, k])
 			elif ZH.STRINGS[k].count("%") != k.count("%"): missing.append("[config/%s] placeholders: %s" % [cfg, k])
@@ -2748,6 +2754,45 @@ func test_save_load() -> void:
 		legacy.store_var(broken)
 		legacy.close()
 		check(SG.read(legacy_slot).is_empty(), "reject invalid saved " + key)
+	# A damaged file is nothing, never an error: junk where a save should be reads as {} and is
+	# not listed, and a save shaped like this one but holding people this build doesn't know
+	# drops them, not nulls. (Truncated files are the writes' own doing to prevent -- atomic tmp
+	# and rename -- and half a zstd frame is the variant decoder's to log about.)
+	for junk in ["empty", "bytes", "string", "dict"]:
+		var jf: FileAccess = null
+		if junk == "empty": jf = FileAccess.open(SG.path_of("test_fuzz"), FileAccess.WRITE)
+		else:
+			jf = FileAccess.open_compressed(SG.path_of("test_fuzz"), FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+			match junk:
+				"bytes": jf.close(); jf = FileAccess.open(SG.path_of("test_fuzz"), FileAccess.WRITE); jf.store_buffer("this is definitely not a save".to_ascii_buffer())
+				"string": jf.store_var("not a save")
+				"dict": jf.store_var({"hello": 1})
+		jf.close()
+		check(SG.read("test_fuzz").is_empty(), "a %s file where a save should be reads as nothing" % junk)
+		check(not SG.slots().any(func(h): return h.slot == "test_fuzz"), "and it is not listed")
+	SG.remove("test_fuzz")
+	var shaped: Dictionary = data["sim"].duplicate(true)
+	var persons: Array = shaped["units"]
+	check(not persons.is_empty() and persons[0] is Dictionary, "the save describes its people")
+	var held := {} # the ids this world's rules point at (ghosting an office-holder would rightly leave it dangling)
+	for k in shaped:
+		if k.ends_with("_id") and shaped[k] is int: held[shaped[k]] = true
+	for k in shaped.get("vice", {}): held[shaped["vice"][k]] = true
+	var idx := -1
+	for i in persons.size():
+		if not held.has(persons[i]["id"]):
+			idx = i
+			break
+	check(idx >= 0, "the save has a person holding no office")
+	(persons[idx] as Dictionary)["__cls"] = "Ghost"
+	persons.append({"__ref": 98765})
+	var c = _new_sim()
+	SG.decode_into(c, shaped)
+	check(not c.units.any(func(x): return x == null), "people a save describes but this build doesn't know are dropped, not null")
+	var broken: Array = c.check_invariants()
+	check(c.living().size() > 0 and broken.is_empty(), "the loaded world stands up (broken: %s)" % [str(broken)])
+	for i in 40: c.tick(0.05)
+	check(true, "and it plays on")
 	SG.remove(legacy_slot)
 	SG.remove("test_slot")
 	check(SG.read("test_slot").is_empty(), "a save can be removed")
@@ -5007,6 +5052,53 @@ func test_source_rules() -> void:
 			for why in rules:
 				if rules[why].search(code): hits[why] = hits.get(why, []) + ["%s:%d" % [f, i + 1]]
 	for why in rules: check(not hits.has(why), "no %s %s" % [why, str(hits.get(why, []))])
+	# The renderer's own rule: everything a villager's drawing reads off a person must be in their
+	# picture's signature (_unit_sig), or a change to it is never redrawn (world_view.gd's header).
+	var wvl := FileAccess.get_file_as_string("res://scripts/world_view.gd").split("\n")
+	var fpos := {}
+	for i in wvl.size():
+		if wvl[i].begins_with("func "):
+			var nm: String = wvl[i].substr(5)
+			fpos[nm.left(nm.find("("))] = i
+	var ure := RegEx.create_from_string("\\bu\\.([a-z_][a-z_0-9]*)")
+	var fields_read := func(fname: String) -> Array:
+		var i: int = fpos.get(fname, -1)
+		if i < 0: return ["func %s not found" % fname]
+		var j := i + 1
+		while j < wvl.size() and not wvl[j].begins_with("func "): j += 1
+		var out: Array = []
+		for k in range(i, j):
+			for m in ure.search_all(wvl[k].split("#")[0]):
+				var fld := m.get_string(1)
+				if not fld in out: out.append(fld)
+		return out
+	var probe := E.Unit.new()
+	var ufields := {}
+	for p in probe.get_property_list():
+		if p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE: ufields[p["name"]] = true
+	var sig_fields: Array = fields_read.call("_unit_sig")
+	var unseen: Array = (fields_read.call("_draw_unit") + fields_read.call("_draw_unit_sprite")).filter(
+		func(fld): return ufields.has(fld) and not fld in sig_fields)
+	check(unseen.is_empty(), "everything a villager's drawing reads off them is in their picture's signature (unseen: %s)" % [str(unseen)])
+
+func test_unit_picture() -> void:
+	print("\n== The villager's picture ==")
+	var sim = _new_sim()
+	var u = sim.living().filter(func(x): return not x.hero and not x.dead)[0]
+	u.job = {} # (idle: a still person is redrawn only when their picture's signature changes)
+	var WV = preload("res://scripts/world_view.gd")
+	var wv = WV.new()
+	wv.sim = sim
+	wv._baked_men = true
+	var key := "u%d" % u.id
+	var sig := wv._unit_sig(u, key)
+	check(sig >= 0, "an idle villager in the open has a picture")
+	var old: Color = u.color
+	u.color = Color(0.85, 0.2, 0.12, 1.0)
+	check(wv._unit_sig(u, key) != sig, "a family's colour on their clothes redraws them (families.gd recolours in place)")
+	u.color = old
+	check(wv._unit_sig(u, key) == sig, "and their picture is what it was")
+	wv.free()
 
 func test_night_renovation() -> void:
 	print("\n== Nobody renovates at night ==")

@@ -188,19 +188,28 @@ static func _enc(v, ctx: Dictionary):
 
 ## Fill `root` (a fresh sim after new_game()) from encode()'s output.
 static func decode_into(root: Object, data: Dictionary) -> void:
-	var ctx := {"objs": {}, "classes": _classes(), "legacy": {}}
+	var ctx := {"objs": {}, "classes": _classes(), "legacy": {}, "warned": {}}
 	_dec(data, root, ctx)
 	if root.has_method("loaded"): root.loaded(ctx["legacy"])
 
 static func _dec(v, existing, ctx: Dictionary):
 	if v is Dictionary:
-		if v.has("__ref"): return ctx["objs"].get(int(v["__ref"]))
+		if v.has("__ref"):
+			var o = ctx["objs"].get(int(v["__ref"]))
+			if o == null and not ctx["warned"].has("ref%s" % v["__ref"]):
+				ctx["warned"]["ref%s" % v["__ref"]] = true
+				push_warning("save_game: the save refers to an object it never described (__ref %s); it is dropped" % str(v["__ref"]))
+			return o
 		if v.has("__cls"):
 			var cn: String = v["__cls"]
 			var o: Object = null
 			if existing is Object and existing != null and _cls_name(existing, ctx["classes"]) == cn: o = existing
 			elif ctx["classes"].has(cn): o = ctx["classes"][cn].new()
-			if o == null: return existing
+			if o == null:
+				if not ctx["warned"].has(cn):
+					ctx["warned"][cn] = true
+					push_warning("save_game: the save holds an object of %s this build does not know; it is dropped" % cn)
+				return existing
 			ctx["objs"][int(v["__id"])] = o
 			var props := {}
 			for p in o.get_property_list():
@@ -213,6 +222,7 @@ static func _dec(v, existing, ctx: Dictionary):
 				if k.begins_with("__") or not props.has(k) or not _saved(k): continue
 				var cur = o.get(k)
 				var val = _dec(v[k], cur, ctx)
+				if val == null and v[k] is Dictionary and (v[k].has("__cls") or v[k].has("__ref")): continue # (an object this build can't make: keep this world's own, never a null among the people)
 				if cur is Array and cur.is_typed() and val is Array: cur.assign(val)
 				else: o.set(k, val)
 			return o
@@ -221,6 +231,9 @@ static func _dec(v, existing, ctx: Dictionary):
 		return d
 	if v is Array:
 		var a: Array = []
-		for x in v: a.append(_dec(x, null, ctx))
+		for x in v:
+			var dv = _dec(x, null, ctx)
+			if dv == null and x is Dictionary and (x.has("__cls") or x.has("__ref")): continue # (an object this build can't make: left out, never a null in a list of people)
+			a.append(dv)
 		return a
 	return v

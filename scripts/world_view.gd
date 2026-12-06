@@ -3073,9 +3073,9 @@ func _unit_pose(u, key: String, walk: bool, busy: bool) -> String:
 ## A villager is drawn again when it changes, not 60 times a second: someone standing still
 ## never (a corpse, a bed), a walker as often as their stride turns over (11 times a second),
 ## someone at a chore 7 times. The sprite is left in `_pose`; the bits are the rest (a picked
-## ring, a title, a load, their ranks' feathers...). -1: the clock moves part of the picture (a
-## fever's sweat, a torch's flame, a rite's sparks, the z's of a sleeper in the open, a hero's
-## glow, the hand-drawn figure): drawn every frame.
+## ring, a title, a load, their ranks' feathers, their family's colours...). -1: the clock
+## moves part of the picture (a fever's sweat, a torch's flame, a rite's sparks, the z's of a
+## sleeper in the open, a hero's glow, the hand-drawn figure): drawn every frame.
 var _pose := ""
 var _frame_bronze := false # whether the tribe has bronze, asked once a frame (the picture of every person asks)
 var _judging := false # (_unit_sig is judging a picture: its sprite choice may use the frame's bronze)
@@ -3115,7 +3115,10 @@ func _unit_sig(u, key: String) -> int:
 	_judging = true
 	_pose = _unit_pose(u, key, walk, DOING_ANIM.has(u.doing))
 	_judging = false
-	return fl | (ranks << 13)
+	# The cloth is tinted by their colour when drawn, and families recolour in place (a branch,
+	# joining, an heir's family): a change of it must redraw, so it is in the picture too (bits 43 up, past the ranks).
+	var col := (int(u.color.h * 64.0) & 63) | ((int(u.color.s * 16.0) & 15) << 6) | ((int(u.color.v * 16.0) & 15) << 10) | ((int(u.color.a * 16.0) & 15) << 14)
+	return fl | (ranks << 13) | (col << 43)
 
 func _draw_unit_sprite(u, b: Vector2, key: String, walk: bool, busy: bool) -> void:
 	var name := _unit_pose(u, key, walk, busy)
