@@ -15,9 +15,9 @@
 ##     policy's summary with the baseline and warn where a metric moved past its tolerance, or write it anew)
 ##     [--lands=steppe,woodland] (on a random --map: every policy and seed is played on each of these
 ##     lands, a group of its own in the divergence report)
-##     [--emergence] (VISION.md §4, vision_plan phase 5: divergence, stylized facts, and the
-##     seeded M1 160-person village without institutions; on CI each out of band is a warning,
-##     never a failure)
+##     [--emergence] (VISION.md §4, vision_plan phase 5: divergence, stylized facts, M2
+##     population/coverage/household measures, M3 raid pressure, and the seeded M1 160-person
+##     village without institutions; on CI each out of band is a warning, never a failure)
 ##     The adaptation report (always): repeat kills by the same beast, news's time to common talk,
 ##     news forgotten before it, hunts and beasts slain after one, against ADAPT_BANDS.
 ##     [--jobs=N] (games played at once, each in its own Godot process; default: the machine's cores.
@@ -260,6 +260,28 @@ func _play(pol: Dictionary, sd: int, land := "random", order_case := false, map_
 			counts[str(id)] = int(counts.get(str(id), 0)) + 1
 	)
 	var first_abort := {}
+	var raid_probe := {"plans": 0, "candidates": 0, "profitable": 0, "deterred": 0, "band_size_sum": 0.0, "net_sum": 0.0, "launched": 0, "success_days": {}, "successful": 0, "torch_days": {}, "torched": 0, "food": 0.0}
+	sim.rivals.raid_plan_evaluated.connect(func(_id, candidates, best):
+		raid_probe["plans"] += 1
+		for option in candidates:
+			raid_probe["candidates"] += 1
+			raid_probe["band_size_sum"] += float(option["band"])
+			raid_probe["net_sum"] += float(option["net"])
+		if not candidates.is_empty():
+			if float(best["net"]) > 0.0: raid_probe["profitable"] += 1
+			else: raid_probe["deterred"] += 1
+	)
+	sim.rivals.raid_launched.connect(func(_id, _size): raid_probe["launched"] += 1)
+	sim.rivals.raid_succeeded.connect(func(id, amount, torched):
+		var key := "%s:%d" % [id, sim.day()]
+		if not raid_probe["success_days"].has(key):
+			raid_probe["success_days"][key] = true
+			raid_probe["successful"] += 1
+		if torched and not raid_probe["torch_days"].has(key):
+			raid_probe["torch_days"][key] = true
+			raid_probe["torched"] += 1
+		raid_probe["food"] += amount
+	)
 	sim.contract_interrupted.connect(func(c):
 		r["interrupts"] += 1
 		meaningful.append(sim.time)
@@ -297,7 +319,7 @@ func _play(pol: Dictionary, sd: int, land := "random", order_case := false, map_
 		if not sim.improve.asking.is_empty(): sim.improve.choose(sim.improve.asking["options"][0], "")
 		if sim.day() != last_day:
 			last_day = sim.day()
-			_day_sample(sim, soc, daily, nat)
+			_day_sample(sim, soc, daily, nat, raid_probe)
 			_rules(sim, pol, rule_t)
 			var cp: Dictionary = pol.get("contracts", {})
 			if not cp.is_empty() and sim.time - last_seal >= float(cp.get("every_days", 3)) * D.DAY_LEN and not sim.contracts.list.any(func(c): return sim.contracts.is_running(c)):
@@ -370,7 +392,17 @@ func _play(pol: Dictionary, sd: int, land := "random", order_case := false, map_
 	r["adapt"] = {"beast_kills": dg["beast_kills"], "repeat_kills": dg["repeat_kills"], "hunts": dg["hunts_called"], "hunted_slain": dg["hunted_slain"],
 		"habits": dg["habits"], "wariness": dg["wariness"],
 		"news_secs": sim.gossip.spread_log.filter(func(h): return h["kind"] == "danger" and float(h["secs"]) >= 0.0).map(func(h): return float(h["secs"])), "news_n": int(sp["n"])}
-	_day_sample(sim, soc, daily, nat)
+	_day_sample(sim, soc, daily, nat, raid_probe)
+	r["m3_plan_evaluations"] = raid_probe["plans"]
+	r["m3_candidate_bands"] = raid_probe["candidates"]
+	r["m3_profitable_plans"] = raid_probe["profitable"]
+	r["m3_deterred_plans"] = raid_probe["deterred"]
+	r["m3_mean_band_size"] = raid_probe["band_size_sum"] / maxf(1.0, float(raid_probe["candidates"]))
+	r["m3_mean_candidate_net"] = raid_probe["net_sum"] / maxf(1.0, float(raid_probe["candidates"]))
+	r["m3_launched"] = raid_probe["launched"]
+	r["m3_successful_raids"] = raid_probe["successful"]
+	r["m3_torched_raid_days"] = raid_probe["torched"]
+	r["m3_food_stolen"] = raid_probe["food"]
 	r["daily"] = daily
 	var m2 := _m2_measures(daily)
 	r.merge(m2, true)
@@ -505,6 +537,7 @@ func _report(rows: Array, pols: Array, order_rows: Array = []) -> void:
 		_divergence(rows)
 		_facts(rows, order_rows)
 		_m2_report(rows)
+		_m3_report(rows)
 	var allc: Array = []
 	for r in rows: allc.append_array(r["forecasts"])
 	if not allc.is_empty():
@@ -886,9 +919,15 @@ const FACT_MIN := 5
 ## One day's sample: size, methods, the share of the hands per need since the last sample
 ## (from the society sample's running sums), the purses' Gini, the share households keep,
 ## food's shortfall, wealth and the raids suffered so far.
-func _day_sample(sim, soc: Dictionary, daily: Array, nat: Dictionary) -> void:
+func _day_sample(sim, soc: Dictionary, daily: Array, nat: Dictionary, raid_probe: Dictionary) -> void:
 	var cum: Dictionary = soc["cols"].duplicate()
 	var prev: Dictionary = daily[-1]["cum"] if not daily.is_empty() else {}
+	var prev_day: Dictionary = daily[-1] if not daily.is_empty() else {}
+	var prev_plans := int(prev_day.get("raid_plans_total", 0))
+	var prev_candidates := int(prev_day.get("raid_candidates_total", 0))
+	var prev_profitable := int(prev_day.get("raid_profitable_total", 0))
+	var prev_launched := int(prev_day.get("raid_launched_total", 0))
+	var prev_successful := int(prev_day.get("raid_successful_total", 0))
 	var prev_work := float(daily[-1].get("work_seconds", 0.0)) if not daily.is_empty() else 0.0
 	var prev_walk := float(daily[-1].get("walk_seconds", 0.0)) if not daily.is_empty() else 0.0
 	var work_seconds := float(nat["work"]) - prev_work
@@ -917,7 +956,11 @@ func _day_sample(sim, soc: Dictionary, daily: Array, nat: Dictionary) -> void:
 	daily.append({"day": sim.day(), "time": sim.time, "season": (sim.hz.year() - 1) * 4 + sim.hz.season_idx(), "pop": sim.living().size(), "level": sim.soc.level(), "methods": sim.techs.keys().filter(func(t): return sim.techs[t]).size(),
 		"share": share, "walk_share": walk_seconds / work_seconds if work_seconds > 0.0 else -1.0, "work_seconds": nat["work"], "walk_seconds": nat["walk"],
 		"gini": sim.soc.gini(), "keep": sim.soc.keep_now(), "office_capture": office_capture, "occupied_offices": occupied_offices, "short_food": float(short.get("food", 0.0)), "short_health": float(short.get("health", 0.0)), "disaster_t": disaster_t,
-		"wealth": sim.soc.wealth(), "raided": raided, "cum": cum})
+		"wealth": sim.soc.wealth(), "safety": sim.soc.safety_coverage(), "raided": raided,
+		"raid_plans": int(raid_probe["plans"]) - prev_plans, "raid_candidates": int(raid_probe["candidates"]) - prev_candidates,
+		"raid_profitable": int(raid_probe["profitable"]) - prev_profitable, "raid_launched": int(raid_probe["launched"]) - prev_launched,
+		"raid_successful": int(raid_probe["successful"]) - prev_successful, "raid_plans_total": raid_probe["plans"], "raid_candidates_total": raid_probe["candidates"],
+		"raid_profitable_total": raid_probe["profitable"], "raid_launched_total": raid_probe["launched"], "raid_successful_total": raid_probe["successful"], "cum": cum})
 
 ## The game's structure at its end (STRUCTURE), each feature 0..1.
 func _structure(sim, daily: Array, r: Dictionary) -> Dictionary:
@@ -1153,6 +1196,39 @@ func _m2_report(rows: Array) -> void:
 	var n := maxf(1.0, float(seasons))
 	print("  poverty trap proxy (food and health coverage both fell across a sampled season): %d/%d seasons; mean coverage changes %.3f food, %.3f health" % [traps, seasons, food_delta / n, health_delta / n])
 	if not office_capture.is_empty(): print("  elite capture: mean largest-household share %.2f across %d daily samples (mean %.2f offices occupied)" % [_avg(office_capture), office_capture.size(), _avg(occupied_offices)])
+
+## M3: count every raid band the clans priced, plus profitable plans, bands launched, and
+## clan-days with food theft or torching. The daily correlations separate pressure and effects.
+func _m3_report(rows: Array) -> void:
+	if rows.is_empty(): return
+	var plans := 0
+	var candidates := 0
+	var profitable := 0
+	var deterred := 0
+	var launched := 0
+	var successful := 0
+	var torched := 0
+	var size_sum := 0.0
+	var net_sum := 0.0
+	var food := 0.0
+	for r in rows:
+		plans += int(r["m3_plan_evaluations"])
+		candidates += int(r["m3_candidate_bands"])
+		profitable += int(r["m3_profitable_plans"])
+		deterred += int(r["m3_deterred_plans"])
+		launched += int(r["m3_launched"])
+		successful += int(r["m3_successful_raids"])
+		torched += int(r["m3_torched_raid_days"])
+		size_sum += float(r["m3_mean_band_size"]) * int(r["m3_candidate_bands"])
+		net_sum += float(r["m3_mean_candidate_net"]) * int(r["m3_candidate_bands"])
+		food += float(r["m3_food_stolen"])
+	var n := maxf(1.0, float(candidates))
+	print("\nM3 raid pressure:")
+	print("  %d plans priced (%d profitable, %d deterred); %d candidate bands weighed (mean size %.1f, mean net %.1f); %d bands launched; %d clan-days with theft or torch (%d torched), %.1f food taken" % [plans, profitable, deterred, candidates, size_sum / n, net_sum / n, launched, successful, torched, food])
+	var wealth_candidates := _mean_corr(rows, func(x): return float(x["wealth"]), func(x): return float(x["raid_candidates"]))
+	var wealth_profitable := _mean_corr(rows, func(x): return float(x["wealth"]), func(x): return float(x["raid_profitable"]))
+	var safety_effects := _mean_corr(rows, func(x): return float(x["safety"]), func(x): return float(x["raid_successful"]))
+	print("  mean within-game daily corr: wealth / candidate bands %s (%d games), wealth / profitable plans %s (%d), safety coverage / successful raid effects %s (%d)" % [_f(wealth_candidates[0]), wealth_candidates[1], _f(wealth_profitable[0]), wealth_profitable[1], _f(safety_effects[0]), safety_effects[1]])
 
 func _avg(xs: Array) -> float:
 	return xs.reduce(func(s, x): return s + x, 0.0) / xs.size() if not xs.is_empty() else NAN

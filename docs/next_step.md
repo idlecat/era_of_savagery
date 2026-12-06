@@ -442,7 +442,12 @@ need them — reachable.
 - **M3. Raids: measure the pressure, not the outcome.** Count the bands `raid_plan()`
   considered — size and value weighed, the deterred included — against our wealth: attempts
   should rise with wealth while realized raids fall with defence. A sharper, correct stylized
-  fact in place of the −0.30 that reads deterrence as failure.
+  fact in place of the −0.30 that reads deterrence as failure. The emergence report now counts
+  every candidate band and its net value, including plans whose best band is deterred; it also
+  reports profitable plans, launches and clan-days with theft or torching, with daily
+  within-game correlations against wealth and safety coverage. An eight-day warlike smoke run
+  (seed 1) counted one profitable plan across four candidate bands and one launch, with no
+  theft or torching; that is too sparse to judge the correlations.
 - **M4. The food-share fact needs longer games.** Run it on 60–90-day games or condition it on
   reaching the next level; at 30 days it will always fail.
 - **M5. The done test as the headline.** "A city reached in play, storyteller off, by policies
