@@ -462,9 +462,15 @@ need them — reachable.
   A fourth run, `hoarder` seed 2, reached Town on day 186 and ended with 270 people after 60
   departures and 15 deaths; it had famine, 320 births, and 12 empty-store hours. Its policy
   sealed 88 `seek` contracts (11 interrupted); with storyteller off, `seek` remains allowed
-  because only research and war contracts belong to the storyteller. None of the four tested
-  runs reached City, and this sample is still too small to establish the full policy/seed range.
-  The growth frame: at ~1 person a day a city is 300+ days out — fine
+  because only research and war contracts belong to the storyteller. A fifth run, `steward`
+  seed 2, reached Town on day 130 and ended with 532 living people, 16 deaths and no departures;
+  it had famine, 144 empty-store hours, and 13 settle contracts (12 interrupted). It did not
+  reach City. The 532 figure includes all settlements, while City is gated on the home settlement
+  reaching 500 people, 480 beds, a temple or grand altar, a stone wall, a trading post and 3,000
+  food storage. The metrics report does not show which home-settlement gates remain unmet; add
+  that breakdown before the next expensive run. None of the five tested runs reached City, and
+  this sample is still too small to establish the full policy/seed range. The growth frame: at ~1
+  person a day a city is 300+ days out — fine
   for a campaign *if* the middle game is rich (tracks A, D, F are what make it rich); births are
   the lever, D1 the frame.
 - **M6. Measure the middle game's fun, not only the band's.** `--emergence` now reports
