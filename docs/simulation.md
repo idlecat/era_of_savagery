@@ -1276,7 +1276,8 @@ Standing policies:
 - **A policy is not the Steward's brief.** A policy sets the values, the rights and the keep
   under which every hand is priced; the office's brief (§9.4) sets the targets within them and
   cannot move a value. So the late game has two distinct knobs: what work is worth, and what
-  the tribe is aiming at.
+  the tribe is aiming at. A direct player policy choice takes precedence over a delegated
+  Steward choice for that decision; delegation is still in force afterward.
 - Elders whose temperament likes or dislikes a choice argue for and against it.
 
 **Saying it is not choosing it.** Without a mandate an office, like any elder, may argue for
@@ -1285,20 +1286,21 @@ mandate below.
 
 **A mandate for the office (designed).** Once a council can grant and record one — a Council
 of Elders, a code — the player may hand the office *some* of the policies above: a named
-list, never the whole board. Each policy says whether a mandate may cover it, and the ones
-that settle rights over land, labour or the keep (tribute first among them) are not offered
-by default. Within the list the office chooses as the chieftain would: the same operation,
-the same mood cost, the same settling day, and one of its directives spent (§9.4). Its choice
-is what the binding constraint points at, coloured by its own lean (§11.7), which is how a
-mandate can quietly change what the tribe becomes.
+list, never the whole board. The council makes delegation lawful and legible; the player
+chooses the actual list. Each policy says whether a mandate may cover it, and the ones that
+settle rights over land, labour or the keep (tribute first among them) are not offered by
+default. Within the list the office chooses as the chieftain would: the same operation, the
+same mood cost, the same settling day, and one of its directives spent (§9.4). Its choice is
+what the binding constraint points at, coloured by its own lean (§11.7), which is how a mandate
+can quietly change what the tribe becomes.
 
 What follows from the choice is the choice's, not the hand's: a strike, a quarrel over
 fields or a grumble to the Council arises from the tribute or the land policy whoever set it
 (§17.2). What is the office's is the record: the Council's panel and the chronicle say the
 Steward chose it under the elders' mandate, so the player can read what the office has done
-rather than discover it. The player keeps or revokes the mandate — revoking costs nothing and
-rolls nothing back — and taking a choice back is an ordinary change made by the player at the
-ordinary cost. An unwritten mandate lapses with the Steward (§9.4).
+rather than discover it. A player policy choice always wins for that decision and takes the
+ordinary cost; the mandate remains for later choices unless the player revokes it. Revoking
+costs nothing and rolls nothing back. An unwritten mandate lapses with the Steward (§9.4).
 
 ### 17.2 Dilemmas raised by the state (built)
 
