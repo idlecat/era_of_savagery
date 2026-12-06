@@ -5,6 +5,9 @@
 ## $GODOT --headless --path . --script res://tools/metrics.gd -- [--runs=4] [--days=12] [--seed=1]
 ##     [--policies=steward,hoarder,feaster] [--level=normal] [--map=the_ford|standard...] [--dt=0.1] [--out=/path.csv]
 ##     [--choose=autumn:2,festival:0] (these dilemmas take that option, whatever the policy says)
+##     [--art-price=baseline|birth_projection|art_hands_control] (B2/D10, matched-seed experiment:
+##       baseline gate; project birth food demand from baseline security; or count current art hands
+##       in comfort coverage. Run all three with the same seeds and policies.)
 ##     [--winter=white|wolf|lean|mild] (the first winter is that kind: hz.set_winter, as a game master would)
 ##     [--cap=N] [--decay=N] (G3: the director's tension cap / decay for this run's level, on a copy
 ##     of director.json: nothing on disk changes)
@@ -12,10 +15,9 @@
 ##     policy's summary with the baseline and warn where a metric moved past its tolerance, or write it anew)
 ##     [--lands=steppe,woodland] (on a random --map: every policy and seed is played on each of these
 ##     lands, a group of its own in the divergence report)
-##     [--emergence] (VISION.md §4, vision_plan phase 5: the divergence report, how far games under
-##     different policies and lands grow apart in structure, against seed-to-seed noise, and the
-##     stylized-facts check, history's shapes in the games' daily samples; on CI each out of
-##     band is a warning annotation, never a failure)
+##     [--emergence] (VISION.md §4, vision_plan phase 5: divergence, stylized facts, M2
+##     population/coverage/household measures, M3 raid pressure, M6 cadence/naturalness and
+##     time-to-town, plus the seeded M1 160-person village; CI findings are warnings only)
 ##     The adaptation report (always): repeat kills by the same beast, news's time to common talk,
 ##     news forgotten before it, hunts and beasts slain after one, against ADAPT_BANDS.
 ##     [--jobs=N] (games played at once, each in its own Godot process; default: the machine's cores.
@@ -85,6 +87,11 @@ func _initialize() -> void:
 	for s in OS.get_cmdline_user_args():
 		var kv := s.trim_prefix("--").split("=", true, 1)
 		a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var art_price_mode := str(a.get("art-price", "baseline"))
+	if not art_price_mode in ["baseline", "birth_projection", "art_hands_control"]:
+		push_error("metrics: --art-price must be baseline, birth_projection or art_hands_control")
+		_end(1)
+		return
 	var runs := int(a.get("runs", "4"))
 	var seed0 := int(a.get("seed", "1"))
 	var pols: Array = str(a.get("policies", "steward,hoarder,feaster")).split(",", false)
@@ -96,21 +103,38 @@ func _initialize() -> void:
 			continue
 		for ld in lands:
 			for i in runs: games.append([pid, seed0 + i, ld])
+	var order_games: Array = []
+	var m6_games: Array = []
+	if a.has("emergence"):
+		for i in runs:
+			order_games.append(["steward", seed0 + i, "the_ford"])
+			m6_games.append(["steward", seed0 + i, "the_ford"])
 	if a.has("worker"):
 		_work(games)
 		return
 	var t0 := Time.get_ticks_msec()
 	var jobs := mini(int(a.get("jobs", str(Parallel.default_jobs()))), games.size())
 	var rows: Array = _play_parallel(games, jobs) if jobs > 1 else _play_here(games)
-	_report(rows, pols)
+	var order_rows: Array = []
+	for g in order_games:
+		var r := _play(_load_policy(g[0]), g[1], g[2], true, "the_ford")
+		order_rows.append(r)
+		var large_order: Array = r["daily"].filter(func(x): return int(x["pop"]) >= 150 and float(x["share"]["order"]) >= 0.0).map(func(x): return float(x["share"]["order"]))
+		print("  M1 seed %d order-village: started %d, ended %d people; order share %.2f" % [g[1], r["m1_start_pop"], r["alive"], _avg(large_order)])
+	var m6_rows: Array = []
+	for g in m6_games: m6_rows.append(_play(_load_policy(g[0]), g[1], g[2], false, "the_ford", true))
+	_report(rows, pols, order_rows, m6_rows)
+	var output_rows: Array = rows.duplicate()
+	output_rows.append_array(order_rows)
+	output_rows.append_array(m6_rows)
 	if a.has("out"):
-		var keys: Array = rows[0].keys().filter(func(k): return not k in ["forecasts", "causes", "challenges", "society", "daily", "structure"]) if not rows.is_empty() else []
+		var keys: Array = output_rows[0].keys().filter(func(k): return not k in ["forecasts", "causes", "challenges", "society", "daily", "structure"]) if not output_rows.is_empty() else []
 		var csv := ",".join(keys) + "\n"
-		for r in rows: csv += ",".join(keys.map(func(k): return str(r[k]).replace(",", ";"))) + "\n"
+		for r in output_rows: csv += ",".join(keys.map(func(k): return str(r[k]).replace(",", ";"))) + "\n"
 		var f := FileAccess.open(a["out"], FileAccess.WRITE)
 		f.store_string(csv)
 		f.close()
-	print("metrics: %d runs in %.0fs%s" % [rows.size(), (Time.get_ticks_msec() - t0) / 1000.0, (", %d at a time" % jobs) if jobs > 1 else ""])
+	print("metrics: %d runs in %.0fs%s" % [output_rows.size(), (Time.get_ticks_msec() - t0) / 1000.0, (", %d at a time" % jobs) if jobs > 1 else ""])
 	_end()
 
 ## Plays the games one after another in this process.
@@ -168,9 +192,42 @@ func _load_policy(id: String) -> Dictionary:
 	var p = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return p if p is Dictionary else {}
 
+## Seeded measurement cohorts: enough longhouses for the target population and a cohort-sized
+## food store for the window. M1 uses 160 and disables institutional order; M6 uses 320 with
+## the configured society rules and measures naturalness with household systems active.
+func _seed_order_village(sim, days: int) -> int:
+	return _seed_cohort(sim, days, 160)
+
+func _seed_m6_cohort(sim, days: int) -> int:
+	return _seed_cohort(sim, days, 320)
+
+func _seed_cohort(sim, days: int, target: int) -> int:
+	var missing := maxi(0, target - sim.pop_cap())
+	var house_cap := int(D.STRUCTURES["longhouse"].get("cap", 8))
+	var houses := ceili(float(missing) / maxf(1.0, float(house_cap)))
+	for i in houses:
+		var at := D.VILLAGE + Vector2.from_angle(TAU * float(i) / maxf(1.0, float(houses))) * 260.0
+		sim.add_structure("longhouse", at, true)
+	sim.buildings_changed()
+	sim.homes_changed()
+	var batch := int(sim.RULES["migration"]["most_at_once"])
+	while sim.living().size() < target:
+		var need: int = target - sim.living().size()
+		var joined: Array = sim.folk.add_family(mini(need, batch))
+		if joined.is_empty(): break
+	sim.fam.ensure()
+	var reserve := float(target) * 4.0 * float(days + 5)
+	sim.FOOD_STORE_BASE = ceili(reserve) # cohort-sized store: no rot above capacity during the short measurement
+	sim.give({"food": reserve})
+	sim.soc.public_purse = sim.soc.cost_value(sim.stock)
+	sim.improve.on = false # keep cohort housing fixed during the short measurement window
+	return sim.living().size()
+
 # ------------------------------------------------------------ one game
-func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
-	var m: String = a.get("map", "the_ford")
+func _play(pol: Dictionary, sd: int, land := "random", order_case := false, map_override := "", m6_case := false) -> Dictionary:
+	var run_days := int(a.get("days", "12"))
+	if order_case or m6_case: run_days = mini(run_days, FACT_MIN + 1) # six-day measurement windows
+	var m: String = map_override if map_override != "" else a.get("map", "the_ford")
 	Cultures.apply(a.get("culture", ""))
 	if MapGen.SIZES.has(m): MapGen.generate(m, int(a.get("tribes", "3")), sd, land)
 	else: Scenarios.apply(m)
@@ -183,29 +240,67 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 		if a.has("cap"): lv["cap"] = float(a["cap"])
 		if a.has("decay"): lv["decay"] = float(a["decay"])
 		sim.director.C = dc
+	var art_price_mode := str(a.get("art-price", "baseline"))
+	var society_cfg: Dictionary = sim.soc.S.duplicate(true)
+	society_cfg["work"]["birth_projection"] = art_price_mode == "birth_projection"
+	society_cfg["work"]["art_hand_control"] = art_price_mode == "art_hands_control"
+	if order_case: society_cfg["order"]["institutions"] = [] # (M1: calculator's --no-institutions condition)
+	sim.soc.S = society_cfg
 	sim.new_game()
+	var m1_start_pop := _seed_order_village(sim, run_days) if order_case else 0
+	var m6_start_pop := _seed_m6_cohort(sim, run_days) if m6_case else 0
 	if a.get("storyteller", "on") == "off": sim.set_storyteller(false) # (the society alone, vision_plan 0.5)
 	if pol.get("steward", true):
 		var best = null
 		for u in sim.living():
 			if u.role == "" and (best == null or u.lv("lore") > best.lv("lore")): best = u
 		if best: sim.appoint(best, "steward")
-	var r := {"policy": pol["id"], "seed": sd, "land": land if MapGen.SIZES.has(m) else m, "days": 0, "alive": 0, "deaths": 0, "deaths_d20": 0, "starved": 0, "killed": 0, "killed_by": "", "other_deaths": 0, "left": 0,
-		"near_miss": false, "sick_wave": false, "hungry_sick": false, "famine": false, "hungry_hours": 0.0, "min_food_frac": 1.0,
-		"dilemmas": 0, "feats": 0, "interrupts": 0, "crises": 0, "sealed": 0, "seal_refused": 0,
+	var initial_born := {}
+	for u in sim.units:
+		if u.born_t > -1000.0: initial_born[u.id] = true
+	var r := {"policy": pol["id"], "art_price_mode": art_price_mode, "m1_order_case": order_case, "m1_start_pop": m1_start_pop, "m6_case": m6_case, "m6_start_pop": m6_start_pop, "seed": sd, "land": land if MapGen.SIZES.has(m) else m, "days": 0, "alive": 0, "deaths": 0, "deaths_d20": 0, "starved": 0, "killed": 0, "killed_by": "", "other_deaths": 0, "left": 0,
+		"near_miss": false, "sick_wave": false, "hungry_sick": false, "famine": false, "hungry_hours": 0.0, "min_food_frac": 1.0, "births": 0, "children_end": 0, "food_end": 0.0,
+		"dilemmas": 0, "dilemma_fired": {}, "feats": 0, "interrupts": 0, "crises": 0, "sealed": 0, "seal_refused": 0,
 		"pauses_per_hour": 0.0, "max_gap_days": 0.0, "era2_day": -1, "ranks": 0, "first_rank_day": -1, "craft_gate_day": -1, "causes": [],
 		"winter_kind": "", "autumn_pick": "", "winter_deaths": 0, "winter_min_food": 1.0, "winter_hungry_h": 0.0,
 		"winter_mood": 0.0, "winter_n": 0, "winter_packs": 0, "winter_blizzards": 0, "winter_held": 0, "winter_cold_hp": 0.0, "winter_bitten": 0, "mood_end": 0.0}
 	var meaningful: Array = [0.0] # game times of meaningful events
 	sim.feat_added.connect(func(_f): r["feats"] += 1; meaningful.append(sim.time))
+	sim.event_fired.connect(func(id):
+		if a.has("emergence"):
+			var counts: Dictionary = r["dilemma_fired"]
+			counts[str(id)] = int(counts.get(str(id), 0)) + 1
+	)
 	var first_abort := {}
+	var raid_probe := {"plans": 0, "candidates": 0, "profitable": 0, "deterred": 0, "band_size_sum": 0.0, "net_sum": 0.0, "launched": 0, "success_days": {}, "successful": 0, "torch_days": {}, "torched": 0, "food": 0.0}
+	sim.rivals.raid_plan_evaluated.connect(func(_id, candidates, best):
+		raid_probe["plans"] += 1
+		for option in candidates:
+			raid_probe["candidates"] += 1
+			raid_probe["band_size_sum"] += float(option["band"])
+			raid_probe["net_sum"] += float(option["net"])
+		if not candidates.is_empty():
+			if float(best["net"]) > 0.0: raid_probe["profitable"] += 1
+			else: raid_probe["deterred"] += 1
+	)
+	sim.rivals.raid_launched.connect(func(_id, _size): raid_probe["launched"] += 1)
+	sim.rivals.raid_succeeded.connect(func(id, amount, torched):
+		var key := "%s:%d" % [id, sim.day()]
+		if not raid_probe["success_days"].has(key):
+			raid_probe["success_days"][key] = true
+			raid_probe["successful"] += 1
+		if torched and not raid_probe["torch_days"].has(key):
+			raid_probe["torch_days"][key] = true
+			raid_probe["torched"] += 1
+		raid_probe["food"] += amount
+	)
 	sim.contract_interrupted.connect(func(c):
 		r["interrupts"] += 1
 		meaningful.append(sim.time)
 		if not first_abort.has(c.id): first_abort[c.id] = c.abort_reason
 		r["causes"].append(_cause(sim, c)))
 	sim.crisis_started.connect(func(_c): r["crises"] += 1; meaningful.append(sim.time))
-	var days := int(a.get("days", "12"))
+	var days: int = run_days
 	var dt := float(a.get("dt", "0.1"))
 	var end_t := days * D.DAY_LEN
 	var last_pending := ""
@@ -236,7 +331,7 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 		if not sim.improve.asking.is_empty(): sim.improve.choose(sim.improve.asking["options"][0], "")
 		if sim.day() != last_day:
 			last_day = sim.day()
-			_day_sample(sim, soc, daily)
+			_day_sample(sim, soc, daily, nat, raid_probe)
 			_rules(sim, pol, rule_t)
 			var cp: Dictionary = pol.get("contracts", {})
 			if not cp.is_empty() and sim.time - last_seal >= float(cp.get("every_days", 3)) * D.DAY_LEN and not sim.contracts.list.any(func(c): return sim.contracts.is_running(c)):
@@ -253,6 +348,9 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 			_society(sim, soc)
 	r["days"] = snappedf(sim.time / D.DAY_LEN, 0.1)
 	r["alive"] = sim.living().size()
+	r["births"] = sim.units.filter(func(u): return u.born_t > -1000.0 and not initial_born.has(u.id)).size()
+	r["children_end"] = sim.living().filter(func(u): return u.role == "child").size()
+	r["food_end"] = float(sim.stock["food"])
 	r["famine"] = r["starved"] > 0 or r["hungry_sick"] or r["left"] > 0 # (a sickness wave counts when it strikes a hungry camp)
 	r["hungry_hours"] = snappedf(r["hungry_hours"], 0.1)
 	var hours := maxf(1.0, sim.time / (D.DAY_LEN / 24.0))
@@ -306,8 +404,23 @@ func _play(pol: Dictionary, sd: int, land := "random") -> Dictionary:
 	r["adapt"] = {"beast_kills": dg["beast_kills"], "repeat_kills": dg["repeat_kills"], "hunts": dg["hunts_called"], "hunted_slain": dg["hunted_slain"],
 		"habits": dg["habits"], "wariness": dg["wariness"],
 		"news_secs": sim.gossip.spread_log.filter(func(h): return h["kind"] == "danger" and float(h["secs"]) >= 0.0).map(func(h): return float(h["secs"])), "news_n": int(sp["n"])}
-	_day_sample(sim, soc, daily)
+	_day_sample(sim, soc, daily, nat, raid_probe)
+	r["m3_plan_evaluations"] = raid_probe["plans"]
+	r["m3_candidate_bands"] = raid_probe["candidates"]
+	r["m3_profitable_plans"] = raid_probe["profitable"]
+	r["m3_deterred_plans"] = raid_probe["deterred"]
+	r["m3_mean_band_size"] = raid_probe["band_size_sum"] / maxf(1.0, float(raid_probe["candidates"]))
+	r["m3_mean_candidate_net"] = raid_probe["net_sum"] / maxf(1.0, float(raid_probe["candidates"]))
+	r["m3_launched"] = raid_probe["launched"]
+	r["m3_successful_raids"] = raid_probe["successful"]
+	r["m3_torched_raid_days"] = raid_probe["torched"]
+	r["m3_food_stolen"] = raid_probe["food"]
 	r["daily"] = daily
+	r["m6_population_min"] = daily.map(func(x): return int(x["pop"])).min() if m6_case and not daily.is_empty() else 0
+	r["town_day"] = _first_level_day(daily, "town")
+	r["city_day"] = _first_level_day(daily, "city")
+	var m2 := _m2_measures(daily)
+	r.merge(m2, true)
 	r["structure"] = _structure(sim, daily, r)
 	r["min_food_days"] = snappedf(float(r.get("min_food_days", 99.0)), 0.01)
 	r["short_hours"] = snappedf(float(r.get("short_hours", 0.0)), 0.1)
@@ -383,6 +496,14 @@ func _cause(sim, c) -> String:
 
 ## The option a policy takes: the first or last one that can be chosen (or the one
 ## --choose names for this dilemma, if it can be chosen).
+func _first_level_day(daily: Array, level: String) -> int:
+	for x in daily:
+		if str(x["level"]) == level: return int(x["day"])
+	return -1
+
+func _day_label(day: int) -> String:
+	return "not reached" if day < 0 else "day %d" % day
+
 func _pick(sim, id: String, how: String) -> int:
 	var opts: Array = sim.event_def(id).get("options", [])
 	for kv in str(a.get("choose", "")).split(",", false):
@@ -398,11 +519,11 @@ func _seal(sim, cp: Dictionary) -> bool: return sim.auto.seal_one(cp)
 
 # ------------------------------------------------------------ report
 func _short(r: Dictionary) -> String:
-	return "alive %d, deaths %d (starved %d, killed %d%s, other %d%s, left %d), empty stores %.0fh, sick wave %s, min food %d%%, near-miss %s, famine %s, sealed %d, interrupts %d, %.2f pauses/h, max gap %.1fd, era2 d%d, ranks %d (craft gate d%d)" % [
-		r["alive"], r["deaths"], r["starved"], r["killed"], (" by " + String(r.get("killed_by", ""))) if String(r.get("killed_by", "")) != "" else "", r["other_deaths"], (": " + String(r.get("other_by", ""))) if String(r.get("other_by", "")) != "" else "", r["left"], r["hungry_hours"], r["sick_wave"], roundi(r["min_food_frac"] * 100), r["near_miss"], r["famine"], r["sealed"], r["interrupts"], r["pauses_per_hour"], r["max_gap_days"], r["era2_day"], r["ranks"], r["craft_gate_day"]]
+	return "alive %d, deaths %d (starved %d, killed %d%s, other %d%s, left %d), empty stores %.0fh, sick wave %s, min food %d%%, near-miss %s, famine %s, sealed %d, interrupts %d, %.2f pauses/h, max gap %.1fd, era2 d%d, ranks %d (craft gate d%d), town %s, city %s" % [
+		r["alive"], r["deaths"], r["starved"], r["killed"], (" by " + String(r.get("killed_by", ""))) if String(r.get("killed_by", "")) != "" else "", r["other_deaths"], (": " + String(r.get("other_by", ""))) if String(r.get("other_by", "")) != "" else "", r["left"], r["hungry_hours"], r["sick_wave"], roundi(r["min_food_frac"] * 100), r["near_miss"], r["famine"], r["sealed"], r["interrupts"], r["pauses_per_hour"], r["max_gap_days"], r["era2_day"], r["ranks"], r["craft_gate_day"], _day_label(int(r["town_day"])), _day_label(int(r["city_day"]))]
 
-func _report(rows: Array, pols: Array) -> void:
-	print("\n== G1 metrics (%s days, %s, %s%s) ==" % [a.get("days", "12"), a.get("map", "the_ford"), a.get("level", "normal"), (", director cap %s decay %s" % [a.get("cap", "-"), a.get("decay", "-")]) if a.has("cap") or a.has("decay") else ""])
+func _report(rows: Array, pols: Array, order_rows: Array = [], m6_rows: Array = []) -> void:
+	print("\n== G1 metrics (%s days, %s, %s, art-price: %s%s) ==" % [a.get("days", "12"), a.get("map", "the_ford"), a.get("level", "normal"), a.get("art-price", "baseline"), (", director cap %s decay %s" % [a.get("cap", "-"), a.get("decay", "-")]) if a.has("cap") or a.has("decay") else ""])
 	print("policy    runs  near-miss  famine  deaths  starved  killed  left  empty-h  min-food  sealed  intr  pause/h  max-gap  era2  ranks  craft-gate")
 	var summ := {}
 	for pid in pols:
@@ -428,6 +549,8 @@ func _report(rows: Array, pols: Array) -> void:
 	if summ.has("hoarder") and summ.has("feaster"):
 		var d: float = absf(summ["hoarder"]["min_food"] - summ["feaster"]["min_food"]) + absf(summ["hoarder"]["famine"] - summ["feaster"]["famine"]) + absf(summ["hoarder"]["near_miss"] - summ["feaster"]["near_miss"])
 		print("Skill sensitivity (hoarder vs feaster: min food + famine + near-miss gaps): %.2f%s" % [d, "  <- food decisions barely matter" if d < 0.15 else ""])
+	if a.has("emergence"): _dilemma_report(rows, pols)
+	_art_price_report(rows, pols)
 	_calibration(rows)
 	_naturalness(rows, pols)
 	_adaptation(rows, pols)
@@ -435,7 +558,10 @@ func _report(rows: Array, pols: Array) -> void:
 	if a.has("baseline"): _baseline(summ)
 	if a.has("emergence"):
 		_divergence(rows)
-		_facts(rows)
+		_facts(rows, order_rows)
+		_m2_report(rows)
+		_m3_report(rows)
+		_m6_report(rows, order_rows, m6_rows)
 	var allc: Array = []
 	for r in rows: allc.append_array(r["forecasts"])
 	if not allc.is_empty():
@@ -471,6 +597,14 @@ func _report(rows: Array, pols: Array) -> void:
 ## top-forecast reason was the first abort (the G1 floor: ~60%), and whether the risk read
 ## at sealing matches how often contracts were interrupted at all (pooled over policies;
 ## per reason: mean forecast chance vs how often it was the first abort).
+## B2/D10: outcomes needed to compare the birth projection, current behavior and art-hand control.
+func _art_price_report(rows: Array, pols: Array) -> void:
+	print("\nArt-price experiment (%s; compare matched seeds across modes):" % a.get("art-price", "baseline"))
+	for pid in pols:
+		var rs: Array = rows.filter(func(r): return r["policy"] == pid)
+		if rs.is_empty(): continue
+		print("  %s: births %.1f, children end %.1f, food end %.0f, minimum food %.2f days, famine %d%%" % [pid, _mean(rs, "births"), _mean(rs, "children_end"), _mean(rs, "food_end"), _mean(rs, "min_food_days"), roundi(float(rs.filter(func(r): return r["famine"]).size()) * 100.0 / rs.size())])
+
 func _calibration(rows: Array) -> void:
 	var fcs: Array = []
 	for r in rows: fcs.append_array(r["forecasts"])
@@ -544,6 +678,19 @@ func _baseline(summ: Dictionary) -> void:
 	for m in moved:
 		print("  %s %s: %.2f -> %.2f" % m)
 		if OS.get_environment("GITHUB_ACTIONS") == "true": print("::warning title=Balance canary::%s %s moved from %.2f to %.2f" % m)
+
+## A6: which dilemmas were actually posed, per policy and pooled across its runs.
+func _dilemma_report(rows: Array, pols: Array) -> void:
+	print("\nDilemmas fired (per policy; zero rows expose dormant content):")
+	for pid in pols:
+		var rs: Array = rows.filter(func(r): return r["policy"] == pid)
+		if rs.is_empty(): continue
+		var counts := {}
+		for r in rs:
+			for id in r.get("dilemma_fired", {}): counts[id] = int(counts.get(id, 0)) + int(r["dilemma_fired"][id])
+		var ids: Array = counts.keys()
+		ids.sort()
+		print("  %s (%d runs): %s" % [pid, rs.size(), ", ".join(ids.map(func(id): return "%s %d" % [id, counts[id]])) if not ids.is_empty() else "none"])
 
 func _mean(rs: Array, k: String) -> float:
 	var t := 0.0
@@ -786,9 +933,9 @@ const NEED_COLS := ["food", "shelter_warmth", "health", "safety", "order", "know
 ## than chance. Distances are root-mean-square over STRUCTURE's features, each 0..1.
 const DIVERGENCE_BANDS := {"between": [0.05, 0.6], "ratio": [1.25, 1e9]}
 ## The structure a game ends with: shares of the hands (the second half's mean), the purses'
-## Gini, the methods held (of METHODS_FULL), the size (log, a thousand = 1), war (raids
+## Gini, the largest household's share of occupied offices, methods held (of METHODS_FULL), size (log, a thousand = 1), war (raids
 ## suffered and wars sealed, w / (w + 3)).
-const STRUCTURE := ["food", "order", "safety", "knowledge", "comfort_spirit", "shelter_warmth", "gini", "methods", "size", "war"]
+const STRUCTURE := ["food", "order", "safety", "knowledge", "comfort_spirit", "shelter_warmth", "gini", "elite", "methods", "size", "war"]
 const METHODS_FULL := 20.0
 ## The fewest points a fact needs before it is judged (else n/a).
 const FACT_MIN := 5
@@ -796,9 +943,19 @@ const FACT_MIN := 5
 ## One day's sample: size, methods, the share of the hands per need since the last sample
 ## (from the society sample's running sums), the purses' Gini, the share households keep,
 ## food's shortfall, wealth and the raids suffered so far.
-func _day_sample(sim, soc: Dictionary, daily: Array) -> void:
+func _day_sample(sim, soc: Dictionary, daily: Array, nat: Dictionary, raid_probe: Dictionary) -> void:
 	var cum: Dictionary = soc["cols"].duplicate()
 	var prev: Dictionary = daily[-1]["cum"] if not daily.is_empty() else {}
+	var prev_day: Dictionary = daily[-1] if not daily.is_empty() else {}
+	var prev_plans := int(prev_day.get("raid_plans_total", 0))
+	var prev_candidates := int(prev_day.get("raid_candidates_total", 0))
+	var prev_profitable := int(prev_day.get("raid_profitable_total", 0))
+	var prev_launched := int(prev_day.get("raid_launched_total", 0))
+	var prev_successful := int(prev_day.get("raid_successful_total", 0))
+	var prev_work := float(daily[-1].get("work_seconds", 0.0)) if not daily.is_empty() else 0.0
+	var prev_walk := float(daily[-1].get("walk_seconds", 0.0)) if not daily.is_empty() else 0.0
+	var work_seconds := float(nat["work"]) - prev_work
+	var walk_seconds := float(nat["walk"]) - prev_walk
 	var d := {}
 	var tot := 0.0
 	for k in cum:
@@ -808,9 +965,26 @@ func _day_sample(sim, soc: Dictionary, daily: Array) -> void:
 	for k in NEED_COLS: share[k] = float(d.get(k, 0.0)) / tot if tot > 0.0 else -1.0
 	var raided := 0
 	for id in sim.rivals.clans: raided += sim.rivals.clans[id].get("ledger", []).filter(func(e): return e["kind"] == "raided").size()
-	daily.append({"day": sim.day(), "pop": sim.living().size(), "methods": sim.techs.keys().filter(func(t): return sim.techs[t]).size(),
-		"share": share, "gini": sim.soc.gini(), "keep": sim.soc.keep_now(), "short_food": float(sim.soc.shortfalls().get("food", 0.0)),
-		"wealth": sim.soc.wealth(), "raided": raided, "cum": cum})
+	var office_families := {}
+	var occupied_offices := 0
+	for role in sim.vice:
+		var holder = sim.unit_by_id(int(sim.vice[role]))
+		if holder == null or holder.dead or holder.gone or holder.family_id < 0: continue
+		occupied_offices += 1
+		office_families[holder.family_id] = int(office_families.get(holder.family_id, 0)) + 1
+	var office_capture := -1.0
+	if occupied_offices > 0:
+		for family_id in office_families: office_capture = maxf(office_capture, float(office_families[family_id]) / occupied_offices)
+	var short: Dictionary = sim.soc.shortfalls()
+	var disaster_t := maxf(float(sim.flags.get("disaster_t", -1.0)), float(sim.flags.get("flood_active", -1.0)))
+	daily.append({"day": sim.day(), "time": sim.time, "season": (sim.hz.year() - 1) * 4 + sim.hz.season_idx(), "pop": sim.living().size(), "level": sim.soc.level(), "methods": sim.techs.keys().filter(func(t): return sim.techs[t]).size(),
+		"share": share, "walk_share": walk_seconds / work_seconds if work_seconds > 0.0 else -1.0, "work_seconds": nat["work"], "walk_seconds": nat["walk"],
+		"gini": sim.soc.gini(), "keep": sim.soc.keep_now(), "office_capture": office_capture, "occupied_offices": occupied_offices, "short_food": float(short.get("food", 0.0)), "short_health": float(short.get("health", 0.0)), "disaster_t": disaster_t,
+		"wealth": sim.soc.wealth(), "safety": sim.soc.safety_coverage(), "raided": raided,
+		"raid_plans": int(raid_probe["plans"]) - prev_plans, "raid_candidates": int(raid_probe["candidates"]) - prev_candidates,
+		"raid_profitable": int(raid_probe["profitable"]) - prev_profitable, "raid_launched": int(raid_probe["launched"]) - prev_launched,
+		"raid_successful": int(raid_probe["successful"]) - prev_successful, "raid_plans_total": raid_probe["plans"], "raid_candidates_total": raid_probe["candidates"],
+		"raid_profitable_total": raid_probe["profitable"], "raid_launched_total": raid_probe["launched"], "raid_successful_total": raid_probe["successful"], "cum": cum})
 
 ## The game's structure at its end (STRUCTURE), each feature 0..1.
 func _structure(sim, daily: Array, r: Dictionary) -> Dictionary:
@@ -821,6 +995,13 @@ func _structure(sim, daily: Array, r: Dictionary) -> Dictionary:
 		for x in half: v += float(x["share"][k])
 		st[k] = v / maxf(1.0, half.size())
 	st["gini"] = sim.soc.gini()
+	var office_capture := 0.0
+	var office_samples := 0
+	for x in half:
+		if float(x["office_capture"]) < 0.0: continue
+		office_capture += float(x["office_capture"])
+		office_samples += 1
+	st["elite"] = office_capture / office_samples if office_samples > 0 else 0.0
 	st["methods"] = clampf(float(daily[-1]["methods"]) / METHODS_FULL, 0.0, 1.0) if not daily.is_empty() else 0.0
 	st["size"] = clampf(log(1.0 + r["alive"]) / log(1000.0), 0.0, 1.0)
 	var w: float = float(daily[-1]["raided"]) if not daily.is_empty() else 0.0
@@ -902,6 +1083,31 @@ func _corr(xs: Array, ys: Array) -> float:
 	if sxx < 1e-9 or syy < 1e-9: return NAN
 	return sxy / sqrt(sxx * syy)
 
+## Food-share fact: only games reaching a higher home-society level are eligible. Others
+## are n/a, so short band runs cannot fail a long-run development fact.
+func _food_methods_corr(rows: Array) -> Array:
+	var total := 0.0
+	var n := 0
+	var reached := 0
+	for r in rows:
+		var ds: Array = r["daily"].filter(func(x): return float(x["share"]["food"]) >= 0.0)
+		if ds.size() < FACT_MIN: continue
+		var first_rank := _society_level_rank(str(ds[0]["level"]))
+		var advanced := ds.any(func(x): return _society_level_rank(str(x["level"])) > first_rank)
+		if not advanced: continue
+		reached += 1
+		var c := _corr(ds.map(func(x): return float(x["methods"])), ds.map(func(x): return float(x["share"]["food"])))
+		if is_nan(c): continue
+		total += c
+		n += 1
+	return [total / n if n > 0 else NAN, n, reached]
+
+## Society levels in the configured order of their population scale.
+func _society_level_rank(id: String) -> int:
+	var levels: Array = SOCIETY["levels"].keys()
+	levels.sort_custom(func(x, y): return float(SOCIETY["levels"][x]["N"]) < float(SOCIETY["levels"][y]["N"]))
+	return levels.find(id)
+
 ## The mean of the games' correlations of two daily series (NAN where none could be judged).
 func _mean_corr(rows: Array, fx: Callable, fy: Callable) -> Array:
 	var t := 0.0
@@ -916,23 +1122,34 @@ func _mean_corr(rows: Array, fx: Callable, fy: Callable) -> Array:
 
 ## The stylized-facts check (VISION.md §4): history's shapes in the games' own daily samples.
 ## Each fact holds, fails (a warning on CI) or is n/a where the games are too short to say.
-func _facts(rows: Array) -> void:
+func _facts(rows: Array, order_rows: Array = []) -> void:
 	var rs: Array = rows.filter(func(r): return r.has("daily"))
 	print("\nStylized facts (VISION.md §4, over %d games):" % rs.size())
 	var facts: Array = []
-	# food's share of the hands falls as methods arrive
-	var f1 := _mean_corr(rs, func(x): return float(x["methods"]), func(x): return float(x["share"]["food"]))
-	facts.append(["food's share of the hands falls as methods arrive", "corr(methods, food share) %s in %d games" % [_f(f1[0]), f1[1]], NAN if is_nan(f1[0]) else (1.0 if f1[0] < 0.0 else 0.0)])
+	# food's share of the hands falls as methods arrive; judge only games that progress a level
+	var f1 := _food_methods_corr(rs)
+	facts.append(["food's share of the hands falls as methods arrive", "corr(methods, food share) %s in %d correlations; next society level reached in %d/%d games" % [_f(f1[0]), f1[1], f1[2], rs.size()], NAN if is_nan(f1[0]) else (1.0 if f1[0] < 0.0 else 0.0)])
 	# order costs more past face-to-face size
 	var small: Array = []
 	var large: Array = []
-	for r in rs:
+	for r in rs + order_rows:
 		for x in r["daily"]:
 			if float(x["share"]["order"]) < 0.0: continue
 			if int(x["pop"]) < 50: small.append(float(x["share"]["order"]))
 			elif int(x["pop"]) >= 150: large.append(float(x["share"]["order"]))
 	var ok2 := NAN if small.size() < FACT_MIN or large.size() < FACT_MIN else (1.0 if _avg(large) > _avg(small) else 0.0)
 	facts.append(["order costs more past face-to-face size", "order's share under 50 people %s (%d days), past 150 %s (%d days)" % [_f(_avg(small)), small.size(), _f(_avg(large)), large.size()], ok2])
+	var walks := {}
+	for r in rs:
+		for x in r["daily"]:
+			if float(x.get("walk_share", -1.0)) < 0.0: continue
+			var level := str(x["level"])
+			if not walks.has(level): walks[level] = []
+			walks[level].append(float(x["walk_share"]))
+	var levels: Array = walks.keys()
+	levels.sort()
+	print("  walk share by society level (measured work time):")
+	for level in levels: print("    %-8s %s (%d daily samples)" % [level, _f(_avg(walks[level])), walks[level].size()])
 	# growth presses against the land: food is shorter when growth stalls
 	var stalled: Array = []
 	var growing: Array = []
@@ -960,6 +1177,136 @@ func _facts(rows: Array) -> void:
 		var verdict := "n/a (too little to judge)" if is_nan(f[2]) else ("holds" if f[2] > 0.5 else "FAILS")
 		print("  %-50s %-10s %s" % [f[0], verdict, f[1]])
 		if verdict == "FAILS": _warn("Stylized fact", "%s fails: %s" % [f[0], f[1]])
+
+## M2 detectors over the daily series. Overshoot needs a 15% fall from the running peak
+## with no later recorded flood or declared disaster. Poverty-trap coverage compares the
+## first and last sample of each season, reversing the model's shortfall benefit curve.
+func _m2_measures(daily: Array) -> Dictionary:
+	var out := {"m2_overshoot": false, "m2_overshoot_peak": 0, "m2_overshoot_low": 0, "m2_overshoot_day": -1,
+		"m2_trap_seasons": 0, "m2_sampled_seasons": 0, "m2_food_delta": 0.0, "m2_health_delta": 0.0}
+	var peak := 0
+	var peak_time := -1.0
+	for x in daily:
+		var pop := int(x["pop"])
+		if pop > peak:
+			peak = pop
+			peak_time = float(x["time"])
+			continue
+		if peak > 0 and float(pop) <= float(peak) * 0.85 and float(x["disaster_t"]) <= peak_time:
+			out["m2_overshoot"] = true
+			out["m2_overshoot_peak"] = peak
+			out["m2_overshoot_low"] = pop
+			out["m2_overshoot_day"] = int(x["day"])
+			break
+	var seasons := {}
+	for x in daily:
+		var key := int(x["season"])
+		if not seasons.has(key): seasons[key] = []
+		seasons[key].append(x)
+	for key in seasons:
+		var samples: Array = seasons[key]
+		if samples.size() < 2: continue
+		var food_delta := _m2_coverage(float(samples[-1]["short_food"])) - _m2_coverage(float(samples[0]["short_food"]))
+		var health_delta := _m2_coverage(float(samples[-1]["short_health"])) - _m2_coverage(float(samples[0]["short_health"]))
+		out["m2_sampled_seasons"] += 1
+		out["m2_food_delta"] += food_delta
+		out["m2_health_delta"] += health_delta
+		if food_delta < 0.0 and health_delta < 0.0: out["m2_trap_seasons"] += 1
+	return out
+
+## shortfalls() stores 1 - benefit(coverage); invert the curve to recover coverage.
+func _m2_coverage(shortfall: float) -> float:
+	return 1.0 - sqrt(clampf(shortfall, 0.0, 1.0))
+
+## M2's town-scale loops: incidents of population overshoot and co-declining food/health
+## coverage. These are descriptive detectors, not balance warnings.
+func _m2_report(rows: Array) -> void:
+	if rows.is_empty(): return
+	var overshoots: Array = rows.filter(func(r): return bool(r["m2_overshoot"]))
+	print("\nM2 loops:")
+	print("  population overshoot (15%% fall from peak without a later disaster): %d/%d runs" % [overshoots.size(), rows.size()])
+	for r in overshoots:
+		print("    %s seed %d: %d to %d people by day %d" % [r["policy"], r["seed"], r["m2_overshoot_peak"], r["m2_overshoot_low"], r["m2_overshoot_day"]])
+	var seasons := 0
+	var traps := 0
+	var food_delta := 0.0
+	var health_delta := 0.0
+	var office_capture: Array = []
+	var occupied_offices: Array = []
+	for r in rows:
+		seasons += int(r["m2_sampled_seasons"])
+		traps += int(r["m2_trap_seasons"])
+		food_delta += float(r["m2_food_delta"])
+		health_delta += float(r["m2_health_delta"])
+		for x in r["daily"]:
+			if float(x["office_capture"]) < 0.0: continue
+			office_capture.append(float(x["office_capture"]))
+			occupied_offices.append(float(x["occupied_offices"]))
+	var n := maxf(1.0, float(seasons))
+	print("  poverty trap proxy (food and health coverage both fell across a sampled season): %d/%d seasons; mean coverage changes %.3f food, %.3f health" % [traps, seasons, food_delta / n, health_delta / n])
+	if not office_capture.is_empty(): print("  elite capture: mean largest-household share %.2f across %d daily samples (mean %.2f offices occupied)" % [_avg(office_capture), office_capture.size(), _avg(occupied_offices)])
+
+## M3: count every raid band the clans priced, plus profitable plans, bands launched, and
+## clan-days with food theft or torching. The daily correlations separate pressure and effects.
+func _m3_report(rows: Array) -> void:
+	if rows.is_empty(): return
+	var plans := 0
+	var candidates := 0
+	var profitable := 0
+	var deterred := 0
+	var launched := 0
+	var successful := 0
+	var torched := 0
+	var size_sum := 0.0
+	var net_sum := 0.0
+	var food := 0.0
+	for r in rows:
+		plans += int(r["m3_plan_evaluations"])
+		candidates += int(r["m3_candidate_bands"])
+		profitable += int(r["m3_profitable_plans"])
+		deterred += int(r["m3_deterred_plans"])
+		launched += int(r["m3_launched"])
+		successful += int(r["m3_successful_raids"])
+		torched += int(r["m3_torched_raid_days"])
+		size_sum += float(r["m3_mean_band_size"]) * int(r["m3_candidate_bands"])
+		net_sum += float(r["m3_mean_candidate_net"]) * int(r["m3_candidate_bands"])
+		food += float(r["m3_food_stolen"])
+	var n := maxf(1.0, float(candidates))
+	print("\nM3 raid pressure:")
+	print("  %d plans priced (%d profitable, %d deterred); %d candidate bands weighed (mean size %.1f, mean net %.1f); %d bands launched; %d clan-days with theft or torch (%d torched), %.1f food taken" % [plans, profitable, deterred, candidates, size_sum / n, net_sum / n, launched, successful, torched, food])
+	var wealth_candidates := _mean_corr(rows, func(x): return float(x["wealth"]), func(x): return float(x["raid_candidates"]))
+	var wealth_profitable := _mean_corr(rows, func(x): return float(x["wealth"]), func(x): return float(x["raid_profitable"]))
+	var safety_effects := _mean_corr(rows, func(x): return float(x["safety"]), func(x): return float(x["raid_successful"]))
+	print("  mean within-game daily corr: wealth / candidate bands %s (%d games), wealth / profitable plans %s (%d), safety coverage / successful raid effects %s (%d)" % [_f(wealth_candidates[0]), wealth_candidates[1], _f(wealth_profitable[0]), wealth_profitable[1], _f(safety_effects[0]), safety_effects[1]])
+
+## M6: the M1 village fixture gives town-scale pause/dilemma cadence; a 320-person cohort
+## gives naturalness at 300+. Normal runs supply time-to-town for the headline.
+func _m6_report(rows: Array, town_rows: Array, large_rows: Array) -> void:
+	if not town_rows.is_empty():
+		var hours := 0.0
+		var dilemmas := 0
+		var pauses := 0
+		var fired := {}
+		for r in town_rows:
+			hours += float(r["days"]) * 24.0
+			dilemmas += int(r["dilemmas"])
+			pauses += int(r["dilemmas"] + r["feats"] + r["interrupts"] + r["crises"])
+			for id in r["dilemma_fired"]: fired[id] = int(fired.get(id, 0)) + int(r["dilemma_fired"][id])
+		var ids: Array = fired.keys()
+		ids.sort()
+		print("\nM6 town-scale cadence (160-person village, no order institutions): %.2f dilemmas/h, %.2f pauses/h over %d fixture runs" % [dilemmas / maxf(1.0, hours), pauses / maxf(1.0, hours), town_rows.size()])
+		print("  fired dilemmas: %s" % (", ".join(ids.map(func(id): return "%s %d" % [id, fired[id]])) if not ids.is_empty() else "none"))
+	if not large_rows.is_empty():
+		var valid: Array = large_rows.filter(func(r): return int(r["m6_population_min"]) >= 300 and r.has("natural"))
+		print("\nM6 naturalness at 300+ (320-person cohort, %d/%d runs stayed above 300):" % [valid.size(), large_rows.size()])
+		for k in NATURAL_BANDS:
+			var values: Array = valid.map(func(r): return float(r["natural"][k]))
+			var v := _avg(values)
+			var b: Array = NATURAL_BANDS[k]
+			print("  %-12s %s%s" % [k, _f(v), "" if is_nan(v) or (v >= b[0] and v <= b[1]) else (" LOW" if v < b[0] else " HIGH")])
+	var towns: Array = rows.filter(func(r): return int(r["town_day"]) >= 0)
+	var cities: Array = rows.filter(func(r): return int(r["city_day"]) >= 0)
+	print("\nM6 time-to-town: %d/%d normal runs, mean day %s; City: %d/%d runs" % [towns.size(), rows.size(), _f(_avg(towns.map(func(r): return float(r["town_day"])))), cities.size(), rows.size()])
 
 func _avg(xs: Array) -> float:
 	return xs.reduce(func(s, x): return s + x, 0.0) / xs.size() if not xs.is_empty() else NAN

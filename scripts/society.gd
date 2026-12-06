@@ -37,6 +37,10 @@ var placed := {} # choice -> hands placed this round (counted before the next)
 var avg_hands := {} # choice -> hands on it, averaged over the last avg_secs (short jobs, like a carving, come and go)
 var avg_users := {} # good -> hands at the work it serves (its `uses`), averaged like avg_hands: who wants a tool
 var last := {} # choice -> weight, the last round (for a game master and the HUD)
+var _cache_trend: Array = [] # sampled coverage/prices for the HUD only; rebuilt after load
+var _cache_trend_day := -1
+var _cache_work_secs := 0.0
+var _cache_walk_secs := 0.0
 
 func _init(s) -> void:
 	sim = s
@@ -70,6 +74,39 @@ func rate_of(res: String) -> float:
 ## Booked by the sim where gathered goods reach the stores (and fields add food).
 func note_yield(res: String, amt: float) -> void:
 	if amt > 0.0: _yield[res] = float(_yield.get(res, 0.0)) + amt
+
+## HUD-only time accounting: work is counted while someone has a priced work job, and
+## walking only while they travel to or from that work. These counters do not affect choices.
+func note_work_time(u: E.Unit, dt: float) -> void:
+	if u.role == "child" or u.dead: return
+	var j: Dictionary = u.job if choice_of(u.job) != "" else u.resume_job
+	if choice_of(j) != "": _cache_work_secs += dt
+
+func note_walk_time(u: E.Unit, dt: float) -> void:
+	if u.role == "child" or u.dead: return
+	var j: Dictionary = u.job if choice_of(u.job) != "" else u.resume_job
+	if choice_of(j) != "": _cache_walk_secs += dt
+
+func walk_share() -> float:
+	if _cache_work_secs > 0.0: return clampf(_cache_walk_secs / _cache_work_secs, 0.0, 1.0)
+	return float(_cache_trend[-1].get("walk", -1.0)) if not _cache_trend.is_empty() else -1.0
+
+## Recent daily coverage, work values and walk shares for the Society panel (bounded HUD history).
+func trend_summary() -> Array:
+	return _cache_trend.duplicate(true)
+
+func _record_trend() -> void:
+	var day: int = sim.day()
+	if day == _cache_trend_day: return
+	_cache_trend_day = day
+	var coverage := {}
+	var short := shortfalls()
+	for need in short: coverage[need] = clampf(1.0 - float(short[need]), 0.0, 1.0)
+	_cache_trend.append({"day": day, "coverage": coverage, "prices": market.duplicate(), "weights": last.duplicate(), "walk": walk_share()})
+	while _cache_trend.size() > int(S.get("trend_days", 90)):
+		_cache_trend.pop_front()
+	_cache_work_secs = 0.0
+	_cache_walk_secs = 0.0
 
 ## The model's level for the tribe now: the village's level on the one ladder (society.json
 ## levels, sim.tier_of(); vision_plan 0.4). The Steward's round asks for it for every hand
@@ -322,11 +359,52 @@ func food_security() -> float:
 	var seasons := horizon()
 	var none: Array = []
 	for j in seasons.size(): none.append(0.0)
-	var c := c_horizon(float(sim.stock["food"]), food_forecast(seasons), none, seasons)
+	var stores := float(sim.stock["food"])
+	var supply := food_forecast(seasons)
+	var c := c_horizon(stores, supply, none, seasons)
+	var secure := _security_fraction(c)
+	if bool(S["work"].get("birth_projection", false)):
+		var extra := projected_birth_demand(seasons, secure)
+		c = c_horizon(stores, supply, none, seasons, extra)
+	_cache_secure = _security_fraction(c) # (treatment projects births from baseline security once: no feedback loop)
+	return _cache_secure
+
+func _security_fraction(coverage: float) -> float:
 	var lo := float(work_val("secure_from"))
 	var hi := float(work_val("secure_to"))
-	_cache_secure = (1.0 if c >= hi else 0.0) if hi <= lo else clampf((c - lo) / (hi - lo), 0.0, 1.0) # (a step when from == to; a ramp brings growth back but lets thin-surplus births tip unlucky bands into a hunger trap: society.md 14.6)
-	return _cache_secure
+	return (1.0 if coverage >= hi else 0.0) if hi <= lo else clampf((coverage - lo) / (hi - lo), 0.0, 1.0)
+
+## Food demand added by expected births over the horizon. The estimate uses the existing
+## security gate once, fixed grown count and mood, seasonal birth multipliers, and current
+## bed room tapered by projected births. It books each birth's food cost on its day and the
+## child's expected meals from birth (half a day on its birth day). No projected birth feeds
+## back into the gate used to estimate later births.
+func projected_birth_demand(seasons: Array, baseline_security: float) -> Array:
+	var extra: Array = []
+	for _si in seasons: extra.append(0.0)
+	if baseline_security <= 0.0: return extra
+	var cb: Dictionary = sim.RULES["births"]
+	var alive: Array = sim.living()
+	var cap: int = sim.pop_cap()
+	if alive.size() >= cap or float(sim.stock["food"]) < float(sim.story.count(cb["min_food"])): return extra
+	var grown := alive.filter(func(u): return u.role != "child").size()
+	var rate := maxf(1.0, float(grown) / float(cb["per_lines"])) / float(cb["every"]) * baseline_security
+	if sim.folk.mood < float(cb["low_mood"]): rate *= float(cb["low_mood_mult"])
+	var sv: Dictionary = sim.RULES["survival"]
+	var fill: float = float(sv["meal_fill"]) + sim.inv.add("meal")
+	var per_child := 0.0
+	var projected_pop := float(alive.size())
+	var projected_births := 0.0
+	for j in seasons.size():
+		var season: int = seasons[j]
+		var seasonal_rate := rate * float(cb["winter"]) if season == 3 else rate
+		var daily: float = seasonal_rate * D.DAY_LEN * sim.crowd_taper(projected_pop / maxf(1.0, float(cap)))
+		daily = minf(daily, maxf(0.0, float(cap) - projected_pop))
+		per_child = float(sv["hunger_rate"]) * D.DAY_LEN * float(sim.hz.C["seasons"]["hunger"][season]) * float(sv["meal"]) / maxf(0.01, fill) * float(S["work"]["walk_food"]) * float(sv["child_hunger"])
+		extra[j] = daily * float(cb["cost"]) + (projected_births + daily * 0.5) * per_child
+		projected_births += daily
+		projected_pop += daily
+	return extra
 
 ## The food work a new hand would take today: a field or dock with a free place, else the
 ## wild food that yields most this season (food_factor), "" if nothing yields. The Steward
@@ -375,7 +453,7 @@ func food_kind(j: Dictionary) -> String:
 
 ## Food's look-ahead coverage: the worst day's (stores spoiling + supply so far) / demand so far.
 ## sup and add: food by day of the horizon (today's food hands held where they are; a new hand).
-func c_horizon(stores: float, sup: Array, add: Array, seasons: Array) -> float:
+func c_horizon(stores: float, sup: Array, add: Array, seasons: Array, extra_need: Array = []) -> float:
 	var keep := 1.0 - minf(0.9, sim.spoil_rate() * D.DAY_LEN)
 	var safe := float(S["spoil_free"]["food"])
 	var have := 0.0
@@ -384,7 +462,7 @@ func c_horizon(stores: float, sup: Array, add: Array, seasons: Array) -> float:
 	var st := stores
 	for j in seasons.size():
 		have += float(sup[j]) + float(add[j])
-		need += food_demand(seasons[j])
+		need += food_demand(seasons[j]) + (float(extra_need[j]) if j < extra_need.size() else 0.0)
 		st = safe + maxf(0.0, st - safe) * keep if st > safe else st
 		worst = minf(worst, (st + have) / maxf(1e-6, need))
 	return worst
@@ -513,7 +591,10 @@ func _weights(site: bool) -> Dictionary:
 		var cw := comfort_want()
 		var cm: Dictionary = S["comfort"]
 		var dcm := float(S["work"]["job_secs"]) / float(cm["art_secs"]) * float(cm["per_piece"]) / maxf(1.0, cw)
-		out["art"] = value("comfort") * n * M.gain(comfort_coverage(), dcm, 1.0)
+		var art_coverage := comfort_coverage()
+		if bool(S["work"].get("art_hand_control", false)):
+			art_coverage = clampf(art_coverage + float(hands.get("art", 0)) * dcm, 0.0, 1.0)
+		out["art"] = value("comfort") * n * M.gain(art_coverage, dcm, 1.0)
 	# needs met by hands: rites (spirit), building (shelter)
 	var lv: Dictionary = S["levels"][level()]["hands"]
 	for c in S["work"]["hand_needs"]:
@@ -1299,6 +1380,42 @@ func pick(u: E.Unit, site: bool) -> String:
 	if best != "": placed[best] = int(placed.get(best, 0)) + 1
 	return best
 
+## Keep the actual comparison behind a society allocation for the person's sheet. The
+## dictionary is plain saved state; values are the weights, productivity, taste and risk
+## used at the moment the choice was made, not recomputed from today's prices.
+func record_choice(u: E.Unit, w: Dictionary, winner: String, skip := {}) -> void:
+	var ts := taste(u)
+	var f := earn_factor(u)
+	var top_value := 0.0
+	for c in w:
+		if skip.has(c) or float(w[c]) * productivity(u, c) <= float(S["work"]["min_weight"]): continue
+		if c == "art" and not sim.folk.can_art(u): continue
+		if c == "heal" and u.lv("lore") < int(sim.hz.C["sickness"]["recover"]["healer_lore"]): continue
+		top_value = maxf(top_value, float(w[c]) * productivity(u, c))
+	var rows: Array = []
+	for c in w:
+		if skip.has(c) or float(w[c]) * productivity(u, c) <= float(S["work"]["min_weight"]): continue
+		if c == "art" and not sim.folk.can_art(u): continue
+		if c == "heal" and u.lv("lore") < int(sim.hz.C["sickness"]["recover"]["healer_lore"]): continue
+		var price := float(w[c])
+		var prod := productivity(u, c)
+		var risk := risk_cost(u, c)
+		var terms := f * price * prod
+		var utility := (terms - risk) / maxf(0.001, top_value) + float(S["households"]["taste_scale"]) * float(ts.get(c, 0.0))
+		if terms <= risk or utility <= float(S["households"]["leisure"]): continue
+		rows.append({"choice": c, "weight": price, "productivity": prod, "taste": float(ts.get(c, 0.0)), "risk": risk, "value": utility})
+	rows.sort_custom(func(a, b): return float(a["value"]) > float(b["value"]) or (float(a["value"]) == float(b["value"]) and str(a["choice"]) < str(b["choice"])))
+	var chosen: Dictionary = {}
+	var runner: Dictionary = {}
+	var top: Array = []
+	for row in rows:
+		if row["choice"] == winner: chosen = row
+		elif runner.is_empty() or float(row["value"]) > float(runner["value"]): runner = row
+		if top.size() < 3: top.append(row)
+	if not chosen.is_empty() and not chosen in top: top.append(chosen)
+	var margin := float(chosen.get("value", 0.0)) - float(runner.get("value", 0.0))
+	u.work_reason = {"choice": winner, "alternatives": top, "runner_up": str(runner.get("choice", "")), "runner_value": float(runner.get("value", 0.0)), "margin": margin, "day": sim.day()}
+
 ## Send u to the work their hand is worth most at (the one rule), or, if it can't be done (no
 ## field place, nothing of it within a safe walk), the next best by the same rule, counted
 ## before the next hand; false when nothing worth a hand can be done (rest). The Steward's and
@@ -1314,6 +1431,7 @@ func place(u: E.Unit, unbuilt) -> bool:
 		if choice == trade_choice(u) and sim.careers.on: ok = sim.careers.go_work(u) # (their own trade, by its own verb)
 		if not ok: ok = sim.set_to_work(u, "lore" if choice == "rites" else choice, unbuilt, false)
 		if ok:
+			record_choice(u, w, choice, skip)
 			placed[choice] = int(placed.get(choice, 0)) + 1
 			return true
 		skip[choice] = true # (can't be done now: the next best)
@@ -1331,6 +1449,7 @@ func trade_pays(u: E.Unit) -> bool:
 func round_start(dt: float) -> void:
 	_hand_out()
 	_trade_prices(dt)
+	_record_trend()
 	_pay(dt)
 	placed.clear()
 	var h := hands_now()
@@ -2232,4 +2351,4 @@ func summary() -> Dictionary:
 		"households": {"keep": keep_now(), "civic": civic_now(), "public_purse": public_purse, "purses": _purses_total(), "gini": gini(), "gini_per_head": gini_per_head(), "families": sim.fam.households().size(), "wage": wage(),
 			"homes_owned": sim.structures.filter(func(x): return x.household >= 0 and x.built and sim.ours(x)).size(), "goods": _goods_summary(), "apprentices": patrons.size(), "standing": _standing_counts()},
 		"coverage": {"comfort": comfort_coverage(), "spirit": spirit_coverage(), "order": order_coverage(), "safety": safety_coverage(), "tools": coverage_of("tools"), "cloth": coverage_of("cloth")},
-		"food_security": food_security()}
+		"food_security": food_security(), "walk_share": walk_share(), "trend": trend_summary()}

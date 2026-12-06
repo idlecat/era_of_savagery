@@ -194,6 +194,9 @@ fingerprints untouched (except where it saves a new field, A1).
 the risk of outside work — is no experiment: risk has been a cost of every choice since
 households stage 2, and §14.26 measured the carvers with it priced and found "Risk was not
 the reason".)
+
+**D10 pilot (2026-12-05):** two matched seeds (47–48), 12 days on The Ford, policies steward/hoarder/feaster, normal challenge. The birth projection reduced mean births from 3.5→1.0 for the Steward and 6.0→1.0 for the hoarder; feaster changed 1.0→0.5. Mean end food changed 47→68, 67→94 and 52→30 respectively. Mean minimum stores (in days of eating) changed 0.00→0.00, 0.56→0.85 and 0.01→0.00. The art-hands control left births at 2.5, 6.5 and 1.0, with minimum stores 0.07, 0.46 and 0.01 days. Famine incidence was unchanged: 50% of Steward runs, 0% for the other policies, in all three modes. This supports the mechanism — the projection prevents births spending stores assumed secure — but two seeds are too few to establish a balance improvement; it did not reduce famine in this pilot. D10 stays open pending a larger run and the designer's choice.
+
 - **Rejected for the game, kept for the calculator: an endogenous horizon forecast.** Both
   reviews first proposed counting in the horizon's supply the hands the allocation *would*
   switch to food — a less alarmist forecast. It is withdrawn: a more optimistic horizon
@@ -415,33 +418,68 @@ need them — reachable.
 
 ## 8. Measurement — the goal's own test (VISION.md §4)
 
-- **M1. Test the institutions claim at the size where it lives.** "Order past face-to-face
-  size" is n/a because no 30-day CI game reaches 150. Add a seeded "village of ~160, no
-  institutions" scenario to the emergence suite, so the project's headline mechanism is
-  actually checked in CI.
+- **M1. Test the institutions claim at the size where it lives.** `--emergence` now adds a
+  seed-matched six-day village fixture: 160 people on The Ford, a Steward as at the village
+  level, and the order rule's institution conditions disabled as in `society_calc.gd
+  --no-institutions`. Beds and food storage scale to the cohort so the measured order share
+  survives the fixture setup. The two-seed pilot (47–48) measured order work at 0% below 50
+  people and 5–6% past 150 (12 daily observations in each range); the fact now holds in the
+  pilot. The CI emergence command already invokes this path. This is a check of the game's
+  allocation at that scale, not a balance calibration; more seeds are needed for the latter.
 - **M2. Measure the loops society.md §11 promises.** Cheap detectors over the daily samples:
   **overshoot** (a population peak then a ≥15% fall with no disaster), **the poverty trap**
   (food and health coverage falling together across a season), **knowledge fragility**
   (oral-loss events, meaningful once C1 supplies deaths), **elite capture** (the share of
   offices held by one family over time — a new structure measure for the divergence report),
   and **the walk's share of work time, by level** (1.8: without it, E.1's promise and the
-  roads', granaries' and oxen's are unverifiable).
+  roads', granaries' and oxen's are unverifiable). The emergence report now measures the
+  15% population fall from a running peak when no later flood or declared disaster is recorded,
+  and counts seasons where food and health coverage both decline between the first and last
+  daily samples. It also prints walking share by the home settlement's society level. The
+  divergence structure now includes the mean largest-household share of occupied offices in
+  the second half of each game. These are descriptive measures; oral-loss remains open pending
+  D5 and its follow-up design.
 - **M3. Raids: measure the pressure, not the outcome.** Count the bands `raid_plan()`
   considered — size and value weighed, the deterred included — against our wealth: attempts
   should rise with wealth while realized raids fall with defence. A sharper, correct stylized
-  fact in place of the −0.30 that reads deterrence as failure.
-- **M4. The food-share fact needs longer games.** Run it on 60–90-day games or condition it on
-  reaching the next level; at 30 days it will always fail.
+  fact in place of the −0.30 that reads deterrence as failure. The emergence report now counts
+  every candidate band and its net value, including plans whose best band is deterred; it also
+  reports profitable plans, launches and clan-days with theft or torching, with daily
+  within-game correlations against wealth and safety coverage. An eight-day warlike smoke run
+  (seed 1) counted one profitable plan across four candidate bands and one launch, with no
+  theft or torching; that is too sparse to judge the correlations.
+- **M4. The food-share fact needs longer games.** The emergence report now judges the food-share
+  correlation only in games whose home settlement advances to a higher society level; games
+  that stay at their starting level are n/a. Use 60–90-day runs for enough observations and to
+  check whether the conditional fact holds beyond a short pilot.
 - **M5. The done test as the headline.** "A city reached in play, storyteller off, by policies
-  and dilemmas alone" — a 400-day seeded run. Once M1–M4 land, that long-run game is the CI
-  metric worth protecting. The growth frame: at ~1 person a day a city is 300+ days out —
-  fine for a campaign *if* the middle game is rich (tracks A, D, F are what make it rich);
-  births are the lever, D1 the frame.
-- **M6. Measure the middle game's fun, not only the band's.** All G1/naturalness/pause
-  measures run 8–12-day band games; the households era, where most of the newer systems live,
-  is measured only by pacing runs. Add dilemma and pause cadence per hour at town scale (does
-  the state-dilemma set stack into a pause wall at 150+?), naturalness bands at 300+, the
-  dilemma-firing report (A6), and time-to-town as a headline.
+  and dilemmas alone" — a 400-day seeded run. `metrics.gd` now records the first day the home
+  settlement reaches Town and City. The first full pilot (The Ford, seed 1, `households`,
+  storyteller off) reached Town on day 212 but not City; it ended with 255 living people and
+  60 departures. Two further 400-day runs (storyteller off, The Ford) also reached Town but
+  not City: `households` seed 2 reached it on day 160 and ended with 349 living people after 60
+  departures; `commons` seed 1 reached it on day 166 and ended with 255 people. Both had famine.
+  A fourth run, `hoarder` seed 2, reached Town on day 186 and ended with 270 people after 60
+  departures and 15 deaths; it had famine, 320 births, and 12 empty-store hours. Its policy
+  sealed 88 `seek` contracts (11 interrupted); with storyteller off, `seek` remains allowed
+  because only research and war contracts belong to the storyteller. A fifth run, `steward`
+  seed 2, reached Town on day 130 and ended with 532 living people, 16 deaths and no departures;
+  it had famine, 144 empty-store hours, and 13 settle contracts (12 interrupted). It did not
+  reach City. The 532 figure includes all settlements, while City is gated on the home settlement
+  reaching 500 people, 480 beds, a temple or grand altar, a stone wall, a trading post and 3,000
+  food storage. The metrics report does not show which home-settlement gates remain unmet; add
+  that breakdown before the next expensive run. None of the five tested runs reached City, and
+  this sample is still too small to establish the full policy/seed range. The growth frame: at ~1
+  person a day a city is 300+ days out — fine
+  for a campaign *if* the middle game is rich (tracks A, D, F are what make it rich); births are
+  the lever, D1 the frame.
+- **M6. Measure the middle game's fun, not only the band's.** `--emergence` now reports
+  dilemma IDs and dilemma/pause cadence from its 160-person village fixture, naturalness bands
+  from a 320-person cohort (reported only when daily samples stay at 300+), and the normal
+  runs' time-to-town and City rates. The one-day smoke run (seed 47) measured 0.29 dilemmas/h
+  and 1.38 pauses/h at 160; at 320 it measured walk 0.55, empty-handed walk 0.28, switches
+  0.02, stuck 0.00, night-up 0.04 and leftover kills 0.00. Those one-day values exercise the
+  report path; longer town runs are needed to assess cadence and naturalness.
 
 ---
 
@@ -467,11 +505,40 @@ model change), the other the broken prices (the pillar's own rule). They don't c
 the same hands, and the readable game is also the instrument that makes every later change
 checkable by eye, so both start at once:
 
-1. **The readable game (A1–A4) and the dilemma-firing report (A6).** Presentation only;
-   replay fingerprints unchanged apart from A1's saved reason. Serves the readable test
-   directly, and A6 tells us which dormant content each later step wakes.
-2. **The art-price experiment (D10, B2)** in parallel — a metrics experiment on the births
-   gate, not a feature.
+1. **First tranche — make the society legible and instrument it (A1–A4, A6).** Sequence
+   the work by its data dependencies:
+   - Add A6's per-run dilemma-ID counts from `sim.event_fired` and report pooled counts by
+     policy under `--emergence`; preserve the existing total/cadence semantics, checking
+     their relationship before changing the counter.
+   - Add A1's saved `E.Unit.work_reason`, recording the chosen job and its scoring inputs,
+     runner-up and margin only after assignment succeeds. Keep scoring and random draw order
+     untouched; explain when a soft draw selects a non-top-scoring job. Show the result on the
+     person sheet.
+   - Build A2's Society panel from `sim.soc.summary()`. Before drawing sparklines, add a
+     bounded history source for coverage and prices and expose the measured walk share; the
+     current summary only has current values. Use the existing Families/Settlements modal
+     patterns and pause restoration.
+   - Add A3's binding constraint to the regular HUD refresh. For multiple settlements, show
+     the constraint for the settlement the player is viewing/has selected; define a fallback
+     for when none is selected.
+   - Add A4's family timeline from `E.Family.history`, then link to it from `_family_line()`.
+     Add chronicle entries only after defining how a log line is associated with a family;
+     current family records have IDs but no chronicle association.
+
+   Verify A1's save/load display, A2's bounded history and walk measure, A3's settlement
+   selection, and A4's links with focused checks. Presentation should leave replay fingerprints
+   unchanged except for A1's saved field; A6 adds reporting only.
+2. **Run the art-price experiment (D10, B2)** with the three `tools/metrics.gd --art-price`
+   modes: `baseline`, `birth_projection` and `art_hands_control`. Use the same policies and
+   seeds for each mode; report births, end children, ending and minimum stores, and famine.
+   `birth_projection` estimates births once from the baseline food-security gate, the current
+   grown count and mood, the seasonal birth rate, and bed crowding as projected births use
+   room. Each projected birth spends its configured food cost on its birth day; its food demand
+   is counted from then on (half a day on the birth day, a full day on later horizon days).
+   The forecast is deliberately non-iterative: projected births do not feed back into the
+   security value used to estimate later births. `art_hands_control` alone adds current art
+   hands' expected output to comfort coverage. These are measurement modes, not default game
+   rules; D10's later decision whether to keep either change remains open.
 3. **Decide D5**, then C1 (one parameter and a chronicle line) and C2. This decides whether
    succession, oral loss, inheritance, rank trials and the sagas ever fire at all.
 4. **The flows fix (B1)** — the prerequisite of every class-forming rule.

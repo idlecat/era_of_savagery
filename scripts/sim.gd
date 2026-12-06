@@ -1280,7 +1280,9 @@ func _step_move_raw(e, dt: float, spd: float) -> bool:
 			if walls.crossing(e.pos, q, e) != null:
 				walls.stuck(e)
 				return false
-			if e is E.Unit: e.walked += minf(dd, st) * (1.5 if e.carry_amt > 0 else 1.0)
+			if e is E.Unit:
+				e.walked += minf(dd, st) * (1.5 if e.carry_amt > 0 else 1.0)
+				soc.note_walk_time(e, dt * minf(dd, st) / maxf(st, 1e-6))
 			e.pos = q
 			return false
 	var wet: bool = e is E.Unit and nat.flooded(e.pos) # (caught by the spring flood)
@@ -1293,6 +1295,7 @@ func _step_move_raw(e, dt: float, spd: float) -> bool:
 		var q: Vector2 = out if od <= step else e.pos + (out - e.pos) / od * step
 		if not D.is_water(q) and not (by_wall and walls.crossing(e.pos, q, e) != null):
 			e.walked += minf(od, step)
+			soc.note_walk_time(e, dt * minf(od, step) / maxf(step, 1e-6))
 			e.pos = q
 			return false
 	if d <= step:
@@ -1303,7 +1306,9 @@ func _step_move_raw(e, dt: float, spd: float) -> bool:
 		if by_wall and walls.crossing(e.pos, wp, e) != null:
 			walls.stuck(e)
 			return false
-		if e is E.Unit: e.walked += d * (1.5 if e.carry_amt > 0 else 1.0)
+		if e is E.Unit:
+			e.walked += d * (1.5 if e.carry_amt > 0 else 1.0)
+			soc.note_walk_time(e, dt * d / maxf(step, 1e-6))
 		e.pos = wp
 		e.path.pop_front()
 		return e.path.is_empty()
@@ -1317,7 +1322,9 @@ func _step_move_raw(e, dt: float, spd: float) -> bool:
 	if by_wall and walls.crossing(e.pos, np, e) != null:
 		walls.stuck(e)
 		return false
-	if e is E.Unit: e.walked += step * (1.5 if e.carry_amt > 0 else 1.0) # a load is heavier going
+	if e is E.Unit:
+		e.walked += step * (1.5 if e.carry_amt > 0 else 1.0) # a load is heavier going
+		soc.note_walk_time(e, dt)
 	e.pos = np
 	if e is E.Unit and wear_w > 0:
 		var wi := clampi(int(np.x / WEAR_CELL), 0, wear_w - 1) + clampi(int(np.y / WEAR_CELL), 0, wear_h - 1) * wear_w
@@ -1530,6 +1537,7 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 	if u.job.is_empty():
 		unit_idle(u, dt)
 		return
+	soc.note_work_time(u, dt)
 	var j := u.job
 	if j.has("shift_end") and time >= float(j["shift_end"]) and u.resume_job.is_empty(): # (the stint is done: back to the pool, to be given what is needed now)
 		if j["type"] == "gather" and u.carry_amt > 0: j["last_load"] = true # (home with the load first)

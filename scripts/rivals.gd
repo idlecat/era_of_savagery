@@ -12,6 +12,10 @@
 ## and slip back home; the bloodier the feud, the bigger and more frequent the raids.
 extends RefCounted
 
+signal raid_plan_evaluated(clan_id: String, candidates: Array, best: Dictionary)
+signal raid_launched(clan_id: String, size: int)
+signal raid_succeeded(clan_id: String, amount: float, torched: bool)
+
 const D = preload("res://scripts/data.gd")
 const E = preload("res://scripts/entities.gd")
 
@@ -388,15 +392,18 @@ func steal(p: E.Predator) -> void:
 	var ct: Dictionary = C["theft"]
 	var aim = sim.struct_by_id(p.aim_id) if p.aim_id >= 0 else null
 	var of: Dictionary = C["raids"].get("outside_first", {})
+	var torched := false
 	if aim and aim.built and aim.type in of.get("torch", []): # (a field outside the wall: put to the torch)
 		sim.nat.set_alight(aim, float(of["torch_left"]), _txt(of["torch_alert"], clans[p.clan], {"what": tr(D.STRUCTURES[aim.type]["name"])}))
 		note(p.clan, "torched")
+		torched = true
 	var amount: float = minf(sim.stock["food"], Config.rand_in(ct["food"]))
 	sim.stock["food"] -= amount
 	sim.note_food("out", "raided", amount)
 	p.loot = true
 	p.carry += amount
 	p.fleeing = true
+	if amount > 0.0 or torched: raid_succeeded.emit(p.clan, amount, torched)
 	sim.popup(p.pos + Vector2(0, -30), tr(ct["popup"]) % roundi(amount), Color("#ff8a7a"), true)
 	if sim.flags.get("theft_alert_" + p.clan, -1) != sim.day():
 		sim.flags["theft_alert_" + p.clan] = sim.day()
@@ -589,6 +596,7 @@ func launch_raid(c: Dictionary, size := 0, p_win := 1.0) -> void:
 	if size <= 0: size = band_size(c)
 	size = mini(size, band_size(c))
 	if size < 1: return
+	raid_launched.emit(str(c["id"]), size)
 	if feud_id() == c["id"]: c["raid_live"] = true
 	var target: Vector2 = D.VILLAGE
 	var outposts: Array = sim.contracts.list.filter(func(k): return k.kind == "settle" and sim.contracts.is_running(k))
@@ -1414,7 +1422,10 @@ func raid_plan(c: Dictionary) -> Dictionary:
 	var sc: Dictionary = C["society"]
 	var most := band_size(c)
 	var best := {"band": 0, "p_win": 0.0, "net": 0.0, "loot": 0.0, "loss": 0.0, "force": 0.0}
-	if most < 1: return best
+	var candidates: Array = []
+	if most < 1:
+		raid_plan_evaluated.emit(str(c["id"]), candidates, best)
+		return best
 	var band := _band_of(c, most)
 	var at: Vector2 = D.VILLAGE
 	var pool: Array = sim.living().filter(func(u): return sim.threat.able(u) and u.pos.distance_to(at) < float(sc["defence_r"]))
@@ -1429,7 +1440,9 @@ func raid_plan(c: Dictionary) -> Dictionary:
 		var loot := minf(float(k) * float(sc["carry"]), stores) * p
 		var loss := float(k) * (1.0 - p) * float(sc["fall"]) * float(sc["life"])
 		var net := loot * worth - loss
+		candidates.append({"band": k, "p_win": p, "net": net, "loot": loot, "loss": loss})
 		if net > float(best["net"]): best = {"band": k, "p_win": p, "net": net, "loot": loot, "loss": loss}
+	raid_plan_evaluated.emit(str(c["id"]), candidates, best)
 	return best
 
 ## n of clan c's warriors as they would march (not in the world): for threat.gd's reckoning.

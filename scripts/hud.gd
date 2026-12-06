@@ -12,6 +12,7 @@ var world
 var llm
 
 var top_stats: RichTextLabel
+var binding_text: RichTextLabel
 var top_title: Label
 var bbcode_tag := RegEx.create_from_string("\\[[^\\]]*\\]") # strips bbcode to measure text
 var pause_btn: Button
@@ -466,6 +467,7 @@ func _build_top(root: Control) -> void:
 	h.add_child(_button("Legacy", _open_legacy, "The paths to victory: conquest, unity, wisdom and the city"))
 	h.add_child(_button("Settlements", open_settlements, "Our camp, villages, towns and city: their people, beds and what each still needs"))
 	h.add_child(_button("Families", open_families, "The tribe's houses: who speaks for each, how many they are, what they own, and which branched from which"))
+	h.add_child(_button("Society", open_society, "The invisible hand: current prices, coverage and the work they reward"))
 	h.add_child(_button("Achievements", open_achievements, "The tribe's inventions and everything it did first"))
 	if sim.cult.on(): h.add_child(_button("Heritage", open_heritage, "Your people's history and legends: tools, foods, people, happenings and folk tales"))
 	h.add_child(_button("LLM Settings", _open_settings))
@@ -489,6 +491,10 @@ func _build_left(root: Control) -> void:
 	p.add_child(v)
 	left_title = _header("TRIBE")
 	v.add_child(left_title)
+	binding_text = _rich(0, false)
+	binding_text.custom_minimum_size.y = 28
+	binding_text.scroll_active = false
+	v.add_child(binding_text)
 	roster_bar = HBoxContainer.new()
 	v.add_child(roster_bar)
 	var grp := ButtonGroup.new()
@@ -797,6 +803,23 @@ func _process_body(delta: float) -> void:
 	sim.release_lists()
 
 func _refresh_top() -> void:
+	var places: Array = sim.places_summary()
+	var binding := ""
+	var focus := D.VILLAGE
+	var selected: Array = world.selected_units()
+	if not selected.is_empty(): focus = selected[0].pos
+	else:
+		var picked = sim.struct_by_id(world.selected_struct)
+		if picked != null: focus = picked.pos
+	var place = null
+	var nearest := INF
+	for p in places:
+		var at := Vector2(float(p["at"][0]), float(p["at"][1]))
+		var dist := at.distance_squared_to(focus)
+		if dist < nearest: nearest = dist; place = p
+	if place != null and str(place.get("binds", "")) != "":
+		binding = tr("Held back: %s") % [tr(place["name"]) + " — " + tr(place["binds"])]
+	binding_text.text = "[color=#ffd36b]%s[/color]" % (binding if binding != "" else tr("No binding constraint reported"))
 	var phase := tr("Night") if sim.night_amt > 0.5 and sim.nat.eclipse_t < 0 else (tr("Dusk") if sim.is_day_part("dusk") else tr("Day"))
 	if sim.night_ff(): phase = "[color=#a8c8ff]%s[/color]" % tr("Night, all asleep")
 	if sim.hz.on():
@@ -807,7 +830,7 @@ func _refresh_top() -> void:
 	top_stats.text = tr("[color=#ffd36b]Day %d[/color] %s · [color=#e6c890]%s[/color]\n[color=%s]Food %d/%d[/color]   [color=#d8b483]Wood %d[/color]   [color=#c8c8d0]Stone %d[/color]   [color=#c8a8ff]Lore %d[/color]   Pop %d/%d   [color=#ffb0e0]Devotion %d%%[/color]   [color=#b6f28a]Explored %d%%[/color]   [color=#9fd0ff]LLM calls: %d[/color]") % [
 		sim.day(), phase, tr(D.ERA_NAMES[sim.evo.era]), "#ff6b6b" if sim.stock["food"] > sim.food_cap() else "#f0a07a", sim.stock["food"], sim.food_cap(), sim.stock["wood"], sim.stock["stone"], sim.stock["lore"], sim.living().size(), sim.pop_cap(),
 		sim.devotion, sim.explored_pct(), sim.llm_calls]
-	top_stats.tooltip_text = tr("LLM node: %s") % llm.label() + "\n" + tr("Mood: %s (%d). Work goes %d%% faster or slower with it. Festivals, art, painted homes and treasures lift it; hunger, sickness and deaths lower it.") % [sim.folk.mood_word(), roundi(sim.folk.mood), roundi(absf(sim.folk.work_mult() - 1.0) * 100)] + "\n" + tr("Food %d of %d storage: the village holds %d, each Granary %d more. Food over the limit rots fast.") % [sim.stock["food"], sim.food_cap(), sim.FOOD_STORE_BASE, int(D.STRUCTURES["granary"].get("store", 0))] + _places_tip()
+	top_stats.tooltip_text = tr("LLM node: %s") % llm.label() + "\n" + tr("Mood: %s (%d). Work goes %d%% faster or slower with it. Festivals, art, painted homes and treasures lift it; hunger, sickness and deaths lower it.") % [sim.folk.mood_word(), roundi(sim.folk.mood), roundi(absf(sim.folk.work_mult() - 1.0) * 100)] + "\n" + tr("Food %d of %d storage: the village holds %d, each Granary %d more. Food over the limit rots fast.") % [sim.stock["food"], sim.food_cap(), sim.FOOD_STORE_BASE, int(D.STRUCTURES["granary"].get("store", 0))] + _places_tip(places)
 	var extra: Array = [] # stocks that exist once their find is known
 	var mc: String = "#b6f28a" if sim.folk.mood >= 60 else ("#ffd36b" if sim.folk.mood >= 40 else "#ff8a7a")
 	extra.append("[color=%s]%s[/color]" % [mc, tr("Mood %d") % roundi(sim.folk.mood)])
@@ -1134,6 +1157,7 @@ func _refresh_left_content() -> void:
 	s += tr("HP %d/%d   Hunger %d%%\nATK %.1f   DEF %.1f   SPD %.2f   Kills %d\n") % [u.hp, u.max_hp, u.hunger, sim.unit_atk(u), sim.unit_def(u), u.spd, u.kills]
 	s += tr("[color=#b8a888]Now:[/color] %s\n") % I.act(u.act)
 	s += _family_line(u)
+	if not u.work_reason.is_empty(): s += _work_reason_line(u)
 	if sim.life.on and not u.dead:
 		s += tr("Spirits: %s (%d)   Weariness %d%%\n") % [sim.life.mood_word(u), roundi(u.morale), roundi(u.fatigue)]
 		var names := func(list: Array) -> String: return ", ".join(list.map(func(o): return _name_link(o.id, tr(o.name))))
@@ -1362,10 +1386,17 @@ func _link_names(e: Dictionary) -> String:
 func _name_link(id: int, name: String) -> String:
 	return "[url=u%d][color=#ffe6a8]%s[/color][/url]" % [id, name]
 
+## A household name links to its timeline in the Families panel.
+func _family_link(id: int, name: String) -> String:
+	return "[url=f%d][color=#ffe6a8]%s[/color][/url]" % [id, name]
+
 ## Clicking a name in the chronicle, the contracts, a character sheet or a building panel: select
 ## that person and look at them (the dead are only looked at: where they fell, their grave).
 func _on_log_link(meta) -> void:
 	var m := str(meta)
+	if m.begins_with("f"):
+		open_families(int(m.substr(1)))
+		return
 	if not m.begins_with("u"): return
 	var u = sim.unit_by_id(int(m.substr(1)))
 	if u == null: return
@@ -1413,11 +1444,22 @@ func _selected_building():
 	if s == null: world.selected_struct = -1
 	return s
 
+## The last society allocation, retained from the moment the person chose it.
+func _work_reason_line(u) -> String:
+	var d: Dictionary = u.work_reason
+	var alternatives: Array = d.get("alternatives", [])
+	if alternatives.is_empty(): return ""
+	var out := tr("[color=#b8a888]Why this work (Day %d):[/color] %s · margin %+.2f") % [int(d.get("day", 0)), tr(str(d.get("choice", "")).capitalize()), float(d.get("margin", 0.0))]
+	for row in alternatives:
+		out += "\n  " + tr("%s · price %.1f × skill %.2f · taste %+.2f · risk %.2f · value %.2f") % [tr(str(row["choice"]).capitalize()), float(row["weight"]), float(row["productivity"]), float(row["taste"]), float(row["risk"]), float(row["value"])]
+	out += "\n"
+	return out
+
 ## A person's family on their sheet: the house, its colour, how many live, who speaks for it, and
 ## the house it branched from.
 func _family_line(u) -> String:
 	var f = sim.fam.of(u)
-	var t := tr("[color=#b8a888]Family:[/color] [color=#%s]■[/color] the house of %s") % [Color(f.color).to_html(false), _name_link(f.founder_id, tr(f.name))]
+	var t := tr("[color=#b8a888]Family:[/color] [color=#%s]■[/color] the house of %s") % [Color(f.color).to_html(false), _family_link(f.id, tr(f.name))]
 	var ms: Array = sim.fam.living_members(f)
 	var h = sim.fam.head(f)
 	if ms.size() > 1 and h == u: t += tr(" · %d living, and they speak for it") % ms.size()
@@ -2827,7 +2869,7 @@ func open_settlements() -> void:
 
 ## The tribe's families (fam.ranked()): the largest first, each with its colour, who speaks for
 ## it, its members, purse and homes, and the house it branched from; Show looks at its head.
-func open_families() -> void:
+func open_families(focus_id := -1) -> void:
 	var was_paused: bool = sim.paused
 	sim.paused = true
 	var sm: Dictionary = sim.fam.summary(1)
@@ -2839,6 +2881,7 @@ func open_families() -> void:
 	v.add_child(head)
 	const SHOWN := 40
 	var fs: Array = sim.fam.ranked()
+	if focus_id >= 0: fs.sort_custom(func(a, b): return a.id == focus_id or (b.id != focus_id and a.id < b.id))
 	for f in fs.slice(0, SHOWN):
 		var r: Dictionary = sim.fam.row_of(f)
 		var row := HBoxContainer.new()
@@ -2853,6 +2896,8 @@ func open_families() -> void:
 		var al: Array = (r["allies"] as Array).map(func(id): return tr(sim.fam.by_id(int(id)).name))
 		if not al.is_empty(): more.append(tr("allied with %s") % ", ".join(al.slice(0, 3)))
 		if not more.is_empty(): line += "\n[color=#a89878]" + ", ".join(more) + "[/color]"
+		var history := _family_history(f)
+		if history != "": line += "\n[color=#8a7a60]" + history + "[/color]"
 		t.text = line
 		row.add_child(t)
 		var hid: int = int(r["head_id"])
@@ -2860,6 +2905,79 @@ func open_families() -> void:
 		v.add_child(row)
 	if fs.size() > SHOWN: v.add_child(_label(tr("…and %d smaller houses.") % (fs.size() - SHOWN), 13, Color("#8a7a60")))
 	v.add_child(_closer(_button("Close", func(): _close_modal(); sim.paused = was_paused)))
+
+## The remembered events of a household, in time order (families.gd history).
+func _family_history(f) -> String:
+	var events: Array = f.history.duplicate()
+	events.sort_custom(func(a, b): return float(a.get("t", 0.0)) < float(b.get("t", 0.0)))
+	var lines: Array = []
+	if events.is_empty() and f.parent_family < 0:
+		lines.append(tr("Day %d: %s") % [roundi(f.founded_t / D.DAY_LEN), tr("founded")])
+	for e in events:
+		var day := roundi(float(e.get("t", 0.0)) / D.DAY_LEN)
+		var what := str(e.get("what", ""))
+		var who = sim.unit_by_id(int(e.get("who", -1)))
+		var subject := tr(who.name) if who != null else tr(f.name)
+		var text := ""
+		match what:
+			"founded": text = tr("founded")
+			"split": text = tr("branched")
+			"head": text = tr("became head: %s") % subject
+			"joined": text = tr("joined: %s") % subject
+			"inherited": text = tr("inherited a purse")
+			"ended": text = tr("house ended")
+			"married":
+				var spouse = sim.unit_by_id(int(e.get("to", -1)))
+				text = tr("married %s") % (tr(spouse.name) if spouse != null else tr("someone"))
+		if text != "": lines.append(tr("Day %d: %s") % [day, text])
+	return " · ".join(lines.slice(maxi(0, lines.size() - 4), lines.size()))
+
+## A compact Society panel: current prices, coverage and last-round allocation weights.
+func open_society() -> void:
+	var was_paused: bool = sim.paused
+	sim.paused = true
+	var data: Dictionary = sim.soc.summary()
+	var trends: Array = data["trend"]
+	var v := _open_modal(tr("SOCIETY · Day %d") % sim.day(), 760)
+	var info := _rich(0, true)
+	info.text = tr("Level %s · standard %.2f · wealth %.0f · output %.1f per person-day") % [tr(str(data["level"]).capitalize()), float(data["standard"]), float(data["wealth"]), float(data["output_per_head"])]
+	var walk: float = float(data["walk_share"])
+	info.text += "\n" + tr("Walking is %s of working time") % (tr("not measured yet") if walk < 0.0 else "%d%%" % roundi(walk * 100.0))
+	var hh: Dictionary = data["households"]
+	info.text += "\n" + tr("Keep %d%% · civic %d%% · public purse %.0f · family Gini %.2f") % [roundi(float(hh["keep"]) * 100.0), roundi(float(hh["civic"]) * 100.0), float(hh["public_purse"]), float(hh["gini"])]
+	v.add_child(info)
+	v.add_child(_header(tr("NEEDS · coverage and price")))
+	var shortfalls: Dictionary = data["shortfalls"]
+	var weights: Dictionary = data["weights"]
+	var needs := [["food", "food"], ["warmth", "wood"], ["shelter", "build"], ["health", "heal"], ["safety", "train"], ["order", "order"], ["knowledge", "lore"], ["spirit", "rites"], ["comfort", "art"], ["labour", "tools"]]
+	for pair in needs:
+		var need: String = pair[0]
+		var choice: String = pair[1]
+		var coverage := clampf(1.0 - float(shortfalls.get(need, 1.0)), 0.0, 1.0)
+		var value := float(weights.get(choice, 0.0))
+		var row := _rich(0, true)
+		row.text = tr("%s · coverage %d%% %s · work value %.2f %s") % [tr(need.capitalize()), roundi(coverage * 100.0), _trend_spark(trends, "coverage", need), value, _trend_spark(trends, "weights", choice)]
+		v.add_child(row)
+	v.add_child(_closer(_button("Close", func(): _close_modal(); sim.paused = was_paused)))
+
+## Render a bounded daily history as a compact sparkline; missing samples are omitted.
+func _trend_spark(rows: Array, section: String, key: String) -> String:
+	var vals: Array = []
+	for row in rows.slice(maxi(0, rows.size() - 12), rows.size()):
+		var group: Dictionary = row.get(section, {})
+		if group.has(key): vals.append(float(group[key]))
+	if vals.is_empty(): return ""
+	var lo := INF
+	var hi := -INF
+	for x in vals:
+		lo = minf(lo, float(x))
+		hi = maxf(hi, float(x))
+	var bars := ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"]
+	var out := ""
+	for x in vals:
+		var i := 3 if hi <= lo else clampi(roundi((float(x) - lo) / (hi - lo) * 7.0), 0, 7)
+		out += bars[i]
+	return out
 
 const FEAT_KINDS := {"invention": ["Invention", "#9ff0c8"], "wisdom": ["Wisdom", "#c8a8ff"], "find": ["Find", "#ffd36b"],
 	"landmark": ["Landmark", "#ffe6a8"], "contact": ["Clan", "#9fd0ff"], "tradition": ["Tradition", "#ffd6a0"],
@@ -3181,9 +3299,9 @@ func set_auto(b: bool) -> void:
 	toast(tr(str(sim.auto.C["texts"]["on" if b else "off"])))
 
 ## The settlements for the top bar's tooltip: name, tier, people and beds, and what the next tier needs.
-func _places_tip() -> String:
+func _places_tip(places: Array) -> String:
 	var out := ""
-	for p in sim.places_summary():
+	for p in places:
 		out += "\n" + tr("%s (%s): %d people, %d beds") % [p["name"], p["tier"], p["people"], p["beds"]]
 		if p["next"] != "": out += " — " + tr("a %s needs %s") % [p["next"], ", ".join(p["lacks"])]
 	return out
