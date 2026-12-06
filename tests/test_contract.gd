@@ -2519,7 +2519,7 @@ func test_layout() -> void:
 		elif sim.built_of("granary").is_empty():
 			want = "granary"
 			near = "farm_plot"
-		elif sim.pop_cap() < 70: want = "longhouse"
+		elif sim.pop_cap() < 150: want = "longhouse"
 		else: break
 		var how: String = imp.placing(want, D.VILLAGE)
 		var p: Vector2 = imp.spot(want, near)
@@ -2528,7 +2528,7 @@ func test_layout() -> void:
 		placed.append([want, p, how])
 		sim.tier_t = 0.0
 		sim.tick(0.05)
-	check(sim.pop_cap() >= 70, "room was found for all of them (beds %d)" % sim.pop_cap())
+	check(sim.pop_cap() >= 150, "room was found for all of them (beds %d)" % sim.pop_cap())
 	var wedge: float = imp.fields_dir(D.VILLAGE)
 	var half := deg_to_rad(float(lay["fields"]["half_angle"]))
 	var in_wedge := func(p: Vector2) -> bool: return absf(angle_difference(wedge, (p - D.VILLAGE).angle())) < half
@@ -2550,6 +2550,12 @@ func test_layout() -> void:
 		for j in range(i + 1, placed.size()):
 			if placed[i][1].distance_to(placed[j][1]) < D.STRUCTURES[placed[i][0]]["r"] + D.STRUCTURES[placed[j][0]]["r"]: clash = true
 	check(not clash, "no two buildings overlap")
+	var yard := float(sim.soc.LOOKS["yard"]["dist"]) + 4.0 # (a home's yard props stand this far beyond its radius)
+	var cramped := 0
+	for i in halls.size():
+		for j in range(i + 1, halls.size()):
+			if halls[i][1].distance_to(halls[j][1]) < 2.0 * (float(D.STRUCTURES["longhouse"]["r"]) + yard): cramped += 1
+	check(cramped == 0, "homes stand with room between them, their yards apart (%d too close)" % cramped)
 	check(imp.summary()["layout"]["homes"] == "grid" and imp.plans.size() >= 1, "a game master can read the layout (%s)" % str(imp.summary()["layout"]))
 
 func test_campfire_retires() -> void:
