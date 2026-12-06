@@ -489,15 +489,43 @@ A person choosing work weighs every job by
   falls off with how far its worth is below the person's best. The draw comes from the
   world's seeded chance, so it is the same every time.
 
-### 9.4 The Steward (built)
+### 9.4 The Steward (built; scope changes with the society)
 
-Once appointed, the Steward places a share of the idle equal to civic (everyone in a band,
-few in a town), one after another, each placement counted before the next. Each goes to
-the work where price × their productivity is greatest. The rest choose for themselves. The
-Steward hands out no work in the night hours, decides routine matters if allowed, and lays
-out improvements (§13.3). Chores that need someone now (herding the oxen, a burial) go to
-whoever is idle or at an idle act before anyone at work. **The offices:** the Steward and the
-War Chief share one slot at first; the Tribal Code or the Council of Elders opens a second.
+The Steward is a coordinator, not a permanent source of orders. What the office can decide
+changes as the tribe grows beyond face-to-face coordination. The transition is gradual: an
+older power remains available while the society is small enough to use it, but each higher
+level takes more of the office's time and leaves more ordinary work to households.
+
+- **Band — direct allocation.** At first the Steward is a foreman. Each round they place a
+  share of idle hands, equal to civic (in a band, nearly everyone), one person after another,
+  at the work where price × that person's productivity is greatest. The order is a named,
+  inspectable work assignment: gather food, cut wood, build this site, perform rites, or
+  rest. The rest choose for themselves. The Steward can also call an idle person to an
+  urgent chore, and lays out the next improvements.
+- **Village — priorities and targets.** Once the tribe has enough people and institutions
+  that one person cannot know every hand's circumstances, the Steward's primary decisions
+  become the target stores, the priority of needs, the reserve to keep back, and which public
+  works or improvements are wanted. The society model allocates ordinary hands within those
+  targets; the Steward still directly assigns urgent work, scarce specialist places and
+  exceptional crews, but no longer needs to issue every routine person's job.
+- **Town and beyond — policy and public capacity.** With a Council and a durable public
+  purse, the Steward proposes or carries out high-level policies: how much labour and wealth
+  go to the commons, food security and reserves, land and labour arrangements, trade, faith,
+  roads and defence. Policies change the prices, rights and priorities that households use
+  when choosing work; they do not dictate every person's outcome. Budgets and public works
+  are chosen by their expected public gain, while families and careers handle ordinary
+  production. A policy takes effect through the same settling time and consequences as any
+  other Council choice (§12.6).
+
+The hand-off is measured by the society's level and its binding constraint, not by a single
+population breakpoint. A shortage, danger or new settlement can temporarily pull the Steward
+back toward direct orders; prosperity and institutions let the office work at the higher
+resolution again. This keeps the role legible at every scale: the player can always issue a
+specific order, but later the meaningful decisions are the rules under which people respond.
+The Steward hands out no work in the night hours, decides routine matters if allowed, and
+lays out improvements (§13.3). Chores that need someone now (herding the oxen, a burial) go
+to whoever is idle or at an idle act before anyone at work. **The offices:** the Steward and
+the War Chief share one slot at first; the Tribal Code or the Council of Elders opens a second.
 
 ### 9.5 Careers (built)
 
