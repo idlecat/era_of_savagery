@@ -337,6 +337,18 @@ func _flood_tick(dt: float) -> void:
 			for n in sim.nodes:
 				if n.kind == "fish": n.amount = n.max_amount
 			sim.add_log(tr(cf["log"]), "story")
+	if flood_left > 0 or flood_at > 0: _wade_out() # (rising or risen: nobody stands under it)
+
+## Whoever the risen water has caught **standing** (mid errand, idle, at play) drops what
+## they are doing and wades to dry ground: sim.step_move wades out whoever walks, but
+## someone with no path never walks, so they are given the run for high ground the flood
+## warning gives those near the banks (the same move job, the work dropped).
+func _wade_out() -> void:
+	var margin: float = float(C["flood"].get("escape_margin", 60.0))
+	for u in sim.living():
+		if not flooded(u.pos) or not u.path.is_empty(): continue
+		if u.job.get("flee", false) or sim.in_hut(u) or sim.battle.has(u): continue
+		sim.set_job(u, {"type": "move", "to": flood_edge(u.pos, margin), "flee": true})
 
 func _flood_strike() -> void:
 	var cf: Dictionary = C["flood"]

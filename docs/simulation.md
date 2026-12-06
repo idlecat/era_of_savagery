@@ -283,7 +283,8 @@ allied at the end; no match crossed a feud (quarrels are rare, so no alliance fe
   rising after its warning) the land within its reach of a river is water too
   (`nat.flooded()`; a bridge and its causeway stand above it). A walk along the bank keeps
   to the water's edge, a place under it is reached from its edge, someone it rose round
-  wades out first, and nobody is sent to gather under it.
+  wades out first — whoever stands in it, errand or no errand, drops it and runs for high
+  ground — and nobody is sent to gather under it.
 
 ### 6.3 Bonds between people (built)
 
@@ -1190,7 +1191,8 @@ who has heard what (gossip and danger summaries) and tell a family something.
 - **Wildfire:** spreads tree to tree, faster in drought, and leaves charred land where
   berries sprout. House fires spread between buildings packed close together.
 - **Spring floods:** after a warning, riverside buildings and people are hurt and plants
-  washed out. Silt then enriches the fields near the river.
+  washed out; anyone caught standing in the risen water drops their errand and wades out to
+  dry ground. Silt then enriches the fields near the river.
 - **The fire mountain:** tremors, then lava within its reach, then a day of ashfall (slower
   growth, shorter sight, more fever), then fertile fields. It leaves obsidian on its
   slopes.

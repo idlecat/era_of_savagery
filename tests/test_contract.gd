@@ -2180,6 +2180,19 @@ func test_flood_walk() -> void:
 	check(picked != bush, "nobody is sent to gather under the water")
 	sim.nat.flood_left = 0.0
 	check(sim.find_node("food", bush.pos, -1, 60.0, ["bush"]) == bush, "and once it falls back, the bush is there to pick")
+	# caught standing: the risen water wades out whoever stands in it, errand or no errand
+	sim.hz.level = "normal" # (the flood ticks with the hazards on)
+	sim.nat.flood_left = 40.0
+	var v = sim.unit_by_name("Shan")
+	v.pos = _by_river(150, D.RIVER_HALF + 30.0)
+	sim.set_job(v, {"type": "move", "to": v.pos, "hold": true}) # (standing still, no path)
+	sim.tick(0.05)
+	check(v.job.get("flee", false), "someone caught standing in the risen water drops what they do and runs for high ground")
+	for i in 600:
+		sim.tick(0.05)
+		if D.river_dist(v.pos) >= half + 10.0: break
+	check(D.river_dist(v.pos) >= half - 2.0, "and wades out of the water (%d from the river, water to %d)" % [D.river_dist(v.pos), half])
+	sim.nat.flood_left = 0.0
 
 func test_dry_beds() -> void:
 	print("\n== Nobody sleeps in the water ==")
