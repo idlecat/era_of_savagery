@@ -1718,14 +1718,50 @@ func workshop_for(u: E.Unit, good: String) -> E.Structure:
 	return best
 
 # ------------------------------------------------------------------ health, a service (model §4)
-## Send u to tend the sick: to the sick person nearest home that no healer tends yet. False
-## when nobody is sick.
+## The civic workplace for a kind of work, from society.json indoor_work, in the settlement
+## where u lives: their own house when `home` (art), else of its `buildings` tried in order the
+## nearest of the first type that stands. Null when none does: the job keeps its outdoor spot.
+func indoor_site(u: E.Unit, work: String) -> E.Structure:
+	var spec: Dictionary = S.get("indoor_work", {}).get(work, {})
+	var town: Vector2 = sim.settlement_of(u.home)
+	var at: Vector2 = sim.home_spot(u)
+	if bool(spec.get("home", false)):
+		var h: E.Structure = sim.own_hut(u)
+		if h != null and sim.settlement_of(h.pos) == town: return h
+	for type in spec.get("buildings", []): # (in the order given: the first type that stands, its nearest)
+		var best: E.Structure = null
+		var best_d := INF
+		for s in sim.built_of(str(type)):
+			if sim.settlement_of(s.pos) != town: continue
+			var d: float = s.pos.distance_to(at)
+			if best == null or d < best_d:
+				best = s
+				best_d = d
+		if best != null: return best
+	return null
+
+## Send u to tend the sick. With a healer's house in their settlement and someone sick
+## within the healer's reach of it, the healer works inside it, tending those round it;
+## otherwise they go to the sick person nearest home. False when nobody is sick.
 func assign_heal(u: E.Unit) -> bool:
+	var clinic: E.Structure = indoor_site(u, "heal")
+	var origin: Vector2 = clinic.pos if clinic != null else u.home
 	var best = null
 	for o in sim.living():
-		if o.sick > 0.0 and o != u and sim.time >= o.tended_t and (best == null or o.pos.distance_to(u.home) < best.pos.distance_to(u.home)): best = o
+		if o.sick > 0.0 and o != u and sim.time >= o.tended_t and (best == null or o.pos.distance_to(origin) < best.pos.distance_to(origin)): best = o
 	if best == null: return false
-	sim.set_job(u, {"type": "heal", "patient_id": best.id, "until": sim.time + float(S["work"]["heal"]["stint"])})
+	var rr := float(sim.hz.C["sickness"]["recover"]["healer_radius"])
+	if clinic != null and best.pos.distance_to(clinic.pos) > rr:
+		# (nobody sick within the clinic's reach: tend the nearest to home where they lie)
+		clinic = null
+		best = null
+		for o in sim.living():
+			if o.sick > 0.0 and o != u and sim.time >= o.tended_t and (best == null or o.pos.distance_to(u.home) < best.pos.distance_to(u.home)): best = o
+	var j := {"type": "heal", "patient_id": best.id, "until": sim.time + float(S["work"]["heal"]["stint"])}
+	if clinic != null:
+		j["indoor_id"] = clinic.id
+		j["at"] = clinic.pos
+	sim.set_job(u, j)
 	return true
 
 ## The heal job: go to the patient, and tend them and the sick round them (up to `patients`,
@@ -1733,12 +1769,18 @@ func assign_heal(u: E.Unit) -> bool:
 func do_heal(u: E.Unit, j: Dictionary, dt: float) -> void:
 	var p = sim.unit_by_id(int(j.get("patient_id", -1)))
 	if p == null or p.dead or p.sick <= 0.0 or sim.time >= float(j.get("until", 0.0)):
+		u.inside = -1
 		sim.set_job(u, {}) # (well again, gone, or the stint is over: a new look at what is needed)
 		return
 	var rr := float(sim.hz.C["sickness"]["recover"]["healer_radius"])
-	if not sim.approach(u, p.pos, rr * 0.4, dt):
-		u.act = "Walking to work"
-		return
+	if j.has("indoor_id"):
+		if not sim.enter_indoor(u, j, dt, 10):
+			u.act = "Walking to the healer's house"
+			return
+	else:
+		if not sim.approach(u, p.pos, rr * 0.4, dt):
+			u.act = "Walking to work"
+			return
 	u.act = str(S["work"]["heal"]["act"])
 	u.doing = "heal"
 	var n := 0
@@ -1779,18 +1821,24 @@ func assign_train(u: E.Unit) -> bool:
 	var rack = null
 	for s in sim.built_of("weapon_rack"):
 		if rack == null or s.pos.distance_to(u.home) < rack.pos.distance_to(u.home): rack = s
-	var at: Vector2 = rack.pos if rack else u.home
-	if rack == null:
+	var indoor: E.Structure = indoor_site(u, "train")
+	var at: Vector2 = indoor.pos if indoor != null else (rack.pos if rack else u.home)
+	if indoor == null and rack == null:
 		var fire = sim.nearest_serving("gather", u.home)
 		if fire: at = fire.pos
-	sim.set_job(u, {"type": "train", "at": at + Vector2(randf_range(-30, 30), randf_range(20, 40)), "until": sim.time + float(S["work"]["train"]["stint"])})
+	var j := {"type": "train", "at": at + Vector2(randf_range(-30, 30), randf_range(20, 40)), "until": sim.time + float(S["work"]["train"]["stint"])}
+	if indoor != null:
+		j["at"] = indoor.pos
+		j["indoor_id"] = indoor.id
+	sim.set_job(u, j)
 	return true
 
 func do_train(u: E.Unit, j: Dictionary, dt: float) -> void:
 	if sim.time >= float(j.get("until", 0.0)):
+		u.inside = -1
 		sim.set_job(u, {})
 		return
-	if not sim.approach(u, j["at"], 8, dt):
+	if not sim.enter_indoor(u, j, dt, 8):
 		u.act = "Walking to work"
 		return
 	u.act = str(S["work"]["train"]["act"])
@@ -1838,16 +1886,22 @@ func order_mult() -> float:
 
 ## Send u to keep the peace by the fire for a stint.
 func assign_keep_order(u: E.Unit) -> bool:
+	var ring: E.Structure = indoor_site(u, "order")
 	var fire = sim.nearest_serving("gather", u.home)
-	var at: Vector2 = fire.pos if fire else u.home
-	sim.set_job(u, {"type": "keep_order", "at": at + Vector2(randf_range(-30, 30), randf_range(20, 40)), "until": sim.time + float(S["order"]["stint"])})
+	var at: Vector2 = ring.pos if ring != null else (fire.pos if fire else u.home)
+	var j := {"type": "keep_order", "at": at + Vector2(randf_range(-30, 30), randf_range(20, 40)), "until": sim.time + float(S["order"]["stint"])}
+	if ring != null:
+		j["at"] = ring.pos
+		j["indoor_id"] = ring.id
+	sim.set_job(u, j)
 	return true
 
 func do_keep_order(u: E.Unit, j: Dictionary, dt: float) -> void:
 	if sim.time >= float(j.get("until", 0.0)):
+		u.inside = -1
 		sim.set_job(u, {})
 		return
-	if not sim.approach(u, j["at"], 8, dt):
+	if not sim.enter_indoor(u, j, dt, 8):
 		u.act = "Walking to work"
 		return
 	u.act = str(S["order"]["act"])

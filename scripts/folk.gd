@@ -238,11 +238,18 @@ func start_art(u: E.Unit) -> void:
 				hut = s
 				break
 		if hut == null: kind = "carve"
-	var at: Vector2 = hut.pos + Vector2(14, 16) if hut else u.home + Vector2(randf_range(-50, 50), randf_range(15, 45))
-	sim.set_job(u, {"type": "art", "kind": kind, "at": at, "t": 0.0, "hut": hut.id if hut else -1})
+	# (painting is done at the hut's wall, outside; carving and beads indoors at home when there is one)
+	var j := {"type": "art", "kind": kind, "t": 0.0, "hut": hut.id if hut else -1}
+	var indoor: E.Structure = null if hut != null else sim.soc.indoor_site(u, "art")
+	if hut != null: j["at"] = hut.pos + Vector2(14, 16)
+	elif indoor != null:
+		j["at"] = indoor.pos
+		j["indoor_id"] = indoor.id
+	else: j["at"] = u.home + Vector2(randf_range(-50, 50), randf_range(15, 45))
+	sim.set_job(u, j)
 
 func do_art(u: E.Unit, j: Dictionary, dt: float) -> void:
-	if not sim.approach(u, j["at"], 6, dt):
+	if not sim.enter_indoor(u, j, dt, 6):
 		u.act = "Walking to work"
 		return
 	u.act = {"carve": "Carving a figurine", "beads": "Stringing beads", "paint": "Painting the huts"}[j["kind"]]
@@ -266,6 +273,7 @@ func do_art(u: E.Unit, j: Dictionary, dt: float) -> void:
 		sim.evo.drift("ranked", -0.3) # (shared crafts: more communal)
 		sim.popup(u.pos + Vector2(0, -30), tr("+%d goods") % n, Color("#e6c46a"))
 	if randf() < float(ca["masterpiece"]["base"]) + float(ca["masterpiece"]["per_lv"]) * u.lv(skill): _masterpiece(u, j["kind"])
+	u.inside = -1
 	sim.set_job(u, {})
 
 func _masterpiece(u: E.Unit, kind: String) -> void:

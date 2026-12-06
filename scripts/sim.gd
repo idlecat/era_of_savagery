@@ -1343,6 +1343,23 @@ func give_shift(u: E.Unit) -> void:
 	var sh: Array = RULES["vice"]["steward"]["shift"]
 	u.job["shift_end"] = time + randf_range(float(sh[0]), float(sh[1]))
 
+## Walk to a configured civic workplace and mark the person inside only after they arrive.
+## If the workplace was lost while they were working, the job falls back to its old outdoor spot.
+func enter_indoor(u: E.Unit, j: Dictionary, dt: float, near: float) -> bool:
+	var id: int = int(j.get("indoor_id", -1))
+	if id >= 0:
+		var s := struct_by_id(id)
+		if s != null and s.built and ours(s):
+			j["at"] = s.pos
+			if u.inside != s.id:
+				if not approach(u, s.pos, near, dt): return false
+				u.pos = s.pos
+				u.inside = s.id
+			return true
+		j.erase("indoor_id")
+		u.inside = -1
+	return approach(u, j.get("at", u.pos), near, dt)
+
 func assign_move(u: E.Unit, p: Vector2) -> void: set_job(u, {"type": "move", "to": p})
 func assign_flee(u: E.Unit) -> void:
 	set_job(u, {"type": "move", "to": u.home + Vector2(randf_range(-30, 30), randf_range(-30, 30)), "flee": true})
@@ -1356,8 +1373,16 @@ func assign_seek(u: E.Unit, center: Vector2, r: float, group: String, key := "")
 	set_job(u, {"type": "seek", "seek": group, "center": center, "r": r, "to": center}, key)
 
 func assign_attack(u: E.Unit, p: E.Predator, key := "") -> void: set_job(u, {"type": "attack", "target_id": p.id}, key)
-func assign_ritual(u: E.Unit, p: Vector2, key := "") -> void: set_job(u, {"type": "ritual", "at": p, "elapsed": 0.0}, key)
-func assign_experiment(u: E.Unit, p: Vector2, label: String, key := "") -> void: set_job(u, {"type": "experiment", "at": p, "label": label}, key)
+func assign_ritual(u: E.Unit, p: Vector2, key := "") -> void:
+	var s: E.Structure = soc.indoor_site(u, "ritual")
+	var j := {"type": "ritual", "at": s.pos if s != null else p, "elapsed": 0.0}
+	if s != null: j["indoor_id"] = s.id
+	set_job(u, j, key)
+func assign_experiment(u: E.Unit, p: Vector2, label: String, key := "") -> void:
+	var s: E.Structure = soc.indoor_site(u, "experiment")
+	var j := {"type": "experiment", "at": s.pos if s != null else p, "label": label}
+	if s != null: j["indoor_id"] = s.id
+	set_job(u, j, key)
 ## AoE2-DE-style auto-scout: keep walking to the nearest unexplored land.
 func assign_explore(u: E.Unit) -> void: set_job(u, {"type": "explore", "to": null})
 
@@ -1415,7 +1440,7 @@ func _find_node_raw(res: String, from: Vector2, bank: int, max_dist: float, kind
 ## fire's reach (by place alone: indoors and fuel are asked here), -1 to ask now.
 func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 	u.doing = ""
-	var indoors: bool = u.job.get("type", "") == "craft" or u.job.has("inside") # (a craft, or an idle chore done in the house)
+	var indoors: bool = u.job.get("type", "") == "craft" or u.job.has("inside") or u.job.has("indoor_id") # (a craft, or an idle chore done in the house)
 	if u.inside >= 0 and not indoors: u.inside = -1 # (indoors only while at that work)
 	if u.dead: return
 	if _cache_parts_on:
@@ -1629,7 +1654,7 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 			else:
 				u.act = "Travelling as envoy"
 		"experiment":
-			if approach(u, j["at"], 8, dt):
+			if enter_indoor(u, j, dt, 8):
 				u.act = "Experimenting: " + j["label"]
 				u.doing = "experiment"
 				gain_xp(u, "lore", dt * 0.3)
@@ -1665,7 +1690,7 @@ func update_unit(u: E.Unit, dt: float, warm_at := -1) -> void:
 			evo.practice(u, "explore", dt)
 			evo.drift("settled", -0.01 * dt)
 		"ritual":
-			if approach(u, j["at"], 6, dt):
+			if enter_indoor(u, j, dt, 6):
 				u.act = "Performing ritual"
 				u.doing = "ritual"
 				var boost := ritual_mult(u.pos)

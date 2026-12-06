@@ -1043,6 +1043,7 @@ const STRINGS := {
 	"Stringing beads": "串珠子",
 	"Painting the huts": "彩绘小屋",
 	"Walking to work": "去干活",
+	"Walking to the healer's house": "去医馆",
 	"Dancing at the festival": "在节庆上跳舞",
 	"Playing at the festival": "在节庆上玩耍",
 	"Going to trade with the %s": "前往%s交易",
