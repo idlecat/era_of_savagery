@@ -456,10 +456,13 @@ need them — reachable.
   and dilemmas alone" — a 400-day seeded run. `metrics.gd` now records the first day the home
   settlement reaches Town and City. The first full pilot (The Ford, seed 1, `households`,
   storyteller off) reached Town on day 212 but not City; it ended with 255 living people and
-  60 departures. M5 is therefore unmet in this run. Test other policy/seed pairs before making
-  a broader claim. The growth frame: at ~1 person a day a city is 300+ days out — fine for a
-  campaign *if* the middle game is rich (tracks A, D, F are what make it rich); births are the
-  lever, D1 the frame.
+  60 departures. Two further 400-day runs (storyteller off, The Ford) also reached Town but
+  not City: `households` seed 2 reached it on day 160 and ended with 349 living people after 60
+  departures; `commons` seed 1 reached it on day 166 and ended with 255 people. Both had famine.
+  M5 remains unmet across all three tested runs; the sample is still too small to establish the
+  full policy/seed range. The growth frame: at ~1 person a day a city is 300+ days out — fine
+  for a campaign *if* the middle game is rich (tracks A, D, F are what make it rich); births are
+  the lever, D1 the frame.
 - **M6. Measure the middle game's fun, not only the band's.** `--emergence` now reports
   dilemma IDs and dilemma/pause cadence from its 160-person village fixture, naturalness bands
   from a 320-person cohort (reported only when daily samples stay at 300+), and the normal
