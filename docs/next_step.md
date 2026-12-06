@@ -460,11 +460,13 @@ need them — reachable.
   a broader claim. The growth frame: at ~1 person a day a city is 300+ days out — fine for a
   campaign *if* the middle game is rich (tracks A, D, F are what make it rich); births are the
   lever, D1 the frame.
-- **M6. Measure the middle game's fun, not only the band's.** All G1/naturalness/pause
-  measures run 8–12-day band games; the households era, where most of the newer systems live,
-  is measured only by pacing runs. Add dilemma and pause cadence per hour at town scale (does
-  the state-dilemma set stack into a pause wall at 150+?), naturalness bands at 300+, the
-  dilemma-firing report (A6), and time-to-town as a headline.
+- **M6. Measure the middle game's fun, not only the band's.** `--emergence` now reports
+  dilemma IDs and dilemma/pause cadence from its 160-person village fixture, naturalness bands
+  from a 320-person cohort (reported only when daily samples stay at 300+), and the normal
+  runs' time-to-town and City rates. The one-day smoke run (seed 47) measured 0.29 dilemmas/h
+  and 1.38 pauses/h at 160; at 320 it measured walk 0.55, empty-handed walk 0.28, switches
+  0.02, stuck 0.00, night-up 0.04 and leftover kills 0.00. Those one-day values exercise the
+  report path; longer town runs are needed to assess cadence and naturalness.
 
 ---
 
