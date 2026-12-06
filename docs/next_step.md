@@ -432,9 +432,13 @@ need them — reachable.
   (oral-loss events, meaningful once C1 supplies deaths), **elite capture** (the share of
   offices held by one family over time — a new structure measure for the divergence report),
   and **the walk's share of work time, by level** (1.8: without it, E.1's promise and the
-  roads', granaries' and oxen's are unverifiable). The emergence report now prints that last
-  measure from daily movement samples grouped by the home settlement's society level; the
-  remaining detectors are open.
+  roads', granaries' and oxen's are unverifiable). The emergence report now measures the
+  15% population fall from a running peak when no later flood or declared disaster is recorded,
+  and counts seasons where food and health coverage both decline between the first and last
+  daily samples. It also prints walking share by the home settlement's society level. The
+  divergence structure now includes the mean largest-household share of occupied offices in
+  the second half of each game. These are descriptive measures; oral-loss remains open pending
+  D5 and its follow-up design.
 - **M3. Raids: measure the pressure, not the outcome.** Count the bands `raid_plan()`
   considered — size and value weighed, the deterred included — against our wealth: attempts
   should rise with wealth while realized raids fall with defence. A sharper, correct stylized

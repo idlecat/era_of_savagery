@@ -372,6 +372,8 @@ func _play(pol: Dictionary, sd: int, land := "random", order_case := false, map_
 		"news_secs": sim.gossip.spread_log.filter(func(h): return h["kind"] == "danger" and float(h["secs"]) >= 0.0).map(func(h): return float(h["secs"])), "news_n": int(sp["n"])}
 	_day_sample(sim, soc, daily, nat)
 	r["daily"] = daily
+	var m2 := _m2_measures(daily)
+	r.merge(m2, true)
 	r["structure"] = _structure(sim, daily, r)
 	r["min_food_days"] = snappedf(float(r.get("min_food_days", 99.0)), 0.01)
 	r["short_hours"] = snappedf(float(r.get("short_hours", 0.0)), 0.1)
@@ -502,6 +504,7 @@ func _report(rows: Array, pols: Array, order_rows: Array = []) -> void:
 	if a.has("emergence"):
 		_divergence(rows)
 		_facts(rows, order_rows)
+		_m2_report(rows)
 	var allc: Array = []
 	for r in rows: allc.append_array(r["forecasts"])
 	if not allc.is_empty():
@@ -873,9 +876,9 @@ const NEED_COLS := ["food", "shelter_warmth", "health", "safety", "order", "know
 ## than chance. Distances are root-mean-square over STRUCTURE's features, each 0..1.
 const DIVERGENCE_BANDS := {"between": [0.05, 0.6], "ratio": [1.25, 1e9]}
 ## The structure a game ends with: shares of the hands (the second half's mean), the purses'
-## Gini, the methods held (of METHODS_FULL), the size (log, a thousand = 1), war (raids
+## Gini, the largest household's share of occupied offices, methods held (of METHODS_FULL), size (log, a thousand = 1), war (raids
 ## suffered and wars sealed, w / (w + 3)).
-const STRUCTURE := ["food", "order", "safety", "knowledge", "comfort_spirit", "shelter_warmth", "gini", "methods", "size", "war"]
+const STRUCTURE := ["food", "order", "safety", "knowledge", "comfort_spirit", "shelter_warmth", "gini", "elite", "methods", "size", "war"]
 const METHODS_FULL := 20.0
 ## The fewest points a fact needs before it is judged (else n/a).
 const FACT_MIN := 5
@@ -899,9 +902,21 @@ func _day_sample(sim, soc: Dictionary, daily: Array, nat: Dictionary) -> void:
 	for k in NEED_COLS: share[k] = float(d.get(k, 0.0)) / tot if tot > 0.0 else -1.0
 	var raided := 0
 	for id in sim.rivals.clans: raided += sim.rivals.clans[id].get("ledger", []).filter(func(e): return e["kind"] == "raided").size()
-	daily.append({"day": sim.day(), "pop": sim.living().size(), "level": sim.soc.level(), "methods": sim.techs.keys().filter(func(t): return sim.techs[t]).size(),
+	var office_families := {}
+	var occupied_offices := 0
+	for role in sim.vice:
+		var holder = sim.unit_by_id(int(sim.vice[role]))
+		if holder == null or holder.dead or holder.gone or holder.family_id < 0: continue
+		occupied_offices += 1
+		office_families[holder.family_id] = int(office_families.get(holder.family_id, 0)) + 1
+	var office_capture := -1.0
+	if occupied_offices > 0:
+		for family_id in office_families: office_capture = maxf(office_capture, float(office_families[family_id]) / occupied_offices)
+	var short: Dictionary = sim.soc.shortfalls()
+	var disaster_t := maxf(float(sim.flags.get("disaster_t", -1.0)), float(sim.flags.get("flood_active", -1.0)))
+	daily.append({"day": sim.day(), "time": sim.time, "season": (sim.hz.year() - 1) * 4 + sim.hz.season_idx(), "pop": sim.living().size(), "level": sim.soc.level(), "methods": sim.techs.keys().filter(func(t): return sim.techs[t]).size(),
 		"share": share, "walk_share": walk_seconds / work_seconds if work_seconds > 0.0 else -1.0, "work_seconds": nat["work"], "walk_seconds": nat["walk"],
-		"gini": sim.soc.gini(), "keep": sim.soc.keep_now(), "short_food": float(sim.soc.shortfalls().get("food", 0.0)),
+		"gini": sim.soc.gini(), "keep": sim.soc.keep_now(), "office_capture": office_capture, "occupied_offices": occupied_offices, "short_food": float(short.get("food", 0.0)), "short_health": float(short.get("health", 0.0)), "disaster_t": disaster_t,
 		"wealth": sim.soc.wealth(), "raided": raided, "cum": cum})
 
 ## The game's structure at its end (STRUCTURE), each feature 0..1.
@@ -913,6 +928,13 @@ func _structure(sim, daily: Array, r: Dictionary) -> Dictionary:
 		for x in half: v += float(x["share"][k])
 		st[k] = v / maxf(1.0, half.size())
 	st["gini"] = sim.soc.gini()
+	var office_capture := 0.0
+	var office_samples := 0
+	for x in half:
+		if float(x["office_capture"]) < 0.0: continue
+		office_capture += float(x["office_capture"])
+		office_samples += 1
+	st["elite"] = office_capture / office_samples if office_samples > 0 else 0.0
 	st["methods"] = clampf(float(daily[-1]["methods"]) / METHODS_FULL, 0.0, 1.0) if not daily.is_empty() else 0.0
 	st["size"] = clampf(log(1.0 + r["alive"]) / log(1000.0), 0.0, 1.0)
 	var w: float = float(daily[-1]["raided"]) if not daily.is_empty() else 0.0
@@ -1063,6 +1085,74 @@ func _facts(rows: Array, order_rows: Array = []) -> void:
 		var verdict := "n/a (too little to judge)" if is_nan(f[2]) else ("holds" if f[2] > 0.5 else "FAILS")
 		print("  %-50s %-10s %s" % [f[0], verdict, f[1]])
 		if verdict == "FAILS": _warn("Stylized fact", "%s fails: %s" % [f[0], f[1]])
+
+## M2 detectors over the daily series. Overshoot needs a 15% fall from the running peak
+## with no later recorded flood or declared disaster. Poverty-trap coverage compares the
+## first and last sample of each season, reversing the model's shortfall benefit curve.
+func _m2_measures(daily: Array) -> Dictionary:
+	var out := {"m2_overshoot": false, "m2_overshoot_peak": 0, "m2_overshoot_low": 0, "m2_overshoot_day": -1,
+		"m2_trap_seasons": 0, "m2_sampled_seasons": 0, "m2_food_delta": 0.0, "m2_health_delta": 0.0}
+	var peak := 0
+	var peak_time := -1.0
+	for x in daily:
+		var pop := int(x["pop"])
+		if pop > peak:
+			peak = pop
+			peak_time = float(x["time"])
+			continue
+		if peak > 0 and float(pop) <= float(peak) * 0.85 and float(x["disaster_t"]) <= peak_time:
+			out["m2_overshoot"] = true
+			out["m2_overshoot_peak"] = peak
+			out["m2_overshoot_low"] = pop
+			out["m2_overshoot_day"] = int(x["day"])
+			break
+	var seasons := {}
+	for x in daily:
+		var key := int(x["season"])
+		if not seasons.has(key): seasons[key] = []
+		seasons[key].append(x)
+	for key in seasons:
+		var samples: Array = seasons[key]
+		if samples.size() < 2: continue
+		var food_delta := _m2_coverage(float(samples[-1]["short_food"])) - _m2_coverage(float(samples[0]["short_food"]))
+		var health_delta := _m2_coverage(float(samples[-1]["short_health"])) - _m2_coverage(float(samples[0]["short_health"]))
+		out["m2_sampled_seasons"] += 1
+		out["m2_food_delta"] += food_delta
+		out["m2_health_delta"] += health_delta
+		if food_delta < 0.0 and health_delta < 0.0: out["m2_trap_seasons"] += 1
+	return out
+
+## shortfalls() stores 1 - benefit(coverage); invert the curve to recover coverage.
+func _m2_coverage(shortfall: float) -> float:
+	return 1.0 - sqrt(clampf(shortfall, 0.0, 1.0))
+
+## M2's town-scale loops: incidents of population overshoot and co-declining food/health
+## coverage. These are descriptive detectors, not balance warnings.
+func _m2_report(rows: Array) -> void:
+	if rows.is_empty(): return
+	var overshoots: Array = rows.filter(func(r): return bool(r["m2_overshoot"]))
+	print("\nM2 loops:")
+	print("  population overshoot (15%% fall from peak without a later disaster): %d/%d runs" % [overshoots.size(), rows.size()])
+	for r in overshoots:
+		print("    %s seed %d: %d to %d people by day %d" % [r["policy"], r["seed"], r["m2_overshoot_peak"], r["m2_overshoot_low"], r["m2_overshoot_day"]])
+	var seasons := 0
+	var traps := 0
+	var food_delta := 0.0
+	var health_delta := 0.0
+	var office_capture: Array = []
+	var occupied_offices: Array = []
+	for r in rows:
+		seasons += int(r["m2_sampled_seasons"])
+		traps += int(r["m2_trap_seasons"])
+		food_delta += float(r["m2_food_delta"])
+		health_delta += float(r["m2_health_delta"])
+		for x in r["daily"]:
+			if float(x["office_capture"]) < 0.0: continue
+			office_capture.append(float(x["office_capture"]))
+			occupied_offices.append(float(x["occupied_offices"]))
+	var n := maxf(1.0, float(seasons))
+	print("  poverty trap proxy (food and health coverage both fell across a sampled season): %d/%d seasons; mean coverage changes %.3f food, %.3f health" % [traps, seasons, food_delta / n, health_delta / n])
+	if not office_capture.is_empty(): print("  elite capture: mean largest-household share %.2f across %d daily samples (mean %.2f offices occupied)" % [_avg(office_capture), office_capture.size(), _avg(occupied_offices)])
 
 func _avg(xs: Array) -> float:
 	return xs.reduce(func(s, x): return s + x, 0.0) / xs.size() if not xs.is_empty() else NAN
