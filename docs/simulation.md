@@ -551,8 +551,10 @@ usually right, not where anything flips.
   Families, careers and the market do the producing. Policy stays the Council's layer
   (§17.1); at this posture the chieftain's Council may hand some of its choosing to the office
   as a **mandate** — a named list of policies, granted and revoked by the player, and written
-  down so that it outlives the Steward who holds it. Within it the office chooses as it sets
-  the brief: by the binding constraint, at the cost any Council choice costs. A choice under a
+  down so that it outlives the Steward who holds it. This is the later high-level role of the
+  Steward: the early player directs hands one by one; the later player may let the office set
+  the tribe's policy within a bounded mandate. Within it the office chooses as it sets the
+  brief: by the binding constraint, at the cost any Council choice costs. A choice under a
   mandate spends one of the office's directives, so an office that runs policy runs less of
   the rest. (designed)
 
@@ -1449,9 +1451,8 @@ own chance.
 |---|---|---|
 | D1 | How long a game year stands for in history once the tribe outgrows a band | vision_plan.md |
 | D2 | The Steward's directives: one attention count per office, or one budget per kind of decision (placement, reserve, improvement, settlement)? Is the brief visible and editable from a band, or only once it is written (camp up)? | §9.4, §17.3 |
-| D3 | Does an uncodified brief — and an uncodified mandate — die with the Steward, as a method does, or pass to a successor? If they pass, the Tribal Code's value is the *sharing* of them rather than their survival. | §9.4, §11.1 |
 | D4 | Does the brief reach an outpost as fast as word travels (§14.9), so a far settlement lives on an older aim — or does an office hold its settlements at one aim the moment it sets it? | §9.4, §13.5 |
-| D5 | A mandate's default board: which policies may a Steward hold by default, and may it ever hold the keep or tribute — the most distributional lever — or only the work leans and the stance toward outsiders? And is its grant a once-off at an institution's founding, or a switch the player may flip any day? | §9.4, §17.1 |
+| D5 | A mandate's default board: which policies may a Steward hold by default, and may it ever hold the keep or tribute — the most distributional lever — or only the work leans and the stance toward outsiders? | §9.4, §17.1 |
 | F2 | Feuds between families as their own state, or the sum of their members' bonds | families.md §8 |
 | S1 | **Scale:** how coarsely people may be simulated when nothing is happening to them (update rate by relevance, then group simulation of routine work), keeping every person an individual | to be designed |
 | B1 | The battle design's later phases | battle.md |
