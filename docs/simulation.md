@@ -491,10 +491,11 @@ A person choosing work weighs every job by
 
 ### 9.4 The Steward (built; the later postures designed)
 
-A Steward is one person with one round to spend. Neither the office's power nor its duty ever
-changes: it names work for a hand that would not have chosen it, and it holds a standing aim
-the tribe works toward. What changes is how far one person's attention reaches against the
-number of hands and the number of things already accounted for. The society model does the
+A Steward is one person with one round to spend. The office's power over work never changes:
+it names work for a hand that would not have chosen it, and it holds a standing aim the tribe
+works toward. What changes is how far one person's attention reaches against the number of
+hands and the number of things already accounted for — and, later, whether the Council hands
+that office some of its own choosing (§17.1). The society model does the
 accounting (§9.3), and what it accounts for grows with the tribe: **civic**, the share of an
 idle hand the Steward may place, falls as the tribe outgrows face-to-face size; **keep**, the
 share of a hand's worth its family keeps, rises with each level of settlement (§12.1), so a
@@ -503,7 +504,7 @@ household's own work pays it; a **career** holds its trade while it pays its hol
 records** hold what a memory cannot (§11.1). The office is pressed from both sides at once:
 more hands to reach, and fewer hands that need reaching.
 
-**Two ways to spend the office's attention.**
+**Two ways to spend the office's attention on work.**
 - A **placement** is exact and short: one person, one round, one named job — gather food, cut
   wood, build this site, keep this watch, perform the rites, rest. It overrides the person's
   own choice until the job ends or is changed, and it is shown as what it is: the person's
@@ -513,15 +514,15 @@ more hands to reach, and fewer hands that need reaching.
   kept filled, which crews must be exact (a wall, a gate, a hunt, an outpost's first fire),
   and which settlement's need ranks first. Everyone then chooses their own work within it.
 
-An office may hold only so many live directives at once, a placement and a standing aim
-alike counting one, and the share of the round's idle hands it may place is civic.
-Institutions add to that count — a code that can be read, records that outlast a head, a
-council that may be asked — but the tribe adds hands faster than institutions add
-directives. So the office's hand on the tribe's work, the placements it makes per grown-up
-per round, falls from nearly all of them to a handful as the tribe grows, and the reach it
-keeps is spent on the brief. **That fall is the whole of what changes by itself.** The one
-thing still switched is who holds the widest lever — a mandate, below — and that is the
-player's decision, not something the tribe's size does to the office.
+An office may hold only so many live directives at once — a placement, a standing aim, and,
+where it holds one, a policy choice (§17.1) alike counting one — and the share of the round's
+idle hands it may place is civic. Institutions add to that count — a code that can be read,
+records that outlast a head, a council that may be asked — but the tribe adds hands faster
+than institutions add directives. So the office's hand on the tribe's work, the placements it
+makes per grown-up per round, falls from nearly all of them to a handful as the tribe grows,
+and the reach it keeps is spent on the brief. **That fall is the whole of what changes by
+itself.** The one thing still switched is who holds the widest lever — a mandate, below — and
+that is the player's decision, not something the tribe's size does to the office.
 
 **At any size, the office places a hand where the price is late, blind or absent:**
 - **Late:** the price is read a round or a day at a time, while a raid at dawn, a flood
@@ -551,9 +552,10 @@ usually right, not where anything flips.
   Families, careers and the market do the producing. Policy stays the Council's layer
   (§17.1); at this posture the chieftain's Council may hand some of its choosing to the office
   as a **mandate** — a named list of policies, granted and revoked by the player, and written
-  down so that it outlives the Steward who holds it. This is the later high-level role of the
-  Steward: the early player directs hands one by one; the later player may let the office set
-  the tribe's policy within a bounded mandate. Within it the office chooses as it sets the
+  down so that it outlives the Steward who holds it. So the progression finishes here: in a
+  band the office places nearly every hand itself, at a village it sets the aim, and at a town
+  it may also set the policy — while the player's main lever shifts from each person's job to
+  the mandate that holds the office (§17.3). Within that mandate the office chooses as it sets the
   brief: by the binding constraint, at the cost any Council choice costs. A choice under a
   mandate spends one of the office's directives, so an office that runs policy runs less of
   the rest. (designed)
@@ -1451,8 +1453,8 @@ own chance.
 |---|---|---|
 | D1 | How long a game year stands for in history once the tribe outgrows a band | vision_plan.md |
 | D2 | The Steward's directives: one attention count per office, or one budget per kind of decision (placement, reserve, improvement, settlement)? Is the brief visible and editable from a band, or only once it is written (camp up)? | §9.4, §17.3 |
-| D4 | Does the brief reach an outpost as fast as word travels (§14.9), so a far settlement lives on an older aim — or does an office hold its settlements at one aim the moment it sets it? | §9.4, §13.5 |
-| D5 | A mandate's default board: which policies may a Steward hold by default, and may it ever hold the keep or tribute — the most distributional lever — or only the work leans and the stance toward outsiders? | §9.4, §17.1 |
+| D3 | Does the brief reach an outpost as fast as word travels (§14.9), so a far settlement lives on an older aim — or does an office hold its settlements at one aim the moment it sets it? | §9.4, §13.5 |
+| D4 | A mandate's default board: which policies may a Steward hold by default, and may it ever hold the keep or tribute — the most distributional lever — or only the work leans and the stance toward outsiders? | §9.4, §17.1 |
 | F2 | Feuds between families as their own state, or the sum of their members' bonds | families.md §8 |
 | S1 | **Scale:** how coarsely people may be simulated when nothing is happening to them (update rate by relevance, then group simulation of routine work), keeping every person an individual | to be designed |
 | B1 | The battle design's later phases | battle.md |
