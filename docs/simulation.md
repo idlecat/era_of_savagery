@@ -547,13 +547,19 @@ usually right, not where anything flips.
   brief, the commons' purse and the settlements ranked against each other: which capacity to
   buy next (walls, roads, granaries, a market — by expected public gain, §12.3, §13.3), what
   a settlement short of something must be sent, and what to tell the Council the tribe lacks.
-  Families, careers and the market do the producing. A policy is the Council's (§17.1): the
-  office carries it out and does not make it. (designed)
+  Families, careers and the market do the producing. A policy remains the Council's layer
+  (§17.1), but at this posture the Council may delegate its ordinary policy choices to the
+  Steward. The Steward then proposes or selects among unlocked choices under that mandate;
+  the player can keep the mandate, revoke it, or take a choice back. The policy's cost,
+  settling time and consequences still apply. (designed)
 
 **A brief outlives a head only if it can be read** (designed). A Steward strong in lore sets
 the reserve and the order of needs nearer what the binding constraint asks; a weaker one
 leaves work for the price to correct. An uncodified brief dies with its holder as any method
 does (§11.1), and the tribe falls back on the price alone until the next Steward writes one.
+Policy delegation is a later capability of the office, not a placement disguised as a policy:
+when it is granted, the Steward uses the same named policy operation as the player and cannot
+bypass an unlock, mood cost, settling time or cooldown.
 
 **The hand-off runs both ways, and the test is the same.** A shortage the price already sees
 needs no placement: people move to food by themselves. What pulls the office back down to
@@ -1247,8 +1253,10 @@ Standing policies:
 - A change costs a little mood and takes a day to take hold.
 - **A policy is not the Steward's brief.** A policy sets the values, the rights and the keep
   under which every hand is priced; the office's brief (§9.4) sets the targets within them and
-  cannot move a value. So the player's late-game decisions are two knobs, not one: what work
-  is worth, and what the tribe is aiming at.
+  cannot move a value. Early on the player or Council chooses policy; once institutions permit
+  delegation, the Steward may choose within the mandate using the same costs and consequences.
+  The player can always retain or reclaim that authority, so the late game has two distinct
+  knobs: what work is worth, and what the tribe is aiming at.
 - Elders whose temperament likes or dislikes a choice argue for and against it.
 
 ### 17.2 Dilemmas raised by the state (built)
@@ -1296,8 +1304,10 @@ under which everyone else chooses. Nothing is lost as the tribe grows — all th
 person's attention and there are more people than that.
 
 **Who writes the brief.** The player writes it, or lets the Steward keep it by the binding
-constraint (what a hands-off player and the automated mode do, §17.5). Writing it is a named
-operation like any other (§17.4), so a game master can set a tribe's priorities without
+constraint (what a hands-off player and the automated mode do, §17.5). At the later posture,
+the player may also delegate selected policy choices to that office; delegation is revocable
+and never bypasses the policy's normal rules. Writing either is a named operation like any
+other (§17.4), so a game master can set a tribe's priorities or policy mandate without
 touching a single person's job.
 
 ### 17.4 A game master (built, extended as systems are added)
