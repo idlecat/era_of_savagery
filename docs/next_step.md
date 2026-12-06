@@ -453,10 +453,13 @@ need them — reachable.
   that stay at their starting level are n/a. Use 60–90-day runs for enough observations and to
   check whether the conditional fact holds beyond a short pilot.
 - **M5. The done test as the headline.** "A city reached in play, storyteller off, by policies
-  and dilemmas alone" — a 400-day seeded run. Once M1–M4 land, that long-run game is the CI
-  metric worth protecting. The growth frame: at ~1 person a day a city is 300+ days out —
-  fine for a campaign *if* the middle game is rich (tracks A, D, F are what make it rich);
-  births are the lever, D1 the frame.
+  and dilemmas alone" — a 400-day seeded run. `metrics.gd` now records the first day the home
+  settlement reaches Town and City. The first full pilot (The Ford, seed 1, `households`,
+  storyteller off) reached Town on day 212 but not City; it ended with 255 living people and
+  60 departures. M5 is therefore unmet in this run. Test other policy/seed pairs before making
+  a broader claim. The growth frame: at ~1 person a day a city is 300+ days out — fine for a
+  campaign *if* the middle game is rich (tracks A, D, F are what make it rich); births are the
+  lever, D1 the frame.
 - **M6. Measure the middle game's fun, not only the band's.** All G1/naturalness/pause
   measures run 8–12-day band games; the households era, where most of the newer systems live,
   is measured only by pacing runs. Add dilemma and pause cadence per hour at town scale (does

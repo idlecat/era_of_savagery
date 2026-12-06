@@ -404,6 +404,8 @@ func _play(pol: Dictionary, sd: int, land := "random", order_case := false, map_
 	r["m3_torched_raid_days"] = raid_probe["torched"]
 	r["m3_food_stolen"] = raid_probe["food"]
 	r["daily"] = daily
+	r["town_day"] = _first_level_day(daily, "town")
+	r["city_day"] = _first_level_day(daily, "city")
 	var m2 := _m2_measures(daily)
 	r.merge(m2, true)
 	r["structure"] = _structure(sim, daily, r)
@@ -481,6 +483,14 @@ func _cause(sim, c) -> String:
 
 ## The option a policy takes: the first or last one that can be chosen (or the one
 ## --choose names for this dilemma, if it can be chosen).
+func _first_level_day(daily: Array, level: String) -> int:
+	for x in daily:
+		if str(x["level"]) == level: return int(x["day"])
+	return -1
+
+func _day_label(day: int) -> String:
+	return "not reached" if day < 0 else "day %d" % day
+
 func _pick(sim, id: String, how: String) -> int:
 	var opts: Array = sim.event_def(id).get("options", [])
 	for kv in str(a.get("choose", "")).split(",", false):
@@ -496,8 +506,8 @@ func _seal(sim, cp: Dictionary) -> bool: return sim.auto.seal_one(cp)
 
 # ------------------------------------------------------------ report
 func _short(r: Dictionary) -> String:
-	return "alive %d, deaths %d (starved %d, killed %d%s, other %d%s, left %d), empty stores %.0fh, sick wave %s, min food %d%%, near-miss %s, famine %s, sealed %d, interrupts %d, %.2f pauses/h, max gap %.1fd, era2 d%d, ranks %d (craft gate d%d)" % [
-		r["alive"], r["deaths"], r["starved"], r["killed"], (" by " + String(r.get("killed_by", ""))) if String(r.get("killed_by", "")) != "" else "", r["other_deaths"], (": " + String(r.get("other_by", ""))) if String(r.get("other_by", "")) != "" else "", r["left"], r["hungry_hours"], r["sick_wave"], roundi(r["min_food_frac"] * 100), r["near_miss"], r["famine"], r["sealed"], r["interrupts"], r["pauses_per_hour"], r["max_gap_days"], r["era2_day"], r["ranks"], r["craft_gate_day"]]
+	return "alive %d, deaths %d (starved %d, killed %d%s, other %d%s, left %d), empty stores %.0fh, sick wave %s, min food %d%%, near-miss %s, famine %s, sealed %d, interrupts %d, %.2f pauses/h, max gap %.1fd, era2 d%d, ranks %d (craft gate d%d), town %s, city %s" % [
+		r["alive"], r["deaths"], r["starved"], r["killed"], (" by " + String(r.get("killed_by", ""))) if String(r.get("killed_by", "")) != "" else "", r["other_deaths"], (": " + String(r.get("other_by", ""))) if String(r.get("other_by", "")) != "" else "", r["left"], r["hungry_hours"], r["sick_wave"], roundi(r["min_food_frac"] * 100), r["near_miss"], r["famine"], r["sealed"], r["interrupts"], r["pauses_per_hour"], r["max_gap_days"], r["era2_day"], r["ranks"], r["craft_gate_day"], _day_label(int(r["town_day"])), _day_label(int(r["city_day"]))]
 
 func _report(rows: Array, pols: Array, order_rows: Array = []) -> void:
 	print("\n== G1 metrics (%s days, %s, %s, art-price: %s%s) ==" % [a.get("days", "12"), a.get("map", "the_ford"), a.get("level", "normal"), a.get("art-price", "baseline"), (", director cap %s decay %s" % [a.get("cap", "-"), a.get("decay", "-")]) if a.has("cap") or a.has("decay") else ""])
