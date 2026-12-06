@@ -1059,6 +1059,31 @@ func _corr(xs: Array, ys: Array) -> float:
 	if sxx < 1e-9 or syy < 1e-9: return NAN
 	return sxy / sqrt(sxx * syy)
 
+## Food-share fact: only games reaching a higher home-society level are eligible. Others
+## are n/a, so short band runs cannot fail a long-run development fact.
+func _food_methods_corr(rows: Array) -> Array:
+	var total := 0.0
+	var n := 0
+	var reached := 0
+	for r in rows:
+		var ds: Array = r["daily"].filter(func(x): return float(x["share"]["food"]) >= 0.0)
+		if ds.size() < FACT_MIN: continue
+		var first_rank := _society_level_rank(str(ds[0]["level"]))
+		var advanced := ds.any(func(x): return _society_level_rank(str(x["level"])) > first_rank)
+		if not advanced: continue
+		reached += 1
+		var c := _corr(ds.map(func(x): return float(x["methods"])), ds.map(func(x): return float(x["share"]["food"])))
+		if is_nan(c): continue
+		total += c
+		n += 1
+	return [total / n if n > 0 else NAN, n, reached]
+
+## Society levels in the configured order of their population scale.
+func _society_level_rank(id: String) -> int:
+	var levels: Array = SOCIETY["levels"].keys()
+	levels.sort_custom(func(x, y): return float(SOCIETY["levels"][x]["N"]) < float(SOCIETY["levels"][y]["N"]))
+	return levels.find(id)
+
 ## The mean of the games' correlations of two daily series (NAN where none could be judged).
 func _mean_corr(rows: Array, fx: Callable, fy: Callable) -> Array:
 	var t := 0.0
@@ -1077,9 +1102,9 @@ func _facts(rows: Array, order_rows: Array = []) -> void:
 	var rs: Array = rows.filter(func(r): return r.has("daily"))
 	print("\nStylized facts (VISION.md §4, over %d games):" % rs.size())
 	var facts: Array = []
-	# food's share of the hands falls as methods arrive
-	var f1 := _mean_corr(rs, func(x): return float(x["methods"]), func(x): return float(x["share"]["food"]))
-	facts.append(["food's share of the hands falls as methods arrive", "corr(methods, food share) %s in %d games" % [_f(f1[0]), f1[1]], NAN if is_nan(f1[0]) else (1.0 if f1[0] < 0.0 else 0.0)])
+	# food's share of the hands falls as methods arrive; judge only games that progress a level
+	var f1 := _food_methods_corr(rs)
+	facts.append(["food's share of the hands falls as methods arrive", "corr(methods, food share) %s in %d correlations; next society level reached in %d/%d games" % [_f(f1[0]), f1[1], f1[2], rs.size()], NAN if is_nan(f1[0]) else (1.0 if f1[0] < 0.0 else 0.0)])
 	# order costs more past face-to-face size
 	var small: Array = []
 	var large: Array = []

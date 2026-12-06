@@ -448,8 +448,10 @@ need them — reachable.
   within-game correlations against wealth and safety coverage. An eight-day warlike smoke run
   (seed 1) counted one profitable plan across four candidate bands and one launch, with no
   theft or torching; that is too sparse to judge the correlations.
-- **M4. The food-share fact needs longer games.** Run it on 60–90-day games or condition it on
-  reaching the next level; at 30 days it will always fail.
+- **M4. The food-share fact needs longer games.** The emergence report now judges the food-share
+  correlation only in games whose home settlement advances to a higher society level; games
+  that stay at their starting level are n/a. Use 60–90-day runs for enough observations and to
+  check whether the conditional fact holds beyond a short pilot.
 - **M5. The done test as the headline.** "A city reached in play, storyteller off, by policies
   and dilemmas alone" — a 400-day seeded run. Once M1–M4 land, that long-run game is the CI
   metric worth protecting. The growth frame: at ~1 person a day a city is 300+ days out —
