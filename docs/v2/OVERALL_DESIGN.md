@@ -145,7 +145,11 @@ Integer outcomes from probabilities use **binomial and multinomial draws** built
 
   Both rules point strictly backwards in time, so no two steps can wait on each other and the step-dependency graph is a DAG ordered by dates: any execution order produces the same world. Synchronization is pairwise: a long quiet step is cut only by interactions *involving that node* — a transfer between two other nodes never slows a region down.
 
-> **glm-5.3:** the earlier text stepped *every* node up to the next interaction date anywhere — the degenerate global barrier — while the same paragraph promised a node's long step is cut only by its own interactions. At thousands of nodes those cannot both hold: any transfer anywhere would chop every quiet region's year into seasons. The rewrite commits to the pairwise form. The global form is a legitimate simplification for the four-settlement experiment and may be what gets built first (§12.2); the design's target is this one.
+- **Cost of pairwise synchronization: batched arrivals.** Because an arrival is never due before the end of the step that created it, a person who leaves early in a quiet region's year-long step arrives no earlier than that year's end. Arrivals from long-step nodes therefore come in **batches at step ends**, late by up to one step. This is the price of letting quiet nodes take long steps, and it is acceptable only while their outflows are small. It is bounded two ways:
+  1. **Resolution selection limits it.** A node whose outflow to an active neighbour exceeds a declared share of that neighbour's inflow is not quiet, and its step is shortened (§6.6).
+  2. **It is measured.** The batching check (§11) compares arrival timing and the receiver's outcomes against a run with every node on seasonal steps, within a declared tolerance.
+
+  The global barrier, where every node steps to the next interaction anywhere, is the simpler form and has no batching. It is fine for the four-settlement experiment (§12.2), but cannot scale, because any transfer anywhere would cut every quiet region's year into seasons.
 
 ### 5.3 The step of one node
 
@@ -180,7 +184,7 @@ Household rules alone make a demography, not a history: the vision's world has c
 - Polities are themselves subject to importance: most are a page of numbers and a policy list; one at war gets event-level detail. Cost scales with polities and their interactions, never with the people under them.
 - The first experiment (V§8) excludes this layer entirely; the slot exists so that war, trade policy and institutions have somewhere to arrive without redesigning the core.
 
-> **glm-5.3:** new component — the vision demands countries that trade, fight and govern, and this design had no home for them above the household. If you would rather keep the core polity-free until the experiment decides, argue it; but then V§1's ambition has no owner.
+This layer stays in the design, though not in the first experiment. Without it, V§1's countries that trade, fight and govern would have no place to go. Its rules are gated the same way as the household rules once a world exists to test them in.
 
 ## 6. Core algorithms: detail on demand
 
@@ -237,7 +241,7 @@ Migrant stocks are separate from bins, so compaction never changes behaviour. Me
 Resolution follows **simulation importance and error, never the camera alone**:
 - A region splits into settlement nodes when its internal spread is large: unequal shocks, a war front, a famine in part of it.
 - A region also splits when an event or a sampled entity needs a specific settlement.
-- Settlements merge back into a region when they are quiet and similar. Splitting is a refinement and merging is a coarsening (§6.3): claimed slots, sampled entities, facts and obligations are kept and re-scoped; only the regenerable remainder folds back into the region's books.
+- Settlements merge back into a region when they are quiet and similar. A node is **quiet** only while its outflow to every active neighbour stays below a declared share of that neighbour's inflow; past it, the node's step is shortened so its arrivals are not batched (§5.2). Splitting is a refinement and merging is a coarsening (§6.3): claimed slots, sampled entities, facts and obligations are kept and re-scoped; only the regenerable remainder folds back into the region's books.
 
 The camera can request detail for display. That refinement is incremental (§4) and changes no rule input. Splitting and merging are dated, camera-independent operations, so the world is the same whatever was watched.
 
@@ -300,7 +304,7 @@ An optional narrator, such as an LLM, reads queries and the fact journal and pro
   - Stocks reconcile against production, consumption, wear and transfers.
   - Facts are never contradicted.
 - **Reference oracle:** a plain, slow, fully person-level model that calls the same rule set per household. It is the judge for the coarse model (V§8).
-- **Experiment harness:** paired seeds, shock schedules, camera schedules, the paused order test, the merge test, the behaviour and composition gates, and the scaling check at two population sizes.
+- **Experiment harness:** paired seeds, shock schedules, camera schedules, the paused order test, the merge test, the behaviour and composition gates, the scaling check at two population sizes, and a batching check comparing long-step arrivals with an all-seasonal run (§5.2).
 - **Order and camera fuzzing:** random interleavings of pick, refine, coarsen and step on the same world, asserting identical established facts and identical Great Persons.
 - **Replay fingerprints:** hash the snapshot at each date. The same seed and command log must give the same hashes for any thread count.
 
