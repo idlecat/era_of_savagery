@@ -468,20 +468,30 @@ func food_kind(j: Dictionary) -> String:
 	var n = sim.node_by_id(int(j.get("node_id", -1)))
 	return n.kind if n else "bush"
 
-## Food's look-ahead coverage: the worst day's (stores spoiling + supply so far) / demand so far.
+## What food's today window asks for: today's eating `day_eat` and reserve_days of it in store,
+## but never more than the stores hold (sim.food_cap()): food past their room rots, so a target
+## beyond it could never be met and would price food high every day however full the stores.
+func food_now_target(day_eat: float) -> float:
+	return minf(day_eat * (1.0 + float(work_val("reserve_days"))), float(sim.food_cap()))
+
+## Food's look-ahead coverage: the stores carried day by day through the horizon (spoiling
+## above the spoil-free reserve, the day's supply in, its eating out, and no more kept than the
+## stores hold: sim.food_cap(), the rest rots), and the worst day's (what is left + demand so
+## far) / demand so far: a shortfall carries on, a surplus past the stores' room does not.
 ## sup and add: food by day of the horizon (today's food hands held where they are; a new hand).
 func c_horizon(stores: float, sup: Array, add: Array, seasons: Array, extra_need: Array = []) -> float:
 	var keep := 1.0 - minf(0.9, sim.spoil_rate() * D.DAY_LEN)
 	var safe := float(S["spoil_free"]["food"])
-	var have := 0.0
+	var cap := float(sim.food_cap())
 	var need := 0.0
 	var worst := INF
-	var st := stores
+	var b := stores
 	for j in seasons.size():
-		have += float(sup[j]) + float(add[j])
-		need += food_demand(seasons[j]) + (float(extra_need[j]) if j < extra_need.size() else 0.0)
-		st = safe + maxf(0.0, st - safe) * keep if st > safe else st
-		worst = minf(worst, (st + have) / maxf(1e-6, need))
+		var dj := food_demand(seasons[j]) + (float(extra_need[j]) if j < extra_need.size() else 0.0)
+		need += dj
+		if b > safe: b = safe + (b - safe) * keep
+		b = minf(cap, b + float(sup[j]) + float(add[j]) - dj)
+		worst = minf(worst, (b + need) / maxf(1e-6, need))
 	return worst
 
 ## The persistence forecast, by day of the horizon: every food hand now, held at their work,
@@ -554,7 +564,7 @@ func _weights(site: bool) -> Dictionary:
 	var flow: float = sup[0]
 	if s_now > 0.0:
 		var stores: float = sim.stock["food"]
-		var c_now := (stores + flow) / maxf(1e-6, day_eat * (1.0 + float(work_val("reserve_days")))) # (today's eating, and a reserve in store: meals and births draw on the stores)
+		var c_now := (stores + flow) / maxf(1e-6, food_now_target(day_eat)) # (today's eating, and a reserve in store: meals and births draw on the stores)
 		var buf := float(work_val("food_buffer")) # (food security: births want stores in hand, model §10)
 		var none: Array = []
 		for j in seasons.size(): none.append(0.0)
@@ -1849,7 +1859,8 @@ func good_weight(good: String, w: Dictionary, hands: Dictionary, raw := false) -
 
 ## What one more hand at material `x` is worth (work.inputs, docs/simulation.md §9.3): each good
 ## made from it passes on its worth a piece (its weight as if the material were in hand, per
-## piece a maker's day makes), per unit the piece takes; the material the pieces still wanted
+## piece a maker's day makes), per unit the piece takes, at the material's share of the labour
+## in a piece (its hand-days against the maker's: the rest is the maker's); the material the pieces still wanted
 ## call for (after what is owned, in store and being made) is its demand, covered by what is in
 ## store and the hands bringing it in. The best of the goods' worth a unit, so a material is
 ## never worth less than its best use. 0 while nothing made from it is wanted.
@@ -1863,7 +1874,8 @@ func input_weight(x: String, w: Dictionary, hands: Dictionary) -> float:
 		var made := float(S["work"]["job_secs"]) / float(GOODS[g]["work"])
 		var gw := good_weight(g, w, hands, true)
 		if gw <= 0.0: continue
-		val = maxf(val, gw / made / per)
+		var t_in := per / maxf(1e-6, rate_of(x)) # (hand-days to bring in a piece's material, against a maker's to make it: the piece's worth is shared by the labour in it, never counted whole twice)
+		val = maxf(val, gw / made / per * t_in / (t_in + 1.0 / made))
 		need += maxf(0.0, good_target(g) - float(sim.stock.get(g, 0.0)) - owned_total(g) - float(hands.get(g, 0)) * made) * per
 	if need <= 0.0 or val <= 0.0: return 0.0
 	var r := rate_of(x)

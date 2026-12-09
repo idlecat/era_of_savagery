@@ -88,7 +88,7 @@ func test_lead_from_outpost() -> void:
 func _initialize() -> void:
 	# Each test starts from its own fixed seed, so adding or changing one test never shifts
 	# the random draws (and the outcome) of the tests after it.
-	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_flood_walk, test_dry_beds, test_beds_in_reach, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_trail_routing, test_bridges, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_unit_picture, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_civic_work_indoors, test_walk_priced, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_marketplace, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade, test_marriage, test_automated_mode]
+	var all: Array = [test_personas, test_sanitize, test_full_contract, test_events, test_exploration, test_evolution, test_research_contract, test_translations, test_vice_slots, test_hardships, test_rivals, test_witness_memory, test_work_groups, test_diplomacy, test_war_and_trade, test_endgames, test_night_rest, test_burials, test_night_contracts, test_herd, test_finds, test_nature, test_settling, test_folk, test_mapgen, test_water, test_inventions, test_cultures, test_flood_deer, test_flood_walk, test_dry_beds, test_beds_in_reach, test_feat_details, test_help_and_carry, test_reactions, test_config, test_gm_operations, test_dilemma_config, test_improvements, test_layout, test_campfire_retires, test_audio, test_save_load, test_renovate_settlements, test_building_panel, test_walls, test_structures_config, test_ranks, test_seal, test_forecast, test_field_log, test_outpost_interrupts, test_autumn_decision, test_chief_ledger, test_nemesis, test_opening, test_contract_events, test_lookout_and_smokehouse, test_temple_and_longhouse, test_challenges, test_careers, test_last_stand_and_heritage, test_era3_buildings, test_hungry_sickness, test_policies, test_leaders_and_the_ways, test_crisis, test_director, test_names, test_lands, test_roads, test_trail_routing, test_bridges, test_discovery_odds, test_routine_matters, test_life, test_spend, test_indexes, test_set_aside, test_dispose, test_boundaries, test_day_parts, test_source_rules, test_unit_picture, test_night_renovation, test_teardown, test_regrowth, test_find_data, test_spare_hands, test_rest_at_nearest_fire, test_weigh, test_weigh_dangers, test_band_hunt, test_tiger_stalks, test_danger_adapts, test_gossip, test_conversation, test_back_to_the_kill, test_carcass_rots, test_worked_fields, test_need_rule, test_shifts, test_growth, test_tiers, test_freezing, test_city_path, test_outside_first, test_house_fire, test_depart_needs_who, test_strife, test_dilemma_spacing, test_director_bored, test_flood_homes, test_perf, test_weapons, test_lead_from_outpost, test_rival_growth, test_absorb_clan, test_society_model, test_food_ledger, test_society_alloc, test_tick_caches, test_scripts_compile, test_determinism, test_turn_threads, test_people_memo, test_smoke, test_tools_indoors, test_civic_work_indoors, test_walk_priced, test_store_room, test_threat_sizing, test_gather_spots, test_healing_service, test_cloth, test_order, test_standard, test_safety_training, test_build_price, test_wealth, test_cookhouse_and_pots, test_households_choice, test_storyteller, test_households_purses, test_walls_by_price, test_ventures, test_new_buildings, test_market, test_owned_goods, test_marketplace, test_home_ownership, test_merge_settlements, test_consequences, test_necessity, test_state_dilemmas, test_building_looks, test_war_band, test_battle_rules, test_battle_model, test_battle_melee, test_battle_command, test_battle_dynamics, test_battle_show, test_battle_dials, test_battle_wounds_and_packs, test_families, test_family_verbs, test_skills_fade, test_marriage, test_automated_mode]
 	# --only=test_life,test_smoke (or a part of a name: --only=life) runs just those tests;
 	# a worker (--worker=<file>) is given its batch by exact name (--tests=)
 	var only: Array = []
@@ -4187,6 +4187,7 @@ func test_names() -> void:
 	I18N.setup("en")
 	# when the culture's names run out, the tribe still names its children
 	D.BIRTH_NAMES = []
+	sim.FOOD_STORE_BASE = 100000 # (room to keep it)
 	sim.stock["food"] = 500
 	sim.birth_timer = 9999.0
 	var n0: int = sim.units.size()
@@ -5398,6 +5399,7 @@ func test_growth() -> void:
 	for i in 12:
 		var h = sim.add_structure("hut", sim.dry_spot(D.VILLAGE + Vector2(-260 + (i % 4) * 60, 200 + int(i / 4) * 60)))
 		sim.complete_structure(h, null)
+	sim.FOOD_STORE_BASE = 100000 # (room to keep it: food past the stores' room rots and secures nothing)
 	sim.stock["food"] = 400.0
 	var cb: Dictionary = sim.RULES["births"]
 	var base := 1.0 / float(cb["every"])
@@ -5757,6 +5759,36 @@ func test_walk_priced() -> void:
 	cfg["work"]["trip"]["on"] = false
 	sim.soc.S = cfg
 	check(sim.soc.trip_share(b, "wood") == 1.0, "with the walk not priced, everyone's trip counts the same")
+
+func test_store_room() -> void:
+	print("\n== Food is planned against the stores' room (society.gd c_horizon, food_now_target) ==")
+	var sim = _new_sim()
+	var cap := float(sim.food_cap())
+	var eat: float = sim.soc.food_demand(0)
+	check(sim.soc.food_now_target(eat * 100.0) == cap, "today's window never asks for more than the stores hold (%.0f)" % cap)
+	check(sim.soc.food_now_target(0.1) < cap, "and asks for less when the eating is small")
+	var seasons: Array = [0, 0, 0, 0]
+	var glut: Array = [eat * 4.0, 0.0, 0.0, 0.0] # (four days' food in one, then none)
+	var even: Array = [eat, eat, eat, eat]
+	var none: Array = [0.0, 0.0, 0.0, 0.0]
+	sim.stock["food"] = 0.0
+	var c_even: float = sim.soc.c_horizon(0.0, even, none, seasons)
+	var c_glut: float = sim.soc.c_horizon(0.0, glut, none, seasons)
+	check(c_even >= 0.99, "food that comes in as it is eaten covers the days (%.2f)" % c_even)
+	if eat * 3.0 > cap:
+		check(c_glut < c_even, "a glut past the stores' room rots: it does not carry the days after (%.2f against %.2f)" % [c_glut, c_even])
+	sim.FOOD_STORE_BASE = 1000000
+	var c_room: float = sim.soc.c_horizon(0.0, glut, none, seasons)
+	check(c_room > c_glut, "with room to keep it, the same glut carries them further, less what spoils (%.2f)" % c_room)
+	# a material's worth is its share of the labour in a piece, not the piece's whole worth
+	sim.techs["hide"] = true
+	sim.techs["farming"] = true
+	var w: Dictionary = sim.soc.weights(false)
+	var h: Dictionary = sim.soc.hands_now()
+	var made: float = float(sim.soc.S["work"]["job_secs"]) / float(sim.soc.GOODS["cloth"]["work"])
+	var piece: float = sim.soc.good_weight("cloth", w, h, true) / made
+	var fw: float = sim.soc.input_weight("fibre", w, h)
+	check(fw > 0.0 and fw < piece * sim.soc.rate_of("fibre") * 2.0, "fibre is worth a share of the cloth it makes (%.2f a hand against %.2f a piece)" % [fw, piece])
 
 func test_healing_service() -> void:
 	print("\n== Healing is a healer's work (society.gd heal) ==")
@@ -7710,6 +7742,7 @@ func test_ventures() -> void:
 	sim.complete_structure(tav, null)
 	tav.household = grown[6].id
 	sim.fam.of(grown[6]).purse = 0.0
+	sim.FOOD_STORE_BASE = 100000 # (room to keep the plenty)
 	var g0: float = float(sim.stock.get("goods", 0.0))
 	var f0: float = sim.stock["food"]
 	sim.soc._cache_secure_t = -100.0
@@ -8514,6 +8547,7 @@ func test_necessity() -> void:
 	var sim = _new_sim()
 	var farming: Dictionary = sim.evo.tech_def("farming")
 	check(str(farming.get("relaxes", "")) == "food", "farming relaxes food")
+	sim.FOOD_STORE_BASE = 100000 # (room to keep it)
 	sim.stock["food"] = 5000.0
 	sim.soc._cache_short_t = -10.0
 	sim.soc._cache_secure_t = -100.0

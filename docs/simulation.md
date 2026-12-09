@@ -445,8 +445,10 @@ Food, shelter, warmth, health, safety, order, knowledge, comfort and spirit. Eac
 buildings provide) and a **coverage** = supply ÷ demand.
 
 - **Food** has two coverages: **now** (the stores and today's yield against today's
-  eating), and **the horizon** (the lowest running coverage from now through the next lean
-  season, counting spoilage and the yield to come).
+  eating and a reserve, never more than the stores hold), and **the horizon** (the stores
+  carried day by day from now through the next lean season: spoiling, the yield to come in,
+  the eating out, and no more kept than the stores have room for, the rest rotting; the lowest
+  day's coverage). A harvest past the stores' room does not carry the winter: granaries do.
 - **Benefit** of a coverage C is 1 − (1 − C)² below 1, and 1 at or above it: the first hand
   on a need matters most, and a covered need is worth nothing more.
 - **A shortfall acts in two ways only:** a smooth penalty through the channels the need
