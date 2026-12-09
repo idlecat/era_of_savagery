@@ -334,7 +334,7 @@ allied at the end; no match crossed a feud (quarrels are rare, so no alliance fe
   more. Food above the limit rots fast (3% of the excess a second). Below it, food above a
   small reserve still spoils slowly. Pottery, salt, a smokehouse and smoking racks slow
   spoilage.
-- **Wood, stone, ores, hides, herbs and goods** are stored too and do not spoil.
+- **Wood, stone, ores, hides, fibre, herbs and goods** are stored too and do not spoil.
 - Everything that enters or leaves the stores is booked by source and use (the food
   ledger), and the books always balance.
 
@@ -410,6 +410,8 @@ A second of work yields
   an eruption make fields richer for a while.
 - **Building:** raising, renovating, upgrading, repairing, laying roads and walls, paid
   from the stores (or a purse: §12) and built by hands at the site.
+- **Flax:** a field may be worked for fibre instead of food (flax pulled in the growing
+  seasons, stored for the winter's weaving), by the same hands and places as its food.
 - **Making:** tools, cloth, pots (made indoors at home, wearing out with use), art (carved
   figurines, beads, painted homes), and rarely a named **treasure** that lifts the mood
   for good. When a home exists, art is done inside it.
@@ -484,6 +486,11 @@ A person choosing work weighs every job by
 - **Taste:** their calling, traits, friends and kin at the same work, and the family's
   trade.
 - **Cost:** the walk, the risk to life (§9.6), and fatigue for heavy work.
+- **Materials (built):** a material is priced by what it makes. A hand pulling flax is worth
+  the cloth its fibre lets the makers make: what one more piece of cloth gains, reckoned as if
+  the fibre were in hand, per fibre a piece takes, while the pieces still wanted need more
+  fibre than is in store and coming in. So an empty store of the material no longer shuts the
+  good out: it sends hands to the material.
 - **The walk (built):** walking costs time and food. A gatherer walks there and back once a
   load, a field hand or a builder once a stint; work at home or in the village walks nothing.
   The share of a trip spent at the work itself, set against the mean of those already at that
@@ -604,9 +611,11 @@ most hands into the open, walking far, because the prices that would bring them 
 missing; the office can step back only once they are there:
 1. *The walk is priced* (§9.3, built): a person's own trip, in time and food, enters their
    choice, so a near workshop beats a far bush whenever the prices allow.
-2. *Inputs are priced by what they make*: a raw good (hides for cloth) is worth what the work
-   it opens is worth, so a good in want is never shut out by an empty store of its input, and
-   the makers go to the workshops their trade has built before their homes.
+2. *Inputs are priced by what they make* (built): fibre (flax at the fields) is worth the cloth
+   it makes, so a good in want is never shut out by an empty store of its material; a weavers'
+   hall weaves fibre and a tannery sews hides, the makers go to a workshop whose material is in
+   store, and a workshop is raised only for the makers its material can keep. Wool from flocks
+   waits for a flock animal and its fold.
 3. *The winter is stored*: the autumn rush fills the stores for the horizon, spoilage
    counted, so a healthy winter is lived on them, the hands at the winter workshop (§12).
 4. *The office steps back*: civic falls with the level, and the Steward's placements go to
@@ -917,7 +926,11 @@ haven, sleep), and rules ask for the role, never for a building type.
   the methods not yet known); one standing, a second is worth nothing.
 - **Workshops** (potters' yard, weavers' hall, carpenter's shop and smithy for tools, tannery
   for clothes) are a household's venture: raised when the makers at their good would pay it
-  back, the makers working there faster and paying the family a share.
+  back, the makers working there faster and paying the family a share. Each works its good
+  from a material (cloth: a weavers' hall from fibre, a tannery from hides), and a workshop is
+  raised only for the makers that material can keep at work: what comes in a day and the store
+  spread over the payback days. A maker goes to a workshop with room whose material is in
+  store, else works at a stall or at home from the good's own material.
 - **Placement:** zones (homes, fields, the plaza) on rings round the fire or a grid of
   streets, with fields toward open land. Homes are laid out clear of the spring flood.
 - **Outdated kinds** are no longer raised and are put out once others serve what they

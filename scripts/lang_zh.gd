@@ -3213,6 +3213,7 @@ const STRINGS := {
 	"Farmers": "农人们",
 	"Works the fields from sowing to harvest": "从播种到收获，终日在田里劳作",
 	"Working the field": "在田里劳作",
+	"Pulling flax": "拔亚麻",
 	"Fishing from the dock": "在码头捕鱼",
 	"Fishers": "渔人",
 	"Spends the days at the water with hook and line": "整日守在水边垂钓",

@@ -122,11 +122,11 @@ func level() -> String:
 	_cache_level_t = sim.time if sim.in_tick() else -1.0
 	return lv
 
-## The resource a job brings in ("" for none): gathering its res, a field food.
+## The resource a job brings in ("" for none): gathering its res, a field its crop (food).
 static func job_res(j: Dictionary) -> String:
 	match j.get("type", ""):
 		"gather": return str(j.get("res", ""))
-		"field": return "food"
+		"field": return str(j.get("crop", "food"))
 	return ""
 
 ## Hands on each choice now: gathering by resource, fields as food, crafts, rites, building.
@@ -235,7 +235,7 @@ func measure(hands: Dictionary, dt: float) -> void:
 		for u in sim.living():
 			if u.role == "child" or u.job.get("leisure", false): continue
 			var c := choice_of(u.job)
-			if not (c in S["work"]["trip"]["per_load"] or c == "build"): continue
+			if not (c in S["work"]["trip"]["per_load"] or c in S["work"]["trip"]["per_stint"]): continue
 			var t := trip_time(u, c)
 			if t.is_empty(): continue
 			var acc: Array = _trip_s.get(c, [0.0, 0.0])
@@ -248,7 +248,7 @@ func measure(hands: Dictionary, dt: float) -> void:
 	if _measure_t < float(S["work"]["measure_every"]): return
 	_measure_risk()
 	var k := float(S["work"]["measure_k"])
-	for res in S["work"]["rates"]: # (what came in a day, all sources, against the time measured)
+	for res in D.RESOURCES: # (what came in a day, all sources, against the time measured)
 		var got := float(_yield.get(res, 0.0)) / _measure_t * D.DAY_LEN
 		income[res] = lerpf(float(income.get(res, got)), got, k)
 	_measure_t = 0.0
@@ -582,6 +582,10 @@ func _weights(site: bool) -> Dictionary:
 	for g in GOODS:
 		var gw := good_weight(g, out, hands)
 		if gw > 0.0: out[g] = gw
+	# materials: what the pieces they let the makers make are worth (fibre for cloth)
+	for x in S["work"]["inputs"]["list"]:
+		var iw := input_weight(str(x), out, hands)
+		if iw > 0.0: out[str(x)] = iw
 	# order: disputes and coordination over the keepers' span (the Steward keeps order too)
 	var od := order_demand_hands()
 	if od > 0.0:
@@ -703,7 +707,7 @@ func productivity(u: E.Unit, choice: String) -> float:
 func trip_share(u: E.Unit, choice: String) -> float:
 	var tc: Dictionary = S["work"]["trip"]
 	if not bool(tc["on"]): return 1.0
-	if not (choice in tc["per_load"] or choice == "build"): return 1.0
+	if not (choice in tc["per_load"] or choice in tc["per_stint"]): return 1.0
 	var t := trip_time(u, choice)
 	if t.is_empty(): return 0.0
 	var avg := float(trip_avg.get(choice, 0.0))
@@ -750,6 +754,9 @@ func trip_spot(u: E.Unit, choice: String) -> Array:
 	if choice == "build":
 		var site = sim.site_for(u)
 		if site != null: out.append([at.distance_to(site.pos), stint, true])
+	elif not choice in tc["per_load"]: # (a crop of the fields: flax)
+		var crop_field = sim.free_field(at, reach, sim.crop_types(choice))
+		if crop_field != null: out.append([at.distance_to(crop_field.pos), stint, true])
 	else:
 		var kinds: Array = []
 		if choice == "food":
@@ -915,17 +922,33 @@ func venture_income(t: String) -> float:
 		var ws: Dictionary = sd["workshop"]
 		var g := str(ws["good"])
 		if not GOODS.has(g): return 0.0
-		var makers := minf(float(hands_now().get(g, 0)), float(ws["hands"]))
+		var makers := minf(minf(float(hands_now().get(g, 0)), float(ws["hands"])), shop_supplied(t))
 		var pieces: float = float(S["work"]["job_secs"]) / float(GOODS[g]["work"]) * float(ws["mult"]) * sim.inv.mul("venture")
 		return makers * pieces * float(ws["fee"]) * price_of(g)
 	return 0.0
+
+## How many makers the material of workshop type t keeps at work (recipe(): its input, else
+## the good's cost): what comes in a day (income, measured) and the store spread over the
+## venture's payback days, against what a maker uses there a day. INF for a workshop of no material.
+func shop_supplied(t: String) -> float:
+	var ws: Dictionary = D.STRUCTURES[t]["workshop"]
+	var g := str(ws["good"])
+	var inp: Dictionary = ws.get("input", GOODS[g]["cost"])
+	var pieces: float = float(S["work"]["job_secs"]) / float(GOODS[g]["work"]) * float(ws["mult"]) * sim.inv.mul("venture")
+	var days := float(S["households"]["private"]["ventures"]["payback_days"])
+	var out := INF
+	for x in inp:
+		var per := float(inp[x]) * pieces
+		if per <= 0.0: continue
+		out = minf(out, (float(income.get(x, 0.0)) + float(sim.stock.get(x, 0.0)) / days) / per)
+	return out
 
 ## How many of venture t the tribe has room for: a tavern one per per_people people, a
 ## workshop one per its `hands` makers at its good.
 func venture_room(t: String) -> int:
 	var sd: Dictionary = D.STRUCTURES[t]
 	var vc: Dictionary = S["households"]["private"]["ventures"]
-	if sd.has("workshop"): return int(float(hands_now().get(str(sd["workshop"]["good"]), 0)) / float(sd["workshop"]["hands"]))
+	if sd.has("workshop"): return int(minf(float(hands_now().get(str(sd["workshop"]["good"]), 0)), shop_supplied(t)) / float(sd["workshop"]["hands"]))
 	var per := float(vc["per_people"].get(t, 0.0))
 	return int(float(sim.living().size()) / per) if per > 0.0 else 0
 
@@ -1806,8 +1829,8 @@ func tick(dt: float) -> void:
 ## multiplier times the hands on the work it serves, each valued at the best use of a hand
 ## (the greatest of the other weights), every day the goods last (1 / wear): a tool is worth
 ## the time it gives back over its life. With hands to spare (nothing else weighs), nothing.
-func good_weight(good: String, w: Dictionary, hands: Dictionary) -> float:
-	if not can_make(good) or not sim.can_afford(GOODS[good]["cost"]): return 0.0
+func good_weight(good: String, w: Dictionary, hands: Dictionary, raw := false) -> float:
+	if not can_make(good) or (not raw and not makeable(good)): return 0.0 # (raw: as if its material were in hand, the worth input_weight passes on)
 	var gd: Dictionary = GOODS[good]
 	var made := float(S["work"]["job_secs"]) / float(gd["work"]) # (a full-time maker's day)
 	var target := good_target(good)
@@ -1823,6 +1846,29 @@ func good_weight(good: String, w: Dictionary, hands: Dictionary) -> float:
 	for k in w: best = maxf(best, float(w[k]))
 	var life := 1.0 / maxf(0.01, float(gd["wear"])) # (a good saves time every day it lasts: its worth is the stream, days of use until worn out)
 	return (float(gd["max"]) - 1.0) * gain * best * life
+
+## What one more hand at material `x` is worth (work.inputs, docs/simulation.md §9.3): each good
+## made from it passes on its worth a piece (its weight as if the material were in hand, per
+## piece a maker's day makes), per unit the piece takes; the material the pieces still wanted
+## call for (after what is owned, in store and being made) is its demand, covered by what is in
+## store and the hands bringing it in. The best of the goods' worth a unit, so a material is
+## never worth less than its best use. 0 while nothing made from it is wanted.
+func input_weight(x: String, w: Dictionary, hands: Dictionary) -> float:
+	var need := 0.0
+	var val := 0.0
+	for g in GOODS:
+		if not can_make(g): continue
+		var per := float(GOODS[g]["cost"].get(x, 0.0))
+		if per <= 0.0: continue
+		var made := float(S["work"]["job_secs"]) / float(GOODS[g]["work"])
+		var gw := good_weight(g, w, hands, true)
+		if gw <= 0.0: continue
+		val = maxf(val, gw / made / per)
+		need += maxf(0.0, good_target(g) - float(sim.stock.get(g, 0.0)) - owned_total(g) - float(hands.get(g, 0)) * made) * per
+	if need <= 0.0 or val <= 0.0: return 0.0
+	var r := rate_of(x)
+	var have := float(sim.stock.get(x, 0.0)) + float(hands.get(x, 0)) * r
+	return val * need * M.gain(have / need, r, need)
 
 ## The own coverages of those a piece of `good` would serve, least first (a good for all:
 ## everyone; a tool: the grown-ups at the work it serves, for only they gain by it). Kept for
@@ -1863,13 +1909,43 @@ func next_gain(good: String, queued: float, pieces: float) -> float:
 
 ## Send u to make `good` at home, indoors (their own hut, else the nearest of ours). False if
 ## it can't be made now (unknown, or the stores can't pay its cost).
+## What a piece of `good` is made from at `s`: a workshop's own `input` (structures.json
+## workshop.input: a tannery sews from hides), else the good's cost (cloth: fibre).
+func recipe(good: String, s: E.Structure = null) -> Dictionary:
+	if s != null:
+		var ws: Dictionary = D.STRUCTURES[s.type].get("workshop", {})
+		if str(ws.get("good", "")) == good and ws.has("input"): return ws["input"]
+	return GOODS[good]["cost"]
+
+## The workshop types that make `good` (structures.json workshop.good), in a fixed order.
+var _cache_shops := {}
+func shop_types(good: String) -> Array:
+	if not _cache_shops.has(good):
+		var ts: Array = D.STRUCTURES.keys().filter(func(k): return str(D.STRUCTURES[k].get("workshop", {}).get("good", "")) == good)
+		ts.sort()
+		_cache_shops[good] = ts
+	return _cache_shops[good]
+
+## Whether a piece of `good` can be made now from what is in store: from its own cost, or at
+## one of our workshops from that workshop's input.
+func makeable(good: String) -> bool:
+	if not can_make(good): return false
+	if sim.can_afford(GOODS[good]["cost"]): return true
+	for t in shop_types(good):
+		var ws: Dictionary = D.STRUCTURES[t]["workshop"]
+		if ws.has("input") and sim.can_afford(ws["input"]) and not sim.built_of(t).is_empty(): return true
+	return false
+
 func assign_craft(u: E.Unit, good: String) -> bool:
-	if not can_make(good) or not sim.can_afford(GOODS[good]["cost"]): return false
+	if not makeable(good): return false
 	var hut = workshop_for(u, good)
+	if hut == null and not sim.can_afford(GOODS[good]["cost"]): return false # (only a workshop's input is in store, and none has room)
 	if hut == null: hut = sim.mkt.stall_for(u) # (no workshop: a free stall at the market, by day)
 	if hut == null: hut = sim.own_hut(u)
 	if hut == null: return false
 	sim.set_job(u, {"type": "craft", "good": good, "struct_id": hut.id, "t": 0.0})
+	var sm := shop_makers()
+	sm[hut.id] = int(sm.get(hut.id, 0)) + 1 # (the next asked this tick sees the place taken)
 	sim.give_shift(u)
 	return true
 
@@ -1901,7 +1977,7 @@ func do_craft(u: E.Unit, j: Dictionary, dt: float) -> void:
 	j["t"] = float(j.get("t", 0.0)) + dt * sim.work_mul(u) * sim.skill_mult(u.lv(str(gd["skill"]))) * known_mult(u, str(j.get("good", ""))) * mult
 	if float(j["t"]) < float(gd["work"]): return
 	j["t"] = 0.0
-	if not sim.spend(gd["cost"]):
+	if not sim.spend(recipe(str(j["good"]), hut if at_shop else null)):
 		u.inside = -1
 		sim.set_job(u, {}) # (nothing left to make it from)
 		return
@@ -1923,19 +1999,30 @@ func do_craft(u: E.Unit, j: Dictionary, dt: float) -> void:
 		u.inside = -1
 		sim.set_job(u, {}) # (the stint is over: a new look at what is needed)
 
-## A built workshop for `good` in u's settlement with room for one more maker, or null.
+## A built workshop for `good` in u's settlement with room for one more maker and its input
+## in store (recipe()), or null.
 func workshop_for(u: E.Unit, good: String) -> E.Structure:
 	var at: Vector2 = sim.settlement_of(u.home)
 	var best: E.Structure = null
+	var makers := shop_makers()
 	for s in sim.buildings_of(at):
 		var ws: Dictionary = D.STRUCTURES[s.type].get("workshop", {})
 		if str(ws.get("good", "")) != good: continue
-		var n := 0
-		for o in sim.living():
-			if o.job.get("type", "") == "craft" and int(o.job.get("struct_id", -1)) == s.id: n += 1
-		if n >= int(ws["hands"]): continue
+		if int(makers.get(s.id, 0)) >= int(ws["hands"]) or not sim.can_afford(recipe(good, s)): continue
 		if best == null or s.pos.distance_to(u.home) < best.pos.distance_to(u.home): best = s
 	return best
+
+## Makers at each building now (structure id -> count): counted once a tick, not per question.
+var _cache_shop_makers := {}
+var _cache_shop_makers_t := -1.0
+func shop_makers() -> Dictionary:
+	if sim.in_tick() and _cache_shop_makers_t == sim.time: return _cache_shop_makers
+	var out := {}
+	for o in sim.living():
+		if o.job.get("type", "") == "craft": out[int(o.job.get("struct_id", -1))] = int(out.get(int(o.job.get("struct_id", -1)), 0)) + 1
+	_cache_shop_makers = out
+	_cache_shop_makers_t = sim.time if sim.in_tick() else -1.0
+	return out
 
 # ------------------------------------------------------------------ health, a service (model §4)
 ## The civic workplace for a kind of work, from society.json indoor_work, in the settlement

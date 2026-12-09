@@ -64,7 +64,7 @@ var next_id := 1
 var time := 0.0
 var paused := false
 var speed := 1.0
-var stock := {"food": 45.0, "wood": 35.0, "lore": 0.0, "stone": 0.0, "herbs": 0.0, "copper": 0.0, "tin": 0.0, "goods": 0.0, "tools": 0.0, "hides": 0.0, "cloth": 0.0, "pots": 0.0}
+var stock := {"food": 45.0, "wood": 35.0, "lore": 0.0, "stone": 0.0, "herbs": 0.0, "copper": 0.0, "tin": 0.0, "goods": 0.0, "tools": 0.0, "hides": 0.0, "cloth": 0.0, "pots": 0.0, "fibre": 0.0}
 var known_finds := {} # find id -> day discovered
 var find_loads := {} # find id -> loads stored so far (a find's `risk`: the tribe learns which are safe)
 var find_t := 0.0
@@ -237,6 +237,8 @@ func _init() -> void:
 ## Called by save_game.decode_into() once a saved game is read in: the lookups that aren't
 ## saved and don't notice the change by themselves are made afresh.
 func loaded(legacy := {}) -> void:
+	for r in D.RESOURCES: # (a resource added since the save was made: none in store)
+		if not stock.has(r): stock[r] = 0.0
 	wear_changed()
 	fam.loaded()
 	if not legacy.is_empty(): fam.convert_old(legacy) # (a save from before families)
@@ -2028,7 +2030,10 @@ func deposit(u: E.Unit, j: Dictionary, amt: int) -> void:
 			return
 	stock[j["res"]] += amt
 	if j["res"] == "food": note_food("in", "gather:" + (kind if kind != "" else "?"), amt)
-	if kind == "carcass": give({"hides": amt * float(RULES["gathering"].get("hides_per_meat", 0.0))}) # (a butchered kill gives its hide)
+	if kind == "carcass":
+		var hides := amt * float(RULES["gathering"].get("hides_per_meat", 0.0))
+		give({"hides": hides}) # (a butchered kill gives its hide)
+		soc.note_yield("hides", hides) # (measured as it comes in: what a tannery can count on)
 	soc.note_yield(j["res"], amt)
 	popup(u.pos + Vector2(0, -12), tr("+%d %s") % [amt, tr(j["res"])], {"wood": Color("#d8b483"), "stone": Color("#c8c8d0")}.get(j["res"], Color("#f0a07a")))
 
@@ -2695,6 +2700,10 @@ func field_yields(s: E.Structure) -> bool:
 ## The nearest field or dock of `types` ([] = any worked type) within `reach` of `at`, on
 ## `at`'s side of the water, that yields now and has a free place; null if none.
 var WORKED_TYPES: Array = D.STRUCTURES.keys().filter(func(k): return D.STRUCTURES[k].has("worked")) # (structures.json `worked`)
+## The worked buildings that grow `crop` (structures.json worked.crops; "food" for any).
+func crop_types(crop: String) -> Array:
+	if crop == "food": return WORKED_TYPES
+	return WORKED_TYPES.filter(func(k): return D.STRUCTURES[k]["worked"].get("crops", {}).has(crop))
 func free_field(at: Vector2, reach: float, types: Array = []) -> E.Structure:
 	var best: E.Structure = null
 	for t in (WORKED_TYPES if types.is_empty() else types):
@@ -2705,10 +2714,12 @@ func free_field(at: Vector2, reach: float, types: Array = []) -> E.Structure:
 	return best
 
 ## Send u to work field (or dock) `s`: the game master's verb as much as the Steward's.
-func assign_field(u: E.Unit, s: E.Structure, key := "") -> void:
+func assign_field(u: E.Unit, s: E.Structure, key := "", crop := "food") -> void:
 	var fh := _field_hands()
 	var slot := int(fh.get(s.id, 0))
-	set_job(u, {"type": "field", "struct_id": s.id, "slot": slot}, key)
+	var j := {"type": "field", "struct_id": s.id, "slot": slot}
+	if crop != "food" and D.STRUCTURES[s.type]["worked"].get("crops", {}).has(crop): j["crop"] = crop # (flax and the like: structures.json worked.crops)
+	set_job(u, j, key)
 	fh[s.id] = slot + 1 # (the next one asked this tick sees the place taken)
 
 func _do_field(u: E.Unit, j: Dictionary, dt: float) -> void:
@@ -2717,18 +2728,23 @@ func _do_field(u: E.Unit, j: Dictionary, dt: float) -> void:
 		set_job(u, {}) # (gone, or nothing grows now: free for other work)
 		return
 	var w: Dictionary = D.STRUCTURES[s.type]["worked"]
+	var crop := str(j.get("crop", "food"))
+	var cw: Dictionary = w.get("crops", {}).get(crop, {}) if crop != "food" else w
 	var r := struct_r(s)
 	var spot := s.pos + Vector2.from_angle(int(j.get("slot", 0)) * 2.1 + u.id * 0.37) * r * 0.55
 	if not approach(u, spot, 6, dt):
 		u.act = "Walking to work"
 		return
-	u.act = str(w["act"])
-	u.doing = str(w["doing"])
-	var rate := float(w["food"]) * skill_mult(u.lv("forage")) * soc.tool_mult_for(u, "food") * soc.known_mult(u, "field") * work_mul(u)
+	u.act = str(cw.get("act", w["act"]))
+	u.doing = str(cw.get("doing", w["doing"]))
+	var rate := float(cw.get("rate", w["food"]) if crop != "food" else w["food"]) * skill_mult(u.lv("forage")) * soc.tool_mult_for(u, "food") * soc.known_mult(u, "field") * work_mul(u)
 	var got: float = rate * dt * (1.3 if evo.has_trad("harvest_festival") else 1.0) * hz.food_mult(s.type) * nat.food_mult(s) * inv.mul("yield", s.type)
-	stock["food"] += got
-	note_food("in", "field:" + s.type, got)
-	soc.note_yield("food", got)
+	if crop == "food":
+		stock["food"] += got
+		note_food("in", "field:" + s.type, got)
+	else:
+		give({crop: got})
+	soc.note_yield(crop, got)
 	gain_xp(u, "forage", dt * 0.1)
 	evo.practice(u, str(w.get("practice", "berry")), dt)
 
@@ -3860,7 +3876,9 @@ func _set_to_work_raw(u: E.Unit, choice: String, unbuilt = null, fallback := tru
 		return true
 	var sw: Dictionary = RULES["vice"]["steward"]
 	var at := home_spot(u) # (work is sought round their own house: the walk home at night is short)
-	var field := free_field(at, float(sw["area_r"])) if choice == "food" else null
+	var crop := choice
+	var field := free_field(at, float(sw["area_r"]), crop_types(crop)) if choice == "food" or not crop_types(choice).is_empty() else null
+	if choice != "food" and field == null and not crop_types(choice).is_empty(): return false # (a crop grows only at a field with a free place)
 	if field: choice = "field" # (food: a field or dock with a free place before the wild)
 	if not choice in ["build", "lore", "art", "field"] and find_node(choice, at, D.region_at(at), float(sw["area_r"]), [], u) == null: # (a field is at home: not weighed)
 		if not fallback: # (the one rule: the caller takes the next best by price, society.gd place())
@@ -3873,7 +3891,7 @@ func _set_to_work_raw(u: E.Unit, choice: String, unbuilt = null, fallback := tru
 		if choice == "": return false
 	if choice == "build" and unbuilt == null: return false
 	match choice:
-		"field": assign_field(u, field)
+		"field": assign_field(u, field, "", crop)
 		"build": assign_build(u, unbuilt)
 		"lore": assign_ritual(u, u.home + Vector2(randf_range(-60, 60), -randf_range(30, 70)))
 		"art": folk.start_art(u)

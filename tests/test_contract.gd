@@ -5791,6 +5791,7 @@ func test_cloth() -> void:
 	check(sim.soc.cold_mult() == 1.0 and not sim.soc.can_make("cloth"), "without hide tailoring, no cloth")
 	sim.techs["hide"] = true
 	sim.stock["hides"] = 5.0
+	sim.stock["fibre"] = 5.0
 	var other = sim.living().filter(func(x): return x.role == "")[1]
 	check(sim.soc.known_mult(other, "cloth") == float(sim.soc.S["work"]["known"]), "someone who doesn't know hide tailoring sews at half pace, while they learn")
 	sim.evo.learn(u, "hide")
@@ -5799,12 +5800,36 @@ func test_cloth() -> void:
 	for i in 400:
 		sim.update_unit(u, 0.1)
 		if sim.stock["cloth"] >= 1.0: break
-	check(sim.stock["cloth"] >= 1.0 and sim.stock["hides"] == 4.0 and u.inside >= 0, "clothes are sewn indoors from a hide")
+	check(sim.stock["cloth"] >= 1.0 and sim.stock["fibre"] == 4.0 and sim.stock["hides"] == 5.0 and u.inside >= 0, "clothes are woven indoors from fibre, at home")
 	var cold0: float = sim.hz.cold_rate_as(u, true, "clear")
 	sim.stock["cloth"] = float(sim.living().size())
 	check(sim.hz.cold_rate_as(u, true, "clear") <= cold0 and is_equal_approx(sim.soc.cold_mult(), float(sim.soc.GOODS["cloth"]["cold"])), "clothes for everyone, children too: the cold bites %.0f%% as hard" % (sim.soc.cold_mult() * 100.0))
 	sim.stock["cloth"] = 0.0
 	check(float(sim.soc.weights(false).get("cloth", 0.0)) > 0.0, "with nobody clothed, sewing has a price")
+	# a tannery sews from hides (structures.json workshop.input), the good's own cost is fibre
+	sim.set_job(u, {})
+	u.inside = -1
+	sim.stock["fibre"] = 0.0
+	check(not sim.soc.assign_craft(u, "cloth"), "with no fibre and no tannery, no clothes are made")
+	var tan = sim.add_structure("tannery", sim.dry_spot(u.home + Vector2(90, 40)), true)
+	check(sim.soc.recipe("cloth", tan).keys() == ["hides"] and sim.soc.assign_craft(u, "cloth") and int(u.job.get("struct_id", -1)) == tan.id, "with hides in store, a tannery takes the maker")
+	for i in 400:
+		sim.update_unit(u, 0.1)
+		if sim.stock["cloth"] >= 1.0: break
+	check(sim.stock["cloth"] >= 1.0 and sim.stock["hides"] == 4.0, "and sews clothes there from a hide")
+	# fibre is priced by the cloth it makes, and pulled as flax at the fields
+	sim.stock["cloth"] = 0.0
+	sim.stock["hides"] = 0.0
+	sim.set_job(u, {})
+	u.inside = -1
+	check(float(sim.soc.weights(false).get("cloth", 0.0)) == 0.0, "with nothing to make it from, a maker's day makes nothing")
+	sim.techs["farming"] = true
+	check(float(sim.soc.weights(false).get("fibre", 0.0)) > 0.0, "but the fibre it wants has the price of the clothes it would make (%.3f)" % float(sim.soc.weights(false).get("fibre", 0.0)))
+	var plot = sim.add_structure("farm_plot", sim.dry_spot(u.home + Vector2(-120, 60)), true)
+	check(sim.set_to_work(u, "fibre", null, false) and u.job.get("crop", "") == "fibre" and int(u.job.get("struct_id", -1)) == plot.id, "someone is sent to pull flax at a field")
+	for i in 300: sim.update_unit(u, 0.1)
+	check(sim.stock["fibre"] > 0.0, "and the flax comes in as fibre (%.2f)" % sim.stock["fibre"])
+	check(sim.soc.choice_of(u.job) == "fibre" and int(sim.soc.hands_now().get("fibre", 0)) >= 1, "they are counted at fibre, not at food")
 
 func test_order() -> void:
 	print("\n== Order: keepers against disputes (society.gd, model §6) ==")
@@ -7646,6 +7671,7 @@ func test_new_buildings() -> void:
 	sim3.evo.era = 2
 	var maker = sim3.living().filter(func(u): return u.role == "")[0]
 	var shop = sim3.add_structure("carpenters_shop", sim3.dry_spot(maker.home + Vector2(90, 40)), true)
+	sim3.stock["stone"] = 5.0 # (a workshop takes a maker only with its material in store)
 	check(sim3.soc.workshop_for(maker, "tools") == shop and sim3.soc.workshop_for(maker, "pots") == null, "a carpenter's shop takes toolmakers, not potters")
 	check(sim3.check_invariants().is_empty(), "invariants hold")
 
