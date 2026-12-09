@@ -484,6 +484,15 @@ A person choosing work weighs every job by
 - **Taste:** their calling, traits, friends and kin at the same work, and the family's
   trade.
 - **Cost:** the walk, the risk to life (§9.6), and fatigue for heavy work.
+- **The walk (built):** walking costs time and food. A gatherer walks there and back once a
+  load, a field hand or a builder once a stint; work at home or in the village walks nothing.
+  The share of a trip spent at the work itself, set against the mean of those already at that
+  work (whose walk the measured rate already holds), scales the person's productivity there,
+  and the food the walk burns counts whole, as the time to gather it again. So the same price
+  pays the one living by the trees more than the one across the village, and as the near
+  places are worked out the mean trip lengthens, the measured rate falls and work nearer home
+  wins. Distances are from round the person's home to the nearest place within the Steward's
+  reach, reckoned once a tick per patch of land.
 - **Unpriced choices:** leisure (rest, crafts and rites taken up idly) and a family's own
   projects. A low keep or civic lets these win.
 - **A soft choice:** people mostly take their best work, not always. The chance of a job
@@ -589,6 +598,20 @@ cannot see — and what lets it go again is the price doing its work. The postur
 a description of an office's day, never a state the game enters: no population is a
 threshold, and a tribe that grows from a band into a village in one generation passes through
 the change without a step in it.
+
+**Toward a town that works indoors (designed, in this order).** A grown town still sends
+most hands into the open, walking far, because the prices that would bring them in were
+missing; the office can step back only once they are there:
+1. *The walk is priced* (§9.3, built): a person's own trip, in time and food, enters their
+   choice, so a near workshop beats a far bush whenever the prices allow.
+2. *Inputs are priced by what they make*: a raw good (hides for cloth) is worth what the work
+   it opens is worth, so a good in want is never shut out by an empty store of its input, and
+   the makers go to the workshops their trade has built before their homes.
+3. *The winter is stored*: the autumn rush fills the stores for the horizon, spoilage
+   counted, so a healthy winter is lived on them, the hands at the winter workshop (§12).
+4. *The office steps back*: civic falls with the level, and the Steward's placements go to
+   the late, the blind and the absent and the crews that must be exact, with the brief as plain
+   data (the reserve, the need to lift first); the mandate (§17.1) waits.
 
 **How we would know it works** (to check once the later postures are built): placements per
 grown-up per round fall as the tribe grows while coverage holds — no need sits below its

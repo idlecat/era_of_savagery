@@ -23,6 +23,8 @@ var GOODS: Dictionary = S["goods"].duplicate() # good id -> its config (the _doc
 
 var sim
 var rate := {} # resource -> food (or wood...) a full-time hand brings in a day, measured
+var trip_avg := {} # choice -> the mean share of a trip's time spent at the work, of those at it (trip_share)
+var _trip_s := {} # choice -> [share-seconds, seconds] since the last measure
 var income := {} # resource -> what actually comes in a day, measured (the persistence forecast: today's allocation held)
 var _yield := {} # resource -> amount brought in since the last measure
 var _hand_s := {} # resource -> hand-seconds spent on it since the last measure
@@ -229,6 +231,17 @@ func measure(hands: Dictionary, dt: float) -> void:
 		var fk := food_kind(u.job)
 		_hand_s["food"] = float(_hand_s.get("food", 0.0)) + food_factor_now(fk) * dt
 		_risk_s["food:" + fk] = float(_risk_s.get("food:" + fk, 0.0)) + dt
+	if bool(S["work"]["trip"]["on"]): # (the trip of each at a walked work, as they would reckon it now: the mean their rate was measured over)
+		for u in sim.living():
+			if u.role == "child" or u.job.get("leisure", false): continue
+			var c := choice_of(u.job)
+			if not (c in S["work"]["trip"]["per_load"] or c == "build"): continue
+			var t := trip_time(u, c)
+			if t.is_empty(): continue
+			var acc: Array = _trip_s.get(c, [0.0, 0.0])
+			acc[0] = float(acc[0]) + float(t[0]) * dt
+			acc[1] = float(acc[1]) + dt
+			_trip_s[c] = acc
 	for c in hands: # (every choice's time, for its risk: food's by the kind of food work, below)
 		if c != "food": _risk_s[c] = float(_risk_s.get(c, 0.0)) + float(hands[c]) * dt
 	_measure_t += dt
@@ -248,6 +261,10 @@ func measure(hands: Dictionary, dt: float) -> void:
 			continue
 		var per_day: float = float(_yield.get(res, 0.0)) / hs * float(S["work"]["job_secs"])
 		rate[res] = maxf(guess * float(S["work"]["rate_floor"]), lerpf(rate_of(res), per_day, k)) # (and never below a share of it: a bad season can't shut a kind of work for good)
+	for c in _trip_s:
+		var acc: Array = _trip_s[c]
+		if float(acc[1]) > 0.0: trip_avg[c] = lerpf(float(trip_avg.get(c, float(acc[0]) / float(acc[1]))), float(acc[0]) / float(acc[1]), k)
+	_trip_s.clear()
 	_hand_s.clear()
 	_yield.clear()
 
@@ -673,7 +690,77 @@ func productivity(u: E.Unit, choice: String) -> float:
 	var skill: String = S["work"]["skills"].get(choice, "forage")
 	var p: float = sim.skill_mult(u.lv(skill))
 	if choice == trade_choice(u) and sim.careers.on: p *= float(sim.careers.C["work_mult"])
-	return p
+	return p * trip_share(u, choice)
+
+## What u's walk to a choice does to their hand's worth there (work.trip, docs/simulation.md
+## §9.3), a multiplier on their productivity. Time: the share of a trip spent at the work, W /
+## (W + the walk there and back), against the mean share of those at it now (trip_avg): the
+## measured rate (rate_of) already holds the tribe's mean walk, so a nearer place than theirs
+## pays more and a farther one less. Food: the food the walk burns, as the time to gather it
+## again, is in no measured rate, so it counts whole. Gathering walks once a load (to the nearest
+## place it yields, from round their home); a field and a building site once a stint; work at
+## home or in the village walks nothing (1). 0 when nothing of it is within the Steward's reach.
+func trip_share(u: E.Unit, choice: String) -> float:
+	var tc: Dictionary = S["work"]["trip"]
+	if not bool(tc["on"]): return 1.0
+	if not (choice in tc["per_load"] or choice == "build"): return 1.0
+	var t := trip_time(u, choice)
+	if t.is_empty(): return 0.0
+	var avg := float(trip_avg.get(choice, 0.0))
+	var rel: float = clampf(float(t[0]) / avg, 0.0, float(tc["max_rel"])) if avg > 0.0 else 1.0
+	return rel * float(t[1])
+
+## The best place for a choice near u, as [the share of a trip's time spent at the work, the
+## share of what is left once the food the walk burns is gathered again]; [] when there is none.
+func trip_time(u: E.Unit, choice: String) -> Array:
+	var spot := trip_spot(u, choice)
+	if spot.is_empty(): return []
+	var sv: Dictionary = sim.RULES["survival"]
+	var per_food := float(S["work"]["job_secs"]) / maxf(0.001, rate_of("food")) # (seconds to gather a food)
+	var best: Array = []
+	for opt in spot: # ([distance, work seconds at rate 1, at a field or site: true])
+		var d := float(opt[0])
+		var work: float = float(opt[1])
+		if not bool(opt[2]): work = float(sim.carry_cap(u)) / maxf(0.01, work * float(work_val("gather").get(choice, 1.0)) * sim.skill_mult(u.lv("forage"))) # (a load's collecting)
+		var walk := 2.0 * d / maxf(1.0, sim.walk_speed(u))
+		var burnt := d * (float(S["work"]["trip"]["loaded"]) + 1.0) * float(sv["walk_hunger"]) * float(sv["meal"]) / float(sv["meal_fill"]) # (food: hunger walked off, at a meal's fill; a load home is heavier)
+		var row := [work / (work + walk), (work + walk) / (work + walk + burnt * per_food)]
+		if best.is_empty() or float(row[0]) * float(row[1]) > float(best[0]) * float(best[1]): best = row
+	return best
+
+## The places a choice's work is done near u's home, as [[distance, work seconds, stint?]]:
+## a free field and the nearest wild food yielding now (food), the nearest node (other
+## gathering), the site waiting for builders (build). [] when none is within reach. Kept for
+## the tick per cell of the land (work.trip cell): a town asks once per corner, not per head.
+var _cache_trip := {}
+var _cache_trip_t := -1.0
+func trip_spot(u: E.Unit, choice: String) -> Array:
+	var tc: Dictionary = S["work"]["trip"]
+	var at: Vector2 = sim.home_spot(u)
+	if not (sim.in_tick() and _cache_trip_t == sim.time):
+		_cache_trip = {}
+		_cache_trip_t = sim.time if sim.in_tick() else -1.0
+	var cell := float(tc["cell"])
+	var key := "%d:%d:%s" % [int(floor(at.x / cell)), int(floor(at.y / cell)), choice]
+	if _cache_trip.has(key): return _cache_trip[key]
+	var reach := float(sim.RULES["vice"]["steward"]["area_r"])
+	var sh: Array = sim.RULES["vice"]["steward"]["shift"]
+	var stint := (float(sh[0]) + float(sh[1])) * 0.5
+	var out: Array = []
+	if choice == "build":
+		var site = sim.site_for(u)
+		if site != null: out.append([at.distance_to(site.pos), stint, true])
+	else:
+		var kinds: Array = []
+		if choice == "food":
+			var field = sim.free_field(at, reach)
+			if field != null: out.append([at.distance_to(field.pos), stint, true])
+			kinds = yielding_kinds(sim.hz.season_idx())
+		if choice != "food" or not kinds.is_empty():
+			var n = sim.find_node(choice, at, D.region_at(at), reach, kinds)
+			if n != null: out.append([at.distance_to(n.pos), float(D.node_kind(n.kind, "rate")) if not D.FINDS.has(n.kind) else float(D.FINDS[n.kind].get("rate", 1.0)), false])
+	_cache_trip[key] = out
+	return out
 
 ## The one rule (model §8, the invisible hand): every person works where their hand is worth
 ## most, the work's price (its weight: what one more hand gains the tribe) times their own

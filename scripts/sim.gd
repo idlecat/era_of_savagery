@@ -1087,8 +1087,14 @@ func blow_on_unit(p: E.Predator, prey: E.Unit, dmg: float) -> void:
 	react.trigger("attacked", {"victim": prey, "attacker": p, "at": prey.pos})
 	popup(prey.pos + Vector2(0, -20), tr("-%d") % roundi(dmg), Color("#ff8080"))
 
+const BASE_SPEED := 58.0 # (a person's walk, units a second, before their state and the ground)
+## How fast u walks on open ground, as a person choosing work reckons a trip: their pace,
+## the weather and the tribe's inventions (unit_speed() adds their state and the ground).
+func walk_speed(u: E.Unit) -> float:
+	return BASE_SPEED * u.spd * hz.speed_mult() * inv.mul("speed")
+
 func unit_speed(u: E.Unit) -> float:
-	var s := 58.0 * u.spd
+	var s := BASE_SPEED * u.spd
 	if u.hp < u.max_hp * 0.3 and inv.add("steady") <= 0.0 and battle.state_of(u) != "routed": s *= 0.7 # (bone setting; running for their life, the wounded keep up: battle.gd)
 	if u.job.get("type", "") == "explore": s *= 1.15 # scouts travel light
 	if evo.has_trad("wayfinders"): s *= 1.1
