@@ -262,7 +262,7 @@ The **bridge to the current game** (phase 5) works in three steps:
 2. Run its days while the world clock is slow.
 3. Fold the result back as a refinement of the interval [*d₁*, *d₂*] (§3), through the same ledger.
 
-It requires the daily sim to gain ageing, birth and death that run at rate × `dt`. Today's families never age (docs/VISION.md §3; the note in docs/families.md §4.9), so this is a deliberate change to the current game. It does not happen before the experiment decides.
+It requires the daily sim to gain ageing, birth and death that run at rate × `dt`. Today's families never age (docs/families.md §1, "No ageing, no old age"; its table of what is not modelled repeats it), so this is a deliberate change to the current game. It does not happen before the experiment decides.
 
 ### 10.2 Phases, estimates and feasibility
 
