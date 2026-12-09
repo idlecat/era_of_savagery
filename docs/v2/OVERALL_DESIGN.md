@@ -88,8 +88,8 @@ For each (type, tier) cell: a household count by composition, integer member cou
   - Sequence numbers never change, so slot ids are stable across merges.
   - A bin also records the origin's household count by type over its date range, so a later kin claim has its denominator (§6.2): the chance a household of type T lost a member to the pair is the bin's leavers of type T over the origin's households of that type then — an approximation at year and decade grain.
 - **Lanes.** A slot is in the causal lane if its migrant left from the causal reserve (§3.6), and in the observational lane otherwise. Each lane has its own claim sets, so picks and Great Persons never contend for a slot (V§4). A bin's leaver counts, and the kin-claim chances read from them, are kept per lane: an observational claim's chance divides by all of the origin's households of the type, a causal claim's by the reserve's households of the type.
-- **Sibling families.** Slots whose migrants left the same origin household share a **family id**: a pure function of `(world_seed, pair_id, seq)`, computed by a keyed dyadic merge over the pair's whole sequence range, with merge rates set so that family sizes follow the rule set's siblings-per-household distribution. It costs time logarithmic in the range, is stored nowhere, and depends on no bin, so it is stable across merges and claims by construction. A family's origin descriptor (type, tier) is drawn once, keyed, at its first slot, so siblings — including across years — always agree on it; a family lies entirely in one lane, since its origin household is either in the reserve or not.
-- **Layout.** Each bin has a keyed pseudo-random permutation of its sequence range. It is computed by a small cipher over the range, with its inverse, and never stored. Every count the bin holds is laid out in a fixed canonical block order over the bin's *unclaimed* slots, sorted by the permutation; a slot's descriptor, fate, current cell or onward match is the block its position falls in. Descriptors and fates use two independent permutations; descriptors are family-inherited (above), so the family fixes a slot's descriptor and the permutation only orders slots, and a slot's fate is independent of its family's type and tier within a bin, which is a declared approximation.
+- **Siblings** carry no key. Two slots are siblings when one origin household's claims took both. A household resolved at the origin makes one kin draw per bin leaving its node, against its own type and tier at the bin's date, and claims where the draw says yes (§6.2). A destination-first person's siblings stay unresolved until their origin household is resolved. The cost is per bin, never per migrant, and sibling numbers follow the bins' own leaver counts by construction.
+- **Layout.** Each bin has a keyed pseudo-random permutation of its sequence range. It is computed by a small cipher over the range, with its inverse, and never stored. Every count the bin holds is laid out in a fixed canonical block order over the bin's *unclaimed* slots, sorted by the permutation; a slot's descriptor, fate, current cell or onward match is the block its position falls in. Descriptors and fates use two independent permutations, so a slot's fate is independent of its origin household's type and tier within a bin, which is a declared approximation.
   - A claim removes the slot and one unit of its block together, so no other slot's assignment moves, whatever the order or lane of claims. The layout's positional rules — the first living position, and the like — govern **unclaimed** slots only: a claimed slot's fate is its person's facts, driven by the coupled split at its cell (§5.3); when an outcome lands on a named member, the bin's counts move with that slot's explicit entry, and the unclaimed layout shrinks by the anonymous share alone.
   - Fates are laid out in date order with the living last, so a new death takes the first living position and history does not move.
   - Position queries use the block counts and a sorted list of the bin's claimed positions: O(log claims) per lookup, never O(migrants).
@@ -112,7 +112,7 @@ For each (type, tier) cell: a household count by composition, integer member cou
 
   Either way the books and the entity store never count anyone twice: attached members are inside the cell's counts, detached ones outside them.
 - **Great Person registry**: person id, the event that created them, and their influence inputs (§6.4).
-- **The causal reserve** is not an entity store but a label of the books: a seeded share of each cell's households, drawn at world creation and when households form. The label travels with its household through relabelling, splits, marriages (a keyed draw keeps or drops it for the union) and dissolution, so the reserve's counts move only with dated, camera-invariant household events; a polity-level event names, in its definition, the node whose reserve it draws from. Picks, refinement and crowds never draw from it, and Great Persons draw only from it (§6.1).
+- **The causal reserve** is not an entity store but a label of the books: a seeded share of each cell's households, drawn at world creation and when households form. The label travels with its household through relabelling, splits, marriages (a union across the label is reserve with probability ½, counts drawn on invariant counts; unions with a named partner take the non-reserve outcome first, with the clamp as fallback, so no named person enters the reserve) and dissolution, so the reserve's counts move only with dated, camera-invariant household events; a polity-level event names, in its definition, the node whose reserve it draws from. Picks, refinement and crowds never draw from it, and Great Persons draw only from it (§6.1).
 - Two tiers of storage:
   - **Active entities** are in focus or in a live event, kept as rich objects.
   - **Dormant entities** are packed fixed-width records plus a compressed fact list, advanced only at their seasonal boundary.
@@ -170,7 +170,7 @@ Integer outcomes from probabilities use **binomial and multinomial draws** built
 **Baseline: the global barrier.** All nodes step the same interval `[T, T+Δ)`, where `Δ` is the season, cut short by the next world event anywhere. Each interval runs in three phases:
 1. **Compute.** Every node steps in parallel, reading only its own books and the context snapshots published at `T`. Outgoing transfers are buffered, not delivered.
 2. **Exchange.** The buffers are gathered and sorted by (due date, record id).
-3. **Commit.** Transfers due in the next interval are handed to their receivers; contexts at `T+Δ` are published; commands queued for `T+Δ` are applied.
+3. **Commit.** Transfers due in the next interval are handed to their receivers; contexts at `T+Δ` are published; commands dated `T+Δ` are applied.
 
 After commit, the date `T+Δ` is **complete**: every transfer due before it exists and is placed. Equal dates and first-ever links need no special case, because nothing is delivered before the exchange phase has seen every sender. This form is the scheduler for the four-settlement experiment and for every world until the extension below has passed its tests.
 
@@ -178,17 +178,21 @@ After commit, the date `T+Δ` is **complete**: every transfer due before it exis
 - every node with a transport link to it, since transfers are created only along transport links, and a longer journey is a chain of legs, held in transit by its record;
 - every polity it belongs to.
 
-They are not limited to the nodes that have sent before. The command queue is not among them: commands are dated world events, like shocks (§5.1). Their dates are recorded in the command log, which is part of the run's input, so replay is deterministic, and a command dated inside a started step re-opens that step from its date. There is therefore nothing to promise about commands, and no node's step length is capped by the date the player is looking at.
+They are not limited to the nodes that have sent before. The command queue is not among them.
+
+**Commands carry their date.** Every command is recorded in the command log with the world date it takes effect, so a replay reproduces it under either scheduler. Only the dating of an interactive command differs between the two forms:
+- **Global barrier:** an interactive command is dated at the next interval boundary and applied in the commit phase. A command scheduled for a known date (a scenario, a game master's timed event) cuts the interval like any world event. Nothing is ever re-opened by a command, which keeps the experiment's rule simple.
+- **Pairwise extension:** an interactive command is dated at the world's displayed date and re-opens any step it falls inside (§5.1), so no node's step length is capped by the date the player is looking at. This is why the command queue makes no promise.
 
 **Progress protocol.** A horizon rule alone ("start `[s, f)` once every potential sender has reached `f`") deadlocks: two mutually linked nodes at `s` with zero lookahead each wait for the other. The protocol breaks the cycle with **promises**:
 1. A transfer is always due at or after the end of the step that created it (§5.2, above). So as soon as a node **plans** its next step `[s, f)`, before it can start it, it announces the promise "nothing from me is due before `f`".
 2. A promise is never shortened. An event inside the step re-opens its draws (§5.1) but not its end.
 3. A node may start `[s, f)` when every potential sender's promise is at or past `f`.
 4. Then the node with the **smallest announced end** can always start, since every other promise is at least its own end. Ties start together. So some node always progresses.
-5. Polities promise their next step end like nodes. Commands need no promise (above): they are dated events that re-open steps.
+5. Polities promise their next step end like nodes. Commands need no promise (above).
 
 Context reads reach only into the past (the neighbour's snapshot at its last step end at or before `s`). The argument is plausible but not yet proven. So the extension is adopted only after its tests pass:
-> **glm-5.3:** making the command queue a potential sender promising the minimum committed date deadlocked the protocol by its own rule 3: every node's step end would be capped at the slowest node's progress, so one day-stepping zoomed settlement would have chopped every quiet region's year into days — the pairwise extension quietly reduced to the global barrier. Re-opening (§5.1) is the mechanism the design already had for commands; the promise protocol is for flows and polity events, whose dates the world chooses. The test list below now includes the zoomed-beside-quiet case.
+> **glm-5.3 / claude:** a command queue promising the minimum committed date would have capped every node at the slowest one, so one day-stepping zoomed settlement would chop every quiet region's year into days. Hence re-opening in the pairwise form, and boundary dating under the barrier, where nothing waits on promises.
 
 - the equal-date and first-link counterexamples;
 - the two-node mutual-link test with zero lookahead (§11);
@@ -274,7 +278,7 @@ Population is not changed by either.
 
 When someone is sampled, their immediate world is drawn at once:
 - **Household.** Drawn from their cell: a composition from the cell's histogram, the other members' ages from the cell's age vectors by the exchangeability assumption (still as counts unless they are sampled too), and for a detached household, its stock share.
-- **Kin abroad.** For each pair whose flow left this node, the chance that this household lost a member to it is the bin's leavers of matching type in the sampler's lane over that lane's denominator — the origin's households of that type, or the reserve's for the causal lane (§3.4). If the draw says yes, a slot is **claimed** in the sampler's lane: the first unclaimed position on this side and lane in the matching descriptor block of the bin's layout, found by index (§3.4). On the origin side the claim covers the slot's whole sibling family — exactly the members this household lost; on the destination side it claims the one slot and reads the family id for siblings. The claim becomes a fact.
+- **Kin abroad.** For each pair whose flow left this node, the chance that this household lost a member to it is the bin's leavers of matching type in the sampler's lane over that lane's denominator — the origin's households of that type, or the reserve's for the causal lane (§3.4). If the draw says yes, a slot is **claimed** in the sampler's lane: the first unclaimed position on this side and lane in the matching descriptor block of the bin's layout, found by index (§3.4). The draw is made once per bin, at the bin's date, against the household's type and tier then. The claim becomes a fact.
 - **The relative's fate** is read off the layout, never drawn from a shrinking pool:
   - *Still at the destination:* the relative is named (attached) in the laid-out cell of the destination's origin group.
   - *Died:* a dated death becomes a fact, and the books are untouched.
@@ -283,7 +287,7 @@ When someone is sampled, their immediate world is drawn at once:
 
   The walk is one bin at a time in date order, so its cost is the chain's length times a log of the claims per bin.
 - **Identity.** Before anyone on a chain is exposed, the chain is walked back to its root, and every slot on it is claimed together. The person's id is the root's (§3.1).
-- **Siblings across years** share a family id — a pure function of the sequence number, not of any bin (§3.4) — so both sides agree on who is kin, whatever the merge state of the records.
+- **Siblings across years** are the slots one origin household claimed. For a person sampled at the destination first, asking for their siblings resolves their origin household as an origin-side claim (placed first as a constraint, then attached), which makes its own kin draws in the origin's other bins.
 
 Both sides look up with the same procedure and each reads only its own claims in its own lane, so the pairing doesn't depend on which side was sampled first (V§4).
 
@@ -383,7 +387,7 @@ An optional narrator, such as an LLM, reads queries and the fact journal and pro
   - Stocks reconcile against production, consumption, wear and transfers.
   - Facts are never contradicted.
 - **Reference oracle:** a plain, slow, fully person-level model that calls the same rule set per household. It is the judge for the coarse model (V§8).
-- **Experiment harness:** paired seeds, shock schedules, camera schedules, the paused order test, the merge test (including a sibling family claimed across a merge), the behaviour and composition gates, the scaling check (below), and a batching check comparing long-step arrivals with an all-seasonal run (§5.2).
+- **Experiment harness:** paired seeds, shock schedules, camera schedules, the paused order test, the merge test (including siblings resolved across a merge), the behaviour and composition gates, the scaling check (below), and a batching check comparing long-step arrivals with an all-seasonal run (§5.2).
 - **Comparison contracts.** Every comparison names its contract (V§8):
   - Thread schedule only: identical authoritative state.
   - Paused endpoint order, same-side order fixed: identical established facts.
