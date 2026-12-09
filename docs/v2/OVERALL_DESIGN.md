@@ -77,7 +77,11 @@ A node's books are a small fixed-shape table, stored **column-wise** (one array 
 | Age (for member counts) | single years, by role | ~80 |
 | Origin group (inside each cell) | native, or arrived in a tracked inbound bin | 1 + tracked bins |
 
-For each (type, tier) cell: a household count by composition, integer member counts by single year of age, and integer stock totals per good. Immigrants are a labelled subset of the cell by origin group (V§4), with their own counts by composition and age; a group is a sub-table, not a copy. A household belongs to one origin group; a marriage that merges households of two groups takes one of them by a keyed draw — a declared approximation, logged like any other. For the node as a whole: productive capacity (land, tools), institutions (policy values), and the settlement context derived each step (prices, food per head). A settlement's books are about a thousand integers, plus a small table per tracked origin group. Region nodes use five-year age bins. Means are always derived (totals ÷ count) and never stored.
+For each (type, tier) cell: a household count by composition, integer member counts by single year of age, and integer stock totals per good. Immigrants are a labelled subset of the cell's **members** by origin group (V§4): per group, member counts by cell and age; a group is a sub-table, not a copy. Provenance belongs to **people, not households**:
+- A household has no origin group, and a marriage, split or relabelling moves each member with their own label.
+- A child born locally is native, whoever the parents are.
+- A group's counts change only through person-level events (arrival, death, onward move, return), so it always equals its recorded arrivals minus its recorded exits.
+- Which household an immigrant lives in is left to the exchangeability assumption like everyone else's. For the node as a whole: productive capacity (land, tools), institutions (policy values), and the settlement context derived each step (prices, food per head). A settlement's books are about a thousand integers, plus a small table per tracked origin group. Region nodes use five-year age bins. Means are always derived (totals ÷ count) and never stored.
 
 **What the books leave out is declared.** Which members share a household is not stored. When a household-level outcome needs it, the rule set's **exchangeability assumption** assigns members to households: households of one composition in one cell are exchangeable, and the ages of one role are spread over them without replacement (V§3). Ageing is a shift of the age vectors at the year boundary, not a draw.
 
@@ -86,7 +90,7 @@ For each (type, tier) cell: a household count by composition, integer member cou
 - **Flow records.** For each link pair, people moving between its two ends are numbered by a pair-scoped **sequence number** as they move. A record is a **date bin** over a range of sequence numbers. It holds the composition counts of that range, and the explicit entries for slots already claimed.
   - Bins start seasonal and later merge into years, then decades (§6.5).
   - Sequence numbers never change, so slot ids are stable across merges.
-  - A bin also records the origin's household count by type over its date range, so a later kin claim has its denominator (§6.2): the chance a household of type T lost a member to the pair is the bin's leavers of type T over the origin's households of that type then — an approximation at year and decade grain.
+  - A bin also records, per lane, the origin's household count by type over its date range, so a later kin claim has its denominator (§6.2). The observational lane counts only non-reserve households and leavers; the causal lane only reserve ones. Merging adds the leavers and keeps the households' mean over the range: an approximation at year and decade grain.
 - **Lanes.** A slot is in the causal lane if its migrant left from the causal reserve (§3.6), and in the observational lane otherwise. Each lane has its own claim sets, so picks and Great Persons never contend for a slot (V§4). A bin's leaver counts, and the kin-claim chances read from them, are kept per lane: an observational claim's chance divides by all of the origin's households of the type, a causal claim's by the reserve's households of the type.
 - **Siblings** carry no key. Two slots are siblings when one origin household's claims took both. A household resolved at the origin makes one kin draw per bin leaving its node, against its own type and tier at the bin's date, and claims where the draw says yes (§6.2). A destination-first person's siblings stay unresolved until their origin household is resolved. The cost is per bin, never per migrant, and sibling numbers follow the bins' own leaver counts by construction.
 - **Layout.** Each bin has a keyed pseudo-random permutation of its sequence range. It is computed by a small cipher over the range, with its inverse, and never stored. Every count the bin holds is laid out in a fixed canonical block order over the bin's *unclaimed* slots, sorted by the permutation; a slot's descriptor, fate, current cell or onward match is the block its position falls in. Descriptors and fates use two independent permutations, so a slot's fate is independent of its origin household's type and tier within a bin, which is a declared approximation.
@@ -112,7 +116,7 @@ For each (type, tier) cell: a household count by composition, integer member cou
 
   Either way the books and the entity store never count anyone twice: attached members are inside the cell's counts, detached ones outside them.
 - **Great Person registry**: person id, the event that created them, and their influence inputs (§6.4).
-- **The causal reserve** is not an entity store but a label of the books: a seeded share of each cell's households, drawn at world creation and when households form. The label travels with its household through relabelling, splits, marriages (a union across the label is reserve with probability ½, counts drawn on invariant counts; unions with a named partner take the non-reserve outcome first, with the clamp as fallback, so no named person enters the reserve) and dissolution, so the reserve's counts move only with dated, camera-invariant household events; a polity-level event names, in its definition, the node whose reserve it draws from. Picks, refinement and crowds never draw from it, and Great Persons draw only from it (§6.1).
+- **The causal reserve** is not an entity store but a label of the books: a seeded share of each cell's households, drawn at world creation and when households form. The label travels with its household through relabelling, splits, marriages (a union across the label always leaves the reserve; the reserve's share is held by its labelling rate at household formation, a controller reading only the reserve's own invariant counts — so no named person enters it and no clamp ever touches it) and dissolution, so the reserve's counts move only with dated, camera-invariant household events; a polity-level event names, in its definition, the node whose reserve it draws from. Picks, refinement and crowds never draw from it, and Great Persons draw only from it (§6.1).
 - Two tiers of storage:
   - **Active entities** are in focus or in a live event, kept as rich objects.
   - **Dormant entities** are packed fixed-width records plus a compressed fact list, advanced only at their seasonal boundary.
@@ -182,7 +186,12 @@ They are not limited to the nodes that have sent before. The command queue is no
 
 **Commands carry their date.** Every command is recorded in the command log with the world date it takes effect, so a replay reproduces it under either scheduler. Only the dating of an interactive command differs between the two forms:
 - **Global barrier:** an interactive command is dated at the next interval boundary and applied in the commit phase. A command scheduled for a known date (a scenario, a game master's timed event) cuts the interval like any world event. Nothing is ever re-opened by a command, which keeps the experiment's rule simple.
-- **Pairwise extension:** an interactive command is dated at the world's displayed date and re-opens any step it falls inside (§5.1), so no node's step length is capped by the date the player is looking at. This is why the command queue makes no promise.
+- **Pairwise extension:** a node's step has three horizons, kept apart:
+  - **Planned:** the step's end is announced as a promise (below).
+  - **Computed:** the step has been run, but its context and transfers are held privately.
+  - **Committed:** they are published to other nodes.
+
+  A step may be **computed** as far ahead as its inputs allow, but **committed** only up to the **interactive horizon**: the world's displayed date. An interactive command is dated no earlier than that horizon, so it can only fall in a step that is planned or computed, never in a committed one. A command inside a computed step discards that computation and re-runs the step, re-opened at the command's date (§5.1). Nothing it produced had been published, so there is no rollback and nothing dependent to invalidate. A quiet region's year step is not cut into days: it is computed once and simply commits when the displayed date passes its end. Without a player (a headless run, a replay), the horizon is unbounded and commands come from the log with their dates.
 
 **Progress protocol.** A horizon rule alone ("start `[s, f)` once every potential sender has reached `f`") deadlocks: two mutually linked nodes at `s` with zero lookahead each wait for the other. The protocol breaks the cycle with **promises**:
 1. A transfer is always due at or after the end of the step that created it (§5.2, above). So as soon as a node **plans** its next step `[s, f)`, before it can start it, it announces the promise "nothing from me is due before `f`".
@@ -191,12 +200,12 @@ They are not limited to the nodes that have sent before. The command queue is no
 4. Then the node with the **smallest announced end** can always start, since every other promise is at least its own end. Ties start together. So some node always progresses.
 5. Polities promise their next step end like nodes. Commands need no promise (above).
 
-Context reads reach only into the past (the neighbour's snapshot at its last step end at or before `s`). The argument is plausible but not yet proven. So the extension is adopted only after its tests pass:
-> **glm-5.3 / claude:** a command queue promising the minimum committed date would have capped every node at the slowest one, so one day-stepping zoomed settlement would chop every quiet region's year into days. Hence re-opening in the pairwise form, and boundary dating under the barrier, where nothing waits on promises.
+> **glm-5.3 / claude:** a command queue promising the minimum committed date would have capped every node at the slowest one, so one day-stepping zoomed settlement would chop every quiet region's year into days. Hence computing ahead and committing at the interactive horizon in the pairwise form, and boundary dating under the barrier, where nothing waits on promises.
 
+Context reads reach only into the past (the neighbour's *committed* snapshot at its last step end at or before `s`). The argument is plausible but not yet proven. So the extension is adopted only after its tests pass:
 - the equal-date and first-link counterexamples;
 - the two-node mutual-link test with zero lookahead (§11);
-- a day-stepping zoomed settlement beside a quiet year-stepping region, with commands arriving throughout: the region must keep its year steps, and the replay must reproduce every re-opening;
+- a day-stepping zoomed settlement beside a quiet year-stepping region, with commands arriving throughout: the region must keep its year steps, a command must never land in a committed step, and the replay must reproduce every re-opening;
 - replay fingerprints identical to the global barrier's under random thread schedules.
 
 - **Cost of the extension: batched arrivals.** A person who leaves early in a quiet region's year-long step arrives no earlier than the step's end, so arrivals from long-step nodes come in batches, up to one step late. This is bounded two ways:
@@ -225,7 +234,7 @@ The counts were drawn before anyone was labelled, so **no aggregate depends on w
 - first, the outcomes the facts force on observed households (a household whose last children come of age; one that cannot lose a child it doesn't have);
 - then the rest among **all** of the atom's remaining households, observed and anonymous alike, constrained by the observed households' known compositions. Observation pins which households can take which outcome; it never shields a household from the stochastic ones.
 
-If the forced outcomes exceed the drawn count, or leave too few households to take it, the count moves to the nearest feasible value. This **clamp** is the only way observation touches an aggregate. Each clamp is logged with its cause, and their frequency is gated (§11).
+If the forced outcomes exceed the drawn count, or leave too few households to take it, the count moves to the nearest feasible value. This **clamp** is the only way observation touches an aggregate. Each clamp is logged with its cause and size, and the observation-effect gate (V§8: clamp rate, correction size, downstream divergence and Great Person differences, against unobserved paired runs) judges them (§11).
 
 Rules are evaluated **once per (cell, composition), on the representative household** (mean stocks of the cell, the composition's members), against the node's context.
 - Where a rule's threshold falls inside a cell's spread, the cell is split by a finer tier (targeted splitting, V§9 Q7). This is configured per rule set and checked offline against the reference (§11). Nonlinear rules away from thresholds and the exchangeability assumption are separate error sources, measured separately.
@@ -278,7 +287,7 @@ Population is not changed by either.
 
 When someone is sampled, their immediate world is drawn at once:
 - **Household.** Drawn from their cell: a composition from the cell's histogram, the other members' ages from the cell's age vectors by the exchangeability assumption (still as counts unless they are sampled too), and for a detached household, its stock share.
-- **Kin abroad.** For each pair whose flow left this node, the chance that this household lost a member to it is the bin's leavers of matching type in the sampler's lane over that lane's denominator — the origin's households of that type, or the reserve's for the causal lane (§3.4). If the draw says yes, a slot is **claimed** in the sampler's lane: the first unclaimed position on this side and lane in the matching descriptor block of the bin's layout, found by index (§3.4). The draw is made once per bin, at the bin's date, against the household's type and tier then. The claim becomes a fact.
+- **Kin abroad.** For each pair whose flow left this node, **how many** members this household sent in the bin is drawn, not whether: the bin's `L` leavers of matching type in the sampler's lane, spread over that lane's `H` households of that type (§3.4), give each household `Binomial(L, 1/H)` leavers, capped by the rule set's limit for a household of its composition. That is the exchangeability assumption applied to departures, and it allows two siblings to leave in one season. For each leaver drawn, a slot is **claimed** in the sampler's lane: the next unclaimed position on this side and lane in the matching descriptor block of the bin's layout, found by index (§3.4). The draw is made once per bin, at the bin's date, against the household's type and tier then. Under merging, `Binomial(L₁+L₂, 1/H̄)` agrees with the separate seasonal draws exactly when the household count was steady and approximately otherwise: merging then changes the distribution of a later claim's multiplicity slightly, not only its date, and the merge test measures it. The claim becomes a fact.
 - **The relative's fate** is read off the layout, never drawn from a shrinking pool:
   - *Still at the destination:* the relative is named (attached) in the laid-out cell of the destination's origin group.
   - *Died:* a dated death becomes a fact, and the books are untouched.
@@ -317,7 +326,9 @@ On the world calendar, bins older than the retention window merge: seasons into 
 - Sequence numbers, and so slot ids, are unchanged.
 - A claim after a merge draws its exact date inside the bin.
 
-Fate tables and origin groups merge with their bins. An origin group below a size floor folds into one pooled group per pair, whose members are then exchangeable across arrival bins: a declared approximation. Beyond the retention window, a pair's groups fold into its pooled group whatever their size — the dates of their ties are blurred there anyway — so a hub's tracked groups stay at the window's width, never at its history's length. Migrant stocks are sums over origin groups, which merging does not change, so compaction never changes behaviour. Memory per pair grows with the number of bins and tracked origin groups, not with the number of migrants.
+Fate tables and origin groups merge with their bins. An origin group below a size floor folds into one pooled group per pair, whose members are then exchangeable across arrival bins: a declared approximation. Beyond the retention window, a pair's groups fold into its pooled group whatever their size, so a hub's tracked groups stay at the window's width, never at its history's length.
+
+**Pooling coarsens dates, never links.** When groups pool, their bins' fate tables pool with them into one **pooled fate table** per pair. It holds the pooled migrants' fates, including onward moves by onward bin, laid out over the union of the pooled bins' unclaimed slots by one permutation. An onward bin from a pooled group records that group as its provenance. So a chain walk through a pooled group still matches by position, from the onward slot to a slot of the pooled A→B bins, and continues to the root. It never stops at the pool. Provenance never folds into the native population, and the cost is one table per inbound pair. Migrant stocks are sums over origin groups, which merging does not change, so compaction never changes behaviour. Memory per pair grows with the number of bins and tracked origin groups, not with the number of migrants.
 
 ### 6.6 Choosing resolution
 
@@ -391,7 +402,7 @@ An optional narrator, such as an LLM, reads queries and the fact journal and pro
 - **Comparison contracts.** Every comparison names its contract (V§8):
   - Thread schedule only: identical authoritative state.
   - Paused endpoint order, same-side order fixed: identical established facts.
-  - Observation schedule: identical aggregates except at logged, gated clamps; identical Great Persons; laid-out fates, descriptors and matches of unclaimed slots identical; unnamed members' realized fates agree in distribution only — the named/anonymous split of each draw is the declared divergence, measured; facts about people named in both schedules compatible; each journal consistent with the books.
+  - Observation schedule: identical aggregates and Great Persons until a clamp fires, then agreement in distribution within the observation-effect gate; laid-out fates, descriptors and matches of unclaimed slots identical; unnamed members' realized fates agree in distribution only — the named/anonymous split of each draw is the declared divergence, measured; facts about people named in both schedules compatible; each journal consistent with the books.
   - Sampling across a compaction: prior facts preserved, later claims feasible and consistent.
   - Simulation resolution: exact accounting, behaviour within declared tolerances.
 - **Order and camera fuzzing:** random interleavings of pick, refine, coarsen and step on the same world, each checked under the contract that applies to it.
@@ -404,6 +415,7 @@ An optional narrator, such as an LLM, reads queries and the fact journal and pro
   - household transitions (2+2 against 1+3 children), unobserved and **observed before ageing**, counting clamps;
   - whole against split seasons;
   - equal-date and first-link delivery, and the two-node zero-lookahead test for the pairwise extension.
+- **The new joint-consistency cases** (V§8): the reserve through a cross marriage with a named partner; provenance through immigrant–native and mixed-group marriages and a locally born child; kin multiplicity, including after a merge and with lane-correct denominators; identity through a pooled intermediate group from both ends; dense observation for the observation-effect gate.
 - **Scaling check** at two population sizes measures, besides coarse-step time and book size, the **worst-case** claim latency (a rare descriptor at the end of a large flow, a long chain) and pending-event storage. Both must stay flat as population grows.
 - **Replay fingerprints:** hash the snapshot at each date. The same seed and command log must give the same hashes for any thread count.
 
@@ -416,12 +428,12 @@ An optional narrator, such as an LLM, reads queries and the fact journal and pro
 | Books, step engine, counter-based randomness | Low | High | Small fixed tables, integer arithmetic, well-known techniques |
 | Season-keyed draws with lazy dyadic dates (split = re-time) | Medium | High | Counts split on demand by keyed binomials; storage per outcome, never per event; the whole-against-split test confirms it |
 | Coupled split (observation-neutral aggregates) | Medium | High | Draw counts first, apportion after through one label hierarchy, named members chosen by keyed rank; aggregates are naming-invariant, and unnamed fates are invariant under claims but only distributionally invariant under naming (the named/anonymous split) — checked by the coupling, uniformity and unnamed-divergence tests |
-| Facts as constraints, with clamps | Medium | Medium | Simple to run; how often observation forces a clamp is unknown until measured |
-| Causal reserve | Low–medium | High | One more invariant label on the books; its cost is that reserve members are not shown until drawn |
+| Facts as constraints, with clamps | Medium | Medium | Simple to run; a clamp's effects spread through context to later outcomes and Great Persons, so the observation-effect gate, not a frequency count, decides whether the mechanism is acceptable |
+| Causal reserve | Low–medium | High | One more invariant label; cross unions leave it and a formation-rate controller holds its share, so no named person enters it; its members are not shown until drawn |
 | Scheduler, global barrier | Low–medium | High | Compute, exchange, commit; a date is complete after the exchange |
 | Scheduler, pairwise extension | High | Unproven | Potential senders plus planned-end promises; the progress argument is simple, but adopted only after its tests |
 | Ledger, slots, lanes, compaction | Medium | High | Append-only sequences with derived ids; compaction is a fold over bins |
-| Origin groups, fate tables, bin layouts, root identities | Medium–high | Medium | New state; the layout makes claims order-free by construction and lookups indexed, but whether pooled groups lose too much is open |
+| Origin groups, fate tables, bin layouts, root identities | Medium–high | Medium | Person-level provenance and pooled fate tables keep counts exact and chains linked; whether pooled dates and merged multiplicities lose too much is open |
 | Sampling, kin claims, Great Persons | Medium–high | Medium–high | The mechanics are simple; the counterexample and fuzz tests decide |
 | Refinement with constraints | High | Medium | Feasibility can fail in corner cases; Failure keeps the system safe, but how often it fires is unknown |
 | Coarse-model accuracy (the behaviour gate) | Research | Uncertain | This is what the experiment answers. Exchangeability may lose too much, and representative households may need more state |
@@ -431,7 +443,7 @@ An optional narrator, such as an LLM, reads queries and the fact journal and pro
 
 ### 12.2 Build order
 
-0. **Counterexample tests** (§11, V§8), each on a few hand-built cells and bins with the smallest machinery that can run it. The first five are the joint-consistency cases, where totals, identities, household membership, provenance and causal claims must describe one realization: Great Person exhaustion, uniform named outcomes, observed households before ageing, scarce fates across lanes, and identity along a chain. Then the rest: sampling coupling, concrete against mean, the unobserved chain with deaths, whole against split seasons, equal-date delivery, and worst-case cost. Their results decide what the books carry. Any of them failing sends the design back here, not forward.
+0. **Counterexample tests** (§11, V§8), each on a few hand-built cells and bins with the smallest machinery that can run it. First the joint-consistency cases, where totals, identities, household membership, provenance and causal claims must describe one realization: Great Person exhaustion, the reserve through a cross marriage, uniform named outcomes, observed households before ageing, provenance through marriage and local births, kin multiplicity, scarce fates across lanes, and identity along a chain, including through a pooled group. Then dense observation against the observation-effect gate. Then the rest: sampling coupling, concrete against mean, the unobserved chain with deaths, whole against split seasons, equal-date delivery, and worst-case cost. Their results decide what the books carry. Any of them failing sends the design back here, not forward.
 1. **Rule set and reference oracle.** Then check the oracle's demography for credibility.
 2. **Books, step engine and the invariant checker.** Run on one node, then on four nodes with flows, under the global barrier (§5.2).
 3. **Ledger, slots, origin groups, sampling and refinement,** with the paused order test and the merge test.
