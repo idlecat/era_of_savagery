@@ -3,12 +3,16 @@
 Step 0 of the build order in [OVERALL_DESIGN.md](../../docs/v2/OVERALL_DESIGN.md) §12.2: small hand-built cases, each written so that the design could fail it, run before the machinery they test exists. It is engine-independent like the design (Python, standard library only), and `experiments/.gdignore` keeps Godot from scanning it.
 
 ```sh
-python3 -m unittest discover -s experiments/v2_step0 -v      # ~3 s
+python3 -m unittest discover -s experiments/v2_step0 -v      # 33 tests, ~20 s
+python3 experiments/v2_step0/gate.py [seeds]                 # the observation-effect gate, 1600 seeds, ~1 min on 10 cores
 ```
 
 - `keyed.py`: keyed randomness (OD §5.1). Every draw is a pure function of its key: binomial and hypergeometric draws by inverse CDF on one keyed uniform, and a keyed permutation (a Feistel cipher with cycle walking) that is never stored.
 - `mechanisms.py`: the smallest form of each mechanism, as the docs describe it. Where a review made the docs replace a rule, the replaced rule is kept as `old_*`.
-- `test_step0.py`: the counterexamples. Wherever an `old_*` rule exists, the test also checks that the counterexample catches it, so a passing test is known to be able to fail.
+- `settlement.py`: one settlement's coarse books over ten years with the mechanisms together: households by composition and reserve label, adults by origin group, children by single year of age, attached (named) households inside those counts, two-stage household events with minimal clamps, the reserve and its controller, immigration by arrival bin, Great Persons from the reserve. `Settlement.check()` runs the OD §11 invariants after every season. Switches keep the replaced rules: `PICKS = "detach"`, `CLAMP = "redraw"`, `RESERVE = "reserve-born"`.
+- `gate.py`: the observation-effect gate (V§8) on that settlement.
+- `chain.py`: migration chains over a few settlements: departure bins with provenance and fate layouts, onward links by position, pools with dated greedy matching, root identities, exposure. Switches keep the replaced rules: `CLAIM = "back"`, `ID = "movement"`, `POOL_MATCH = "undated"`.
+- `test_step0.py`, `test_settlement.py`, `test_chain.py`: the counterexamples. Wherever a replaced rule exists, the test also checks that the counterexample catches it, so a passing test is known to be able to fail.
 
 ## Covered
 
@@ -22,8 +26,14 @@ python3 -m unittest discover -s experiments/v2_step0 -v      # ~3 s
 | Pooled chronology: an onward move in year 5 never pinned on a year-20 arrival; claim stability | `PooledChronology` | the date-blind pooled layout |
 | Observed households before ageing: facts never contradicted, clamps counted | `ObservedHouseholds` | — |
 | Reserve through a cross marriage with a named partner | `Reserve` | the ½ rule with forcing lets naming move the reserve |
+| All mechanisms together for ten years: every invariant every season, unobserved, ordinary and dense observation, with and without a shock | `test_settlement.Invariants` | — |
+| Identical aggregates and Great Persons until the first clamp | `test_settlement.Contract` | member labels drawn from the anonymous only change the books with no clamp |
+| The observation-effect gate can fail | `test_settlement.Gate` | detached picks (named people outside the hazards) fail it |
+| Identity along a chain, sampled from either end; exposure never changes anyone else's id | `test_chain.ChainIdentity` | claiming only back to the root; a new id per movement |
+| A person named before leaving, with returns home | `test_chain.NamedBeforeLeaving` | — |
+| Chronology through a pooled group | `test_chain.PooledChronology` | the undated pooled match |
 
-## First findings
+## First finding, in isolation
 
 **Clamp rate against observation density** (coming of age in two-child households; the toy truth is itself exchangeable):
 
@@ -36,14 +46,27 @@ python3 -m unittest discover -s experiments/v2_step0 -v      # ~3 s
 | 100 | 10% | 0.002 | 0.002 |
 | 100 | 75% | 0.248 | 0.481 |
 
-Under ordinary observation the clamp is rare. Under dense observation it is the norm, even here, where the truth is exchangeable: a draw that ignores the facts conflicts with them once facts pin much of a cell. So the observation-effect gate (V§8) is not a formality. Dense observation of small settlements is exactly where it will be decided, and the downstream measurement, not the clamp count, is what matters. If the gate fails there, the candidates are: carry more household state (for example, counts of households by number of children near a transition), or limit how densely one settlement can be named.
+In isolation, under ordinary observation the clamp is rare; the combined runs below show it is not once member labels are drawn too. Under dense observation it is the norm, even here, where the truth is exchangeable: a draw that ignores the facts conflicts with them once facts pin much of a cell. So the observation-effect gate (V§8) is not a formality. Dense observation of small settlements is exactly where it will be decided, and the downstream measurement, not the clamp count, is what matters. If the gate fails there, the candidates are: carry more household state (for example, counts of households by number of children near a transition), or limit how densely one settlement can be named.
+
+## What the combined runs found, and changed in the docs
+
+1. **Second-stage draws over the full counts.** The members (origin groups, ages) involved in a household event must be drawn over all members, named included, as if nobody were named, and the named ones taken out afterwards; the draw is needed even when every household involved is named. Drawing from the anonymous members only, or skipping the draw when only named households moved, changed the books before any clamp in most runs. (V§3, OD §5.3.)
+2. **Clamps are frequent, small, and unbiased.** With a tenth of the 200 households named, the first clamp came around season 2 and runs had ~24 clamps (one per ~33 named household-seasons, mean correction 1.3 households); with three quarters named, ~138. Most are member-label clamps: a named household's exact members are rarely the few members a draw picks. The isolated test above (table) measured household-composition clamps only, which is why it looked rarer. Making clamps minimal (fix only contradicted cells, keyed) instead of redrawing the remainder barely changes how far runs drift apart: after the first clamp, trajectories mostly decorrelate within the decade (mean |population difference| at year 10: 18-21 against 35 between independent seeds).
+3. **The gate passes, and needs many seeds.** 1,600 paired seeds, deaths and out-migration per initial resident, shock effect and no-shock level:
+
+   | | Deaths, shock effect | Deaths, no shock | Out-migration, shock effect | Out-migration, no shock |
+   |---|---|---|---|---|
+   | Ordinary (10%) | -0.07 ± 0.16 pp | +0.05 ± 0.12 pp | +0.02 ± 0.13 pp | +0.02 ± 0.09 pp |
+   | Dense (75%) | -0.02 ± 0.17 pp | +0.03 ± 0.12 pp | +0.04 ± 0.13 pp | -0.05 ± 0.10 pp |
+
+   Tolerance ±0.33 pp (a third of the behaviour gate's floor and of 15% of the reference effects, +1.8 pp and +1.3 pp). All pass; the negative control fails. At 40 seeds every cell was inconclusive, at 400 most were: because trajectories decorrelate, the paired difference has the noise of independent seeds.
+4. **Chains must be claimed both ways.** Links match by position among unclaimed slots, so exposing someone mid-chain must claim forward to where they are now as well as back to the root; claiming only backwards broke identity on every seed. With chain claims: one id from either end, exposure never changes another person's id, no duplicates among 482 people named before leaving (137 back home), and dated pooling never moves anyone before arrival (undated: 32 of 2,205 chains). (V§4, OD §6.2.)
+5. **The reserve must recruit outside itself.** Recruiting only reserve-born households, the reserve fell from 4.8% to 2.8% of households in ten years (worst seed 0.7%): at a few percent, most of its unions cross the label and leave it. A controller that also labels anonymous non-reserve households as they form holds it at 4.7%. Under dense observation recruitment runs short of anonymous households (~2 logged clamps per run, share 4.4%), and the drawn Great Persons' share from households with children rises by 2.1 ± 1.5 pp (base 54%): within a third of the tolerance, but real. If it matters, recruit at the polity level or cap naming density per settlement. No Great Person met an empty reserve in 1,000 draws. (V§5, OD §3.6.)
 
 ## Not yet covered
 
-- Identity along a chain (A→B→C, sampled from either end, with a return, a person named before leaving, and through a pooled group): needs the root walk over linked bins.
-- Great Person exhaustion with every eligible non-reserve member named, and with an empty reserve.
-- Provenance through households (immigrant–native and mixed-group marriages, local births) and mixed-origin household transitions.
-- The unnamed divergence, and the observation-effect gate's downstream measurement over ten years.
+- Great Person exhaustion with every eligible non-reserve member named and an empty reserve, as a hand-built case.
 - Kin allocation after a merge (capacity accumulated over the range).
-- The scheduler: equal-date delivery, first links, the two-node zero-lookahead test, the equal-date context race, commands at the interactive horizon.
-- Worst-case cost: claim latency and pending storage as population grows.
+- The scheduler: equal-date delivery, first links, the two-node zero-lookahead test, the equal-date context race, commands at the interactive horizon. These test the pairwise extension; the baseline barrier needs none of them.
+- Worst-case cost: claim latency and pending storage as population grows. The chain walk recomputes pool matches per step here; the docs' per-block counts are not built.
+- Calibration: the settlement's rules are a toy; the gate's verdict is about the mechanisms, not about any real rule file.
