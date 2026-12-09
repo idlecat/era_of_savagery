@@ -11,6 +11,15 @@ static func benefit(c: float) -> float:
 
 ## The actual rise in benefit from adding supply s to a need of demand d at coverage c
 ## (model §8): bounded by 1 - B(c), and 0 once c >= 1 or with nothing to add.
+## The days of eating food's today window keeps in store for `n` people: `reserve_days` at a
+## band's size `reserve_n`, less as the people grow, by sqrt(reserve_n / n): the reserve guards
+## against a day's chance (a hunt that fails, a meal and a birth on a lean day), and a day's
+## intake from many hands varies less, as a sum of many draws does (docs/simulation.md §9.1).
+static func reserve_days(work: Dictionary, n: float) -> float:
+	var r := float(work["reserve_days"])
+	var n0 := float(work.get("reserve_n", 0.0))
+	return r * minf(1.0, sqrt(n0 / n)) if n0 > 0.0 and n > 0.0 else r
+
 static func gain(c: float, s: float, d: float) -> float:
 	if d <= 0.0 or s <= 0.0 or c >= 1.0: return 0.0
 	return benefit(minf(1.0, c + s / d)) - benefit(c)
@@ -225,7 +234,7 @@ static func day_step(K: Dictionary, st: Dictionary, t: int) -> Dictionary:
 		var q := minf(step, left)
 		var best := ""
 		var bw := 1e-9
-		var c_now := (stores + s_today) / (d_today * (1.0 + float(S["work"]["reserve_days"]))) # (today's eating and a reserve in store, as the game's Steward: society.gd)
+		var c_now := (stores + s_today) / (d_today * (1.0 + reserve_days(S["work"], n))) # (today's eating and a reserve in store, as the game's Steward: society.gd)
 		var c_h: float = c_horizon(stores, keep, sup, dem, zero)[0]
 		for src in srcs:
 			var s_now := added(K, src, nsrc[src], q, si)

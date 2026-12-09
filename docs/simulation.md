@@ -449,6 +449,11 @@ buildings provide) and a **coverage** = supply ÷ demand.
   carried day by day from now through the next lean season: spoiling, the yield to come in,
   the eating out, and no more kept than the stores have room for, the rest rotting; the lowest
   day's coverage). A harvest past the stores' room does not carry the winter: granaries do.
+  The reserve guards against a day's chance (a failed hunt, a meal and a birth on a lean day),
+  not the season, which is the horizon's: two days of eating for a band of twenty, less as the
+  people grow, by √(20 ÷ people), since many hands' intake varies less from day to day (a
+  town of 460 keeps about 0.4 of a day). A reserve of two days at any size held a town's stores
+  full all winter, so 170 of its people foraged in the snow with the winter already stored.
 - **Benefit** of a coverage C is 1 − (1 − C)² below 1, and 1 at or above it: the first hand
   on a need matters most, and a covered need is worth nothing more.
 - **A shortfall acts in two ways only:** a smooth penalty through the channels the need
@@ -618,7 +623,7 @@ missing; the office can step back only once they are there:
    hall weaves fibre and a tannery sews hides, the makers go to a workshop whose material is in
    store, and a workshop is raised only for the makers its material can keep. Wool from flocks
    waits for a flock animal and its fold.
-3. *The winter is stored*: the autumn rush fills the stores for the horizon, spoilage
+3. *The winter is stored* (built): the autumn rush fills the stores for the horizon, spoilage
    counted, so a healthy winter is lived on them, the hands at the winter workshop (§12).
 4. *The office steps back*: civic falls with the level, and the Steward's placements go to
    the late, the blind and the absent and the crews that must be exact, with the brief as plain

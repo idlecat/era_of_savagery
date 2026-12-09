@@ -979,6 +979,11 @@ or a forecast made honest rather than a rule for one case:
 1. **Two days of eating in store** (`work.reserve_days` 2; three were no better): the hours
    under half a day's food halved. The calculator uses the same reserve; with it the band
    carries its winter (lowest C_now 1.00, from 0.51) and its food share lands on target (72%).
+   (2026-12-09: two days at a band's size, `reserve_n` 20, and × √(20 ÷ people) above it:
+   the reserve guards against a day's chance, which many hands average out. At two days a
+   town of 460 held its stores full all winter, ~170 foraging in snow with the winter
+   stored; scaled, it keeps ~0.4 of a day, ~60 forage, and it enters the next winter with
+   3,427 in store against 2,555. The band's games are unchanged; the camp's R is 2.25.)
 2. **The next best by price**: when a person's best work can't be done (nothing within a
    safe walk), they take the next best by the same rule (`soc.place()`), not the old rule's
    "the other of food and wood", which had piled wood to ~4,300 again.

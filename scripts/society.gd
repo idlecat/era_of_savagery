@@ -468,11 +468,14 @@ func food_kind(j: Dictionary) -> String:
 	var n = sim.node_by_id(int(j.get("node_id", -1)))
 	return n.kind if n else "bush"
 
-## What food's today window asks for: today's eating `day_eat` and reserve_days of it in store,
-## but never more than the stores hold (sim.food_cap()): food past their room rots, so a target
-## beyond it could never be met and would price food high every day however full the stores.
+## What food's today window asks for: today's eating `day_eat` and a reserve of it in store
+## (M.reserve_days: two days for a band, less as the people grow, since many hands' intake
+## varies less from day to day), but never more than the stores hold (sim.food_cap()): food
+## past their room rots, so a target beyond it could never be met and would price food high
+## every day however full the stores. The winter ahead is the look-ahead's (c_horizon).
 func food_now_target(day_eat: float) -> float:
-	return minf(day_eat * (1.0 + float(work_val("reserve_days"))), float(sim.food_cap()))
+	var work := {"reserve_days": work_val("reserve_days"), "reserve_n": work_val("reserve_n")}
+	return minf(day_eat * (1.0 + M.reserve_days(work, float(sim.living().size()))), float(sim.food_cap()))
 
 ## Food's look-ahead coverage: the stores carried day by day through the horizon (spoiling
 ## above the spoil-free reserve, the day's supply in, its eating out, and no more kept than the
