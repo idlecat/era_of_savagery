@@ -4,7 +4,7 @@ Status: design proposal, engine-independent. [VISION.md](VISION.md) says *what* 
 
 ## 1. Design goals and constraints
 
-The design is driven by seven requirements from the vision:
+The design is driven by eight requirements from the vision:
 
 1. **Scale.** The world holds millions of people across thousands of settlements over centuries. The cost of a step must depend on the number of nodes and active links, never on population. Per-person state exists only for **sampled** people: player picks, Great Persons, and the kin their sampling makes into facts.
 2. **Determinism.** The same world seed, rule set and command log produce the same world, regardless of camera, thread count, or the order in which detail was requested.
@@ -13,6 +13,7 @@ The design is driven by seven requirements from the vision:
 5. **One rule set, many resolutions.** A single set of household rules is run per household where detail exists and on representative households where it doesn't.
 6. **Rules are data.** Rates, thresholds, events and their verbs live in versioned rule files. Code provides the machinery.
 7. **One command surface.** The UI, an external game master (LLM or script) and the tests change the world through the same named commands, and read it through the same queries.
+8. **History has actors above the household.** Countries trade, fight, tax and govern (V§1); that behaviour is modelled at polity grain, by its own rules (§5.6), not left implicit in household rates.
 
 ## 2. System overview
 
@@ -29,8 +30,9 @@ The design is driven by seven requirements from the vision:
    ▼              ▼          ▼           ▼              ▼
 Scheduler ──▶ Step engine  Ledger    Reconstruction  Sampling
  (calendar,   (rules over  (flows,   (refine,        (picks,
-  event       cells &      slots,    coarsen,        Great Persons,
-  queue)      entities)    stocks)   constraints)    claims)
+  event       cells,        slots,    coarsen,        Great Persons,
+  queue)      entities &    stocks)   constraints)    claims)
+              polities)
    │              │          │           │              │
    └──────────────┴────┬─────┴───────────┴──────────────┘
                        ▼
@@ -58,7 +60,7 @@ The **deterministic core** is everything inside the box: scheduler, step engine,
 
 - **Spatial nodes** form a tree: world → region → settlement. A node is either a **region node**, holding aggregate books for an area whose settlements are not tracked separately, or a **settlement node**. A region can be split into settlement nodes, and settlement nodes merged back, as importance changes (§6.6).
 - **Links** form a graph over nodes: transport (cost, capacity, seasonality), and the pairs that have exchanged people or goods. Links are created when a flow first arises and are the unit for ledgers.
-- **Membership** is a separate graph: polities, jurisdictions, overlapping claims, stateless populations. A node belongs to zero or more polities with dated membership, so geography and political membership never get confused (V§1).
+- **Membership** is a separate graph: polities, jurisdictions, overlapping claims, stateless populations. A node belongs to zero or more polities with dated membership, so geography and political membership never get confused (V§1). A polity is itself a small state-holding entity stepped by the macro layer (§5.6). And the spatial tree is a home, not a cage: a population without fixed settlements — nomads, a refugee column — is a node with region-like books, re-parented as it moves by a dated, camera-independent operation.
 
 ### 3.3 Books: the coarse state of a node
 
@@ -77,6 +79,7 @@ For each (type, tier) cell: an integer household count, integer member totals by
 - **Flow records.** For each link pair, people moving between its two ends are numbered by a pair-scoped **sequence number** as they move. A record is a **date bin** over a range of sequence numbers. It holds the composition counts of that range, and the explicit entries for slots already claimed.
   - Bins start seasonal and later merge into years, then decades (§6.5).
   - Sequence numbers never change, so slot ids are stable across merges.
+  - A bin also records the origin's household count by type over its date range, so a later kin claim has its denominator (§6.2): the chance a household of type T lost a member to the pair is the bin's leavers of type T over the origin's households of that type then — an approximation at year and decade grain.
 - **Migrant stocks** `D(A→B)`: the people from A now living in B, by tier. They are updated by arrivals, deaths and returns, and read by the migration rule.
 - **Goods and obligations**: trade flows, debts, taxes and military commitments. Each is a record with one source, one destination, a due date and a settlement entry. Goods are reserved at the source from creation.
 
@@ -89,7 +92,7 @@ For each (type, tier) cell: an integer household count, integer member totals by
 ### 3.6 Entity store
 
 - **Sampled people**: id, the household they belong to, current attributes (age, health, skills, wealth share, occupation), relations (as ids), and an index into their facts.
-- **Households of sampled people**: members (ids, plus counts for unsampled members), stocks, and type.
+- **Households of sampled people**: members (ids for the sampled, counts for the unsampled), stocks, and type. A materialized household is **carved out of its cell** — the cell's household count and its member and stock totals each drop by its amounts — so the books and the entity store never count anyone twice, and the unsampled members live only in the entity's counts.
 - **Great Person registry**: person id, the event that created them, and their influence inputs (§6.4).
 - Two tiers of storage:
   - **Active entities** are in focus or in a live event, kept as rich objects.
@@ -103,6 +106,7 @@ The rule set is a versioned, data-only package:
 - **The step order.**
 - **Event definitions:** shocks, policies, and the events that create Great Persons.
 - **Type signatures and tiers.**
+- **Names and language data:** sampled people are named people; name pools, titles and kinship words are data, versioned with everything else.
 - **Budgets and tolerances.**
 
 Every save and every fact records the rule-set version it was made under.
@@ -135,7 +139,13 @@ Integer outcomes from probabilities use **binomial and multinomial draws** built
 
 - The **calendar** is world dates. Each node has a step length: a season by default, longer for quiet regions, days for a zoomed settlement.
 - A **global event queue** holds dated items: cause-log events, record due dates, scheduled policy changes and Great Person checks.
-- The scheduler advances by **conservative synchronization**. It finds the next date at which any two nodes interact (a transfer arrives, an event spans both), steps every node up to that date, applies the interactions, and repeats. A node may take a long step only if no interaction with it falls inside that step; otherwise the step is split at the interaction date. Splitting works because rules are rates over `dt` plus dated events (V§3).
+- The scheduler advances by **conservative synchronization — pairwise, not global**. A node's step ends at the earliest of: its own next boundary, the next dated event whose scope includes it (its node, an ancestor, a polity it belongs to), or the next arrival due at it. Two rules make parallel execution exactly reproducible:
+  - **A step never crosses an arrival date.** An arrival is never due before the end of the step that created it, so a node waits, before beginning a step, for every live sender whose current step ends *strictly before* the step's own end; all arrivals inside its interval are then known, and the step applies each at its due date, splitting there — safe because rules are rates over `dt` plus dated events (V§3). Pending arrivals are in transit, owned by their record.
+  - **Context reads reach only into the past.** A step reads a neighbour's context as the snapshot published at the neighbour's last completed step end before this step's start — never one dated after its own start — waiting for that step end if it is still running.
+
+  Both rules point strictly backwards in time, so no two steps can wait on each other and the step-dependency graph is a DAG ordered by dates: any execution order produces the same world. Synchronization is pairwise: a long quiet step is cut only by interactions *involving that node* — a transfer between two other nodes never slows a region down.
+
+> **glm-5.3:** the earlier text stepped *every* node up to the next interaction date anywhere — the degenerate global barrier — while the same paragraph promised a node's long step is cut only by its own interactions. At thousands of nodes those cannot both hold: any transfer anywhere would chop every quiet region's year into seasons. The rewrite commits to the pairwise form. The global form is a legitimate simplification for the four-settlement experiment and may be what gets built first (§12.2); the design's target is this one.
 
 ### 5.3 The step of one node
 
@@ -155,11 +165,22 @@ Rules are evaluated **once per cell, on the cell's representative household** (m
 
 **Departures.** The step produces departures as counts per cell and destination. The destination is chosen by a migration rule that reads both ends' contexts, the link cost and the migrant stock `D(A→B)`. Each departure is appended to the pair's sequence. Its composition goes into the current season's bin, and the people are carved out of the origin's books in the same step.
 
-**Transfers** are applied at the synchronization barrier, in canonical order (by record id). The result is therefore the same for any thread schedule.
+**Transfers** are applied inside the receiving node's step at their due dates (never earlier than the end of the step that created them), in canonical order (by record id) when several fall together. The result is therefore the same for any thread schedule.
 
 ### 5.5 Parallelism
 
-Within one synchronization interval, nodes are independent: they read only their own books, the frozen contexts of their neighbours, and `R`. Steps run in parallel over nodes; transfers are applied serially at the barrier. The cost per interval is O(nodes × cells × rules) plus O(transfers) plus O(active sampled entities). None of these terms involves population.
+Within a step, a node is independent: it reads only its own books, its neighbours' published context snapshots (§5.2), and `R`. Steps run in parallel over nodes; transfers are applied at their due dates, in record-id order. The cost per interval is O(nodes × cells × rules) plus O(transfers) plus O(active sampled entities). None of these terms involves population.
+
+### 5.6 Polities: the macro layer
+
+Household rules alone make a demography, not a history: the vision's world has countries that trade, develop institutions and fight (V§1), and the design needs one home for that.
+
+- A **polity** is a node-like entity with its own small books — a treasury, forces, laws and offices as policy values — plus its memberships (§3.2). The same scheduler steps it on the same calendar, at its own cadence (annual by default), by rules in the same rule set.
+- **Polity rules** read aggregates of their member nodes (taxable capacity, the wealth distribution, discontent proxies) and emit dated events and transfers: a declared war becomes levies — transfers of people with return dates — and battle events; a tariff becomes a cost change on a link; a coronation fires a Great Person check (§6.1). A polity never touches a member node's books directly, only through events and transfers, so the one-owner and accounting laws hold unchanged.
+- Polities are themselves subject to importance: most are a page of numbers and a policy list; one at war gets event-level detail. Cost scales with polities and their interactions, never with the people under them.
+- The first experiment (V§8) excludes this layer entirely; the slot exists so that war, trade policy and institutions have somewhere to arrive without redesigning the core.
+
+> **glm-5.3:** new component — the vision demands countries that trade, fight and govern, and this design had no home for them above the household. If you would rather keep the core polity-free until the experiment decides, argue it; but then V§1's ambition has no owner.
 
 ## 6. Core algorithms: detail on demand
 
@@ -167,18 +188,18 @@ Within one synchronization interval, nodes are independent: they read only their
 
 There are two sources, with opposite obligations (V§5):
 
-- **Pick (observation).** The player selects someone by a filter (a settlement, a household type, "an apprentice"). The pick draws one member from the node's **camera-invariant partition**: cells plus sampled people plus people in transit. It uses `R(purpose = "pick", …)`, so the same pick on the same world returns the same person. It makes them concrete without changing any rule input.
+- **Pick (observation).** The player selects someone by a filter (a settlement, a household type, "an apprentice"). The pick draws one member from the node's **camera-invariant partition**: cells plus materialized households plus people in transit. It uses `R(purpose = "pick", node, pick_id)`, with the pick id assigned from the command log, so the same command log returns the same person. A pick can also name someone already on screen: a view's background people are drawn deterministically with the view's own keys, so "the person on this screen" has a stable id, and picking them promotes exactly that person. Either way the pick makes them concrete without changing any rule input.
 - **Great Person (cause).** An event rule fires: a breakthrough, a war, a revolt, a founding. Its definition names the agent it needs (age range, skills, tier), and the draw takes them from the same camera-invariant partition, with `R(purpose = "great", event_id)`. If the person drawn was already picked, they are the same person.
   - Great Persons are budgeted per node and era, and only events above a significance threshold create them.
   - Their attributes then become rule inputs (§6.4).
 
-Either way, a sampled person is **promoted**: moved out of the cell totals into the entity store, with their wealth share. Population is not changed.
+Either way, a sampled person is **promoted**: their household is materialized and carved out of its cell (§3.6) — or, for someone in transit, their slot is claimed (§6.2) — into the entity store, people, stock share and all. Population is not changed.
 
 ### 6.2 Drawing a sampled person's world
 
 When someone is sampled, their immediate world is drawn at once:
 - **Household.** Drawn from their cell: its type signature, the other members' ages (still as counts unless they are sampled too), and its stock share.
-- **Kin abroad.** For each pair whose flow left this node, the chance that this household lost a member to it is the bin's count over the households of matching type and date. If so, a slot is **claimed**: the first unclaimed slot on this side whose descriptor matches, scanned by sequence number. The claim becomes a fact, and the slot's person becomes a sampled entity at the destination.
+- **Kin abroad.** For each pair whose flow left this node, the chance that this household lost a member to it is the bin's leavers of matching type over the origin's households of that type then — the denominator the bin records at creation (§3.4). If the draw says yes, a slot is **claimed**: the first unclaimed slot on this side whose descriptor matches, scanned by sequence number. The claim becomes a fact, and the slot's person becomes a sampled entity at the destination.
 - **Siblings across years** share a sibling-group key, computed from the slots' descriptors, so both sides agree on who is kin.
 
 Both sides scan with the same procedure and each reads only its own claims, so the pairing doesn't depend on which side was sampled first (V§4).
@@ -198,7 +219,7 @@ Both sides scan with the same procedure and each reads only its own claims, so t
 
 ### 6.4 Sampled people over time
 
-Sampled people advance at their node's step boundary, by the same household rules, using draws keyed by their own id. Their exits, births and transfers come out of the same totals the cells use, so a cell update never counts them twice.
+Sampled people advance at their node's step boundary, by the same household rules, drawn individually with the same rates the cells use and keyed by their own id. Nobody is counted twice: the node's members partition exactly across cells, materialized households, transit and records (§11), a promotion moved the person out of the books, and every later change to them is a dated fact.
 
 A **Great Person's influence** is a named input of specific rules: a leader's skill multiplies a battle's strength, an inventor's skill sets the chance of a breakthrough. The influence lasts while they live and is logged as a cause. This is the only way an individual changes aggregates, and it works identically whether or not anyone is watching.
 
@@ -216,18 +237,19 @@ Migrant stocks are separate from bins, so compaction never changes behaviour. Me
 Resolution follows **simulation importance and error, never the camera alone**:
 - A region splits into settlement nodes when its internal spread is large: unequal shocks, a war front, a famine in part of it.
 - A region also splits when an event or a sampled entity needs a specific settlement.
-- Settlements merge back into a region when they are quiet and similar.
+- Settlements merge back into a region when they are quiet and similar. Splitting is a refinement and merging is a coarsening (§6.3): claimed slots, sampled entities, facts and obligations are kept and re-scoped; only the regenerable remainder folds back into the region's books.
 
 The camera can request detail for display. That refinement is incremental (§4) and changes no rule input. Splitting and merging are dated, camera-independent operations, so the world is the same whatever was watched.
 
 ## 7. Persistence
 
 - **Snapshot + journal.** A save is the latest snapshot plus the command log and the fact journal since then.
-  - A snapshot holds the books (column-wise), the ledger, the entity store, the scheduler queue, the rule-set version and the seed.
+  - A snapshot holds the books (column-wise), the ledger, the entity store with every established fact to date, the cause log, the scheduler queue, the rule-set version and the seed.
   - Replaying the command log from a snapshot must reproduce the next snapshot exactly. This is also the regression test for determinism.
 - **What is never stored:** unnamed reconstructed detail. It is regenerated from `R`.
 - **Dormant compression.** Dormant sampled people are kept as packed records plus a compressed fact list. Ids, facts and anything referenced are never dropped.
 - **Versioning.** Rule sets are versioned. An old save runs under its own version, or is migrated by an explicit, logged migration.
+- **Initial worlds** are data: a scenario file (the experiment's fixed four-settlement world) or a seeded generator. A save records which and the seed; nothing else in the design depends on the difference.
 - **Size.** It grows with nodes × cells, links × bins, and sampled people × their facts. It does not grow with population.
 
 Rough orders for a large world:
@@ -257,7 +279,7 @@ The UI, the game master and the tests use exactly this surface. The command log 
 ## 9. Temporal zoom: the daily solver contract
 
 The daily solver is any detailed simulation that can satisfy this contract (V§3):
-- **Input:** a refined settlement (named households, stocks, context), an interval [d₁, d₂], the dated world events inside it, and the budget the seasonal rule would have spent over that interval.
+- **Input:** a refined settlement (named households, stocks, context), an interval [d₁, d₂], and the dated world events inside it. The seasonal rule does not run over a zoomed interval — the interval is refined out of it — so there is no separate budget to reconcile against: the solver's deltas are the interval's only entries, and the books accept exactly those.
 - **Output:** the state at d₂, plus the deltas (births, deaths, departures, consumption, production, wear) as ledger entries.
 - **Obligations:**
   - The deltas reconcile exactly against the books.
@@ -274,7 +296,7 @@ An optional narrator, such as an LLM, reads queries and the fact journal and pro
 ## 11. Validation infrastructure
 
 - **Invariant checker**, run after every step and every refinement:
-  - Integer totals add up; members partition exactly across cells, sampled people, transit and records.
+  - Integer totals add up; members partition exactly across cells, materialized households (sampled people live inside them), transit and records.
   - Stocks reconcile against production, consumption, wear and transfers.
   - Facts are never contradicted.
 - **Reference oracle:** a plain, slow, fully person-level model that calls the same rule set per household. It is the judge for the coarse model (V§8).
@@ -295,19 +317,20 @@ An optional narrator, such as an LLM, reads queries and the fact journal and pro
 | Refinement with constraints | High | Medium | Feasibility can fail in corner cases; Failure keeps the system safe, but how often it fires is unknown |
 | Coarse-model accuracy (the behaviour gate) | Research | Uncertain | This is what the experiment answers. Representative households may need more state |
 | Daily solver calibration | High | Medium–low | Two models of different grain must agree on rates; the presentational fallback bounds the risk |
+| Macro layer (polities, war, policy) | Medium | High for the machinery | Polity-scale books emitting events through the existing queue; the rules themselves are as uncertain as the coarse model's and are gated the same way |
 | Player legibility at a fast clock | Design | Uncertain | Not an engineering question; needs play tests |
 
 ### 12.2 Build order
 
 1. **Rule set and reference oracle.** Then check the oracle's demography for credibility.
-2. **Books, step engine and the invariant checker.** Run on one node, then on four nodes with flows.
+2. **Books, step engine and the invariant checker.** Run on one node, then on four nodes with flows. The scheduler may start in its simple global-barrier form here; the pairwise form (§5.2) is needed only once quiet regions must take long steps.
 3. **Ledger, slots, sampling and refinement,** with the paused order test and the merge test.
 4. **The experiment.** Behaviour and composition gates against the oracle, the scaling check, and simple Great Persons. **This is the decision point for the whole design.**
-5. **World scale.** Regions, resolution selection, parallel stepping and dormant packing.
+5. **World scale.** Regions, resolution selection, parallel stepping, dormant packing, and a first cut of the macro layer (§5.6): taxes and levies, one war shape, one institution.
 6. **Player layer.** Map, settlement and person views; the steward's instruments; the follow ledger.
 7. **Temporal zoom,** through the daily solver contract.
 
-Steps 1–4 are a small, headless program: a few thousand lines in any general-purpose language, and weeks of work, not months. They decide whether the rest is worth building.
+Steps 1–4 are a small, headless program: on the order of ten thousand lines in any general-purpose language, and weeks of work, not months. They decide whether the rest is worth building.
 
 ### 12.3 Main risks
 
