@@ -1,0 +1,5 @@
+; A minimal project so the benchmark runs outside the game (experiments/ is .gdignore'd).
+config_version=5
+
+[application]
+config/name="v2 engine bench"
