@@ -92,9 +92,10 @@ def main(seeds=1600, jobs=None):
                 div, clamp = first_divergence(base, obs), first_clamp(obs)
                 if div is not None and (clamp is None or div < clamp):
                     contract_breaks.append(("aggregates", seed, level, shock, div, clamp))
-                for (s1, g1), (s2, g2) in zip(base.greats, obs.greats):
-                    if g1 != g2 and (clamp is None or s1 < clamp):
-                        contract_breaks.append(("great person", seed, level, shock, s1, clamp))
+                gb, go = dict(base.greats), dict(obs.greats)       # by event id
+                for ev in sorted(set(gb) | set(go)):
+                    if gb.get(ev) != go.get(ev) and (clamp is None or ev < clamp):
+                        contract_breaks.append(("great person", seed, level, shock, ev, clamp))
 
     print(f"seeds: {seeds}, 10 years each, 6 runs per seed\n")
     print("Contract: aggregates and Great Persons identical until the first clamp")
@@ -127,7 +128,42 @@ def main(seeds=1600, jobs=None):
             print(f"    {level:9s} shock effect diff {m * 100:+.3f} ± {1.96 * se * 100:.3f} pp -> "
                   f"{verdict(m, se, tol):12s} no-shock diff {cm * 100:+.3f} ± {1.96 * cse * 100:.3f} pp -> "
                   f"{verdict(cm, cse, FLOOR / 3)}")
+    print("\nGreat Persons, by event id (after the first clamp they agree only in distribution)")
+    for level in ("ordinary", "dense"):
+        changed = missing = added = same = 0
+        for seed in range(seeds):
+            for shock in (False, True):
+                gb = {e: g for e, g in runs[seed, "none", shock].greats if g}
+                go = {e: g for e, g in runs[seed, level, shock].greats if g}
+                for ev in set(gb) | set(go):
+                    if ev not in go:
+                        missing += 1
+                    elif ev not in gb:
+                        added += 1
+                    elif gb[ev] != go[ev]:
+                        changed += 1
+                    else:
+                        same += 1
+        n = changed + missing + added + same
+        print(f"  {level:9s} events {n}: same {same / n:.2f}, changed {changed / n:.2f}, "
+              f"missing {missing}, added {added}  (reported, not gated)")
+    print("  attribute shares (gated: observed minus unobserved, tolerance 1/3 of 15% of the unobserved share)")
+    for name, test in GP_ATTRS:
+        def share(level, seed):
+            g = [x for sh in (False, True) for _, x in runs[seed, level, sh].greats if x]
+            return sum(map(test, g)) / len(g)
+        base = sum(share("none", sd) for sd in range(seeds)) / seeds
+        tol = REL * base / 3
+        for level in ("ordinary", "dense"):
+            m, se = mean_se([share(level, sd) - share("none", sd) for sd in range(seeds)])
+            print(f"    {name:14s} {level:9s} base {base:.3f}: {m * 100:+.2f} ± {1.96 * se * 100:.2f} pp, "
+                  f"tolerance ±{tol * 100:.2f} pp -> {verdict(m, se, tol)}")
     return contract_breaks
+
+
+GP_ATTRS = [("native origin", lambda x: x.endswith("|native")),
+            ("two adults", lambda x: x.startswith("(2,")),
+            ("with children", lambda x: not x.split("|")[0].endswith(" 0)"))]
 
 
 if __name__ == "__main__":

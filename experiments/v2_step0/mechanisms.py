@@ -4,6 +4,7 @@ Each mechanism is written as the docs describe it. Where the docs replaced an ea
 rule because a review showed it wrong, the earlier rule is kept here as `old_*`, so
 the tests can show that the counterexample actually catches it.
 """
+import math
 from keyed import binomial, hypergeom, uniform, h64, KeyedPerm
 
 
@@ -30,19 +31,27 @@ def old_named_victims(deaths, n, named_ids, cell, date):
 
 # ------------------------------------------------------- lazy dyadic dates (§5.1)
 
-def count_in(total, lo, hi, a, b, key):
+def count_in(total, lo, hi, a, b, key, h=0.0):
     """How many of the `total` events falling in [lo, hi) fall in [a, b), splitting
     [lo, hi) in halves by keyed binomials down to single days. Only the splits a query
-    needs are computed."""
+    needs are computed. `h` is the total exit hazard per day of the pool the events
+    deplete: given an exit in [lo, hi), it falls in the first half with probability
+    (1 - e^{-h(mid-lo)}) / (1 - e^{-h(hi-lo)}). h = 0 is the uniform timing, right for
+    events that do not deplete their pool (births to a stable set of couples) and the
+    replaced rule for exits."""
     a, b = max(a, lo), min(b, hi)
     if a >= b or total == 0:
         return 0
     if a == lo and b == hi:
         return total
     mid = (lo + hi) // 2
-    left = binomial(total, (mid - lo) / (hi - lo), "dyadic", key, lo, hi)
-    return (count_in(left, lo, mid, a, b, key)
-            + count_in(total - left, mid, hi, a, b, key))
+    if h > 0:
+        p = math.expm1(-h * (mid - lo)) / math.expm1(-h * (hi - lo))
+    else:
+        p = (mid - lo) / (hi - lo)
+    left = binomial(total, p, "dyadic", key, lo, hi)
+    return (count_in(left, lo, mid, a, b, key, h)
+            + count_in(total - left, mid, hi, a, b, key, h))
 
 
 # ------------------------------------------------- joint leaver allocation (§6.2)
@@ -94,6 +103,100 @@ class LeaverAllocation:
                 position -= left
                 lo, n = mid, n - left
         return lo
+
+
+class DepartureTable:
+    """One origin season's departures, read from its household event table (OD §6.2).
+
+    `events` maps (K, j) -> households of composition K (here: K eligible members)
+    that lost j of them this season, to any exit; `exits` maps each exit (a destination
+    bin, a death) -> its count L_e, with sum(L_e) = sum(n * j). Household indices are
+    laid out by a keyed permutation over (K, j) blocks in canonical order; the leaver
+    positions are the households' j's back to back in that order, and the exits are
+    laid out over the positions by a second keyed permutation. So every household's
+    leavers, over all exits together, are exactly its j <= K."""
+
+    def __init__(self, events, exits, key):
+        self.blocks = sorted((kj, n) for kj, n in events.items() if n)
+        self.H = sum(n for _, n in self.blocks)
+        self.L = sum(n * kj[1] for kj, n in self.blocks)
+        assert self.L == sum(exits.values()), (self.L, exits)
+        self.exits = sorted((e, c) for e, c in exits.items() if c)
+        self.hperm = KeyedPerm(self.H, "households", key)
+        self.pperm = KeyedPerm(self.L, "exits", key)
+
+    def _block_of_rank(self, r):
+        start_h = start_p = 0
+        for (K, j), n in self.blocks:
+            if r < start_h + n:
+                return (K, j), start_p + (r - start_h) * j
+            start_h += n
+            start_p += n * j
+        raise AssertionError
+
+    def household(self, h):
+        """((K, j), {exit: count}) of household index h."""
+        (K, j), first = self._block_of_rank(self.hperm.perm(h))
+        out = {}
+        for pos in range(first, first + j):
+            e = self._exit_of_position(pos)
+            out[e] = out.get(e, 0) + 1
+        return (K, j), out
+
+    def _exit_of_position(self, pos):
+        r = self.pperm.perm(pos)
+        for e, c in self.exits:
+            if r < c:
+                return e
+            r -= c
+        raise AssertionError
+
+    def household_of(self, exit, k):
+        """The household index of the k-th leaver to `exit` (a destination-first claim)."""
+        r = k
+        for e, c in self.exits:
+            if e == exit:
+                break
+            r += c
+        pos = self.pperm.inv(r)
+        start_h = start_p = 0
+        for (K, j), n in self.blocks:
+            if pos < start_p + n * j:
+                return self.hperm.inv(start_h + (pos - start_p) // j)
+            start_h += n
+            start_p += n * j
+        raise AssertionError
+
+    def indices_with(self, K, j):
+        """Household indices in block (K, j), in index-layout order."""
+        start = 0
+        for kj, n in self.blocks:
+            if kj == (K, j):
+                return [self.hperm.inv(start + i) for i in range(n)]
+            start += n
+        return []
+
+
+def resolve_back(tables, size_now, key, claimed=None):
+    """Resolve a household backwards through its origin's seasons (newest first). In each
+    season, choose (keyed, among unclaimed indices) a household whose size after the
+    season's departures is the size known so far: K - j = size. Returns
+    [(season, index, (K, j))]; the size before the first season is the last K."""
+    claimed = claimed if claimed is not None else set()
+    out = []
+    size = size_now
+    for t in range(len(tables) - 1, -1, -1):
+        T = tables[t]
+        cand = [(h, (K, j)) for (K, j), _ in T.blocks for h in T.indices_with(K, j)
+                if K - j == size and (t, h) not in claimed]
+        if not cand:
+            return None     # exhausted: no record of this household here (counted)
+        cand.sort(key=lambda c: (h64("resolve", key, t, c[0]), c[0]))
+        h, kj = cand[0]
+        claimed.add((t, h))
+        out.append((t, h, kj))
+        size = kj[0]
+    return out
 
 
 def old_independent_leavers(households, leavers, key):

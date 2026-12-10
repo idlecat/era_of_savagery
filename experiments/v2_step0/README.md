@@ -3,7 +3,7 @@
 Step 0 of the build order in [OVERALL_DESIGN.md](../../docs/v2/OVERALL_DESIGN.md) §12.2: small hand-built cases, each written so that the design could fail it, run before the machinery they test exists. It is engine-independent like the design (Python, standard library only), and `experiments/.gdignore` keeps Godot from scanning it.
 
 ```sh
-python3 -m unittest discover -s experiments/v2_step0 -v      # 33 tests, ~20 s
+python3 -m unittest discover -s experiments/v2_step0 -v      # 40 tests, ~20 s
 python3 experiments/v2_step0/gate.py [seeds]                 # the observation-effect gate, 1600 seeds, ~1 min on 10 cores
 ```
 
@@ -12,7 +12,8 @@ python3 experiments/v2_step0/gate.py [seeds]                 # the observation-e
 - `settlement.py`: one settlement's coarse books over ten years with the mechanisms together: households by composition and reserve label, adults by origin group, children by single year of age, attached (named) households inside those counts, two-stage household events with minimal clamps, the reserve and its controller, immigration by arrival bin, Great Persons from the reserve. `Settlement.check()` runs the OD §11 invariants after every season. Switches keep the replaced rules: `PICKS = "detach"`, `CLAMP = "redraw"`, `RESERVE = "reserve-born"`.
 - `gate.py`: the observation-effect gate (V§8) on that settlement.
 - `chain.py`: migration chains over a few settlements: departure bins with provenance and fate layouts, onward links by position, pools with dated greedy matching, root identities, exposure. Switches keep the replaced rules: `CLAIM = "back"`, `ID = "movement"`, `POOL_MATCH = "undated"`.
-- `test_step0.py`, `test_settlement.py`, `test_chain.py`: the counterexamples. Wherever a replaced rule exists, the test also checks that the counterexample catches it, so a passing test is known to be able to fail.
+- `mechanisms.DepartureTable` / `resolve_back`: one origin season's departures over every exit, read from its household event table, and a household resolved backwards across seasons by composition.
+- `test_step0.py`, `test_settlement.py`, `test_chain.py`, `test_departures.py`: the counterexamples. Wherever a replaced rule exists, the test also checks that the counterexample catches it, so a passing test is known to be able to fail.
 
 ## Covered
 
@@ -32,6 +33,9 @@ python3 experiments/v2_step0/gate.py [seeds]                 # the observation-e
 | Identity along a chain, sampled from either end; exposure never changes anyone else's id | `test_chain.ChainIdentity` | claiming only back to the root; a new id per movement |
 | A person named before leaving, with returns home | `test_chain.NamedBeforeLeaving` | — |
 | Chronology through a pooled group | `test_chain.PooledChronology` | the undated pooled match |
+| A household's leavers across simultaneous destination bins and a competing exit | `test_departures.AcrossExits` | each bin allocated on its own (review 6's counterexample) |
+| A household resolved backwards across seasons | `test_departures.AcrossSeasons` | an index per season chosen independently |
+| Partial-season exits follow the hazard | `test_departures.HazardDates` | uniform dates within the season |
 
 ## First finding, in isolation
 
@@ -61,12 +65,14 @@ In isolation, under ordinary observation the clamp is rare; the combined runs be
 
    Tolerance ±0.33 pp (a third of the behaviour gate's floor and of 15% of the reference effects, +1.8 pp and +1.3 pp). All pass; the negative control fails. At 40 seeds every cell was inconclusive, at 400 most were: because trajectories decorrelate, the paired difference has the noise of independent seeds.
 4. **Chains must be claimed both ways.** Links match by position among unclaimed slots, so exposing someone mid-chain must claim forward to where they are now as well as back to the root; claiming only backwards broke identity on every seed. With chain claims: one id from either end, exposure never changes another person's id, no duplicates among 482 people named before leaving (137 back home), and dated pooling never moves anyone before arrival (undated: 32 of 2,205 chains). (V§4, OD §6.2.)
-5. **The reserve must recruit outside itself.** Recruiting only reserve-born households, the reserve fell from 4.8% to 2.8% of households in ten years (worst seed 0.7%): at a few percent, most of its unions cross the label and leave it. A controller that also labels anonymous non-reserve households as they form holds it at 4.7%. Under dense observation recruitment runs short of anonymous households (~2 logged clamps per run, share 4.4%), and the drawn Great Persons' share from households with children rises by 2.1 ± 1.5 pp (base 54%): within a third of the tolerance, but real. If it matters, recruit at the polity level or cap naming density per settlement. No Great Person met an empty reserve in 1,000 draws. (V§5, OD §3.6.)
+5. **Great Persons, by event id** (review 6): after the first clamp 68% (ordinary) and 74% (dense) of events have a different person, so the share that differ is reported, not gated; their attribute shares are gated for bias. Origin passes; composition is inconclusive at 1,600 seeds (two adults +0.9 ± 1.1 pp against ±2.0; with children, dense, +2.0 ± 1.1 pp against ±2.7). The gate's Great Person part has not passed.
+6. **Departures and dates** (review 6): per-bin leaver allocations let a household lose more members than it had across simultaneous bins and across seasons; one departure table per origin season, over all exits, resolved backwards by composition, cannot. Exit dates now follow the hazard (50% of a season's exits in its first half at hT = ln 4, not 37.5%).
+7. **The reserve must recruit outside itself.** Recruiting only reserve-born households, the reserve fell from 4.8% to 2.8% of households in ten years (worst seed 0.7%): at a few percent, most of its unions cross the label and leave it. A controller that also labels anonymous non-reserve households as they form holds it at 4.7%. Under dense observation recruitment runs short of anonymous households (~2 logged clamps per run, share 4.4%), and the drawn Great Persons' share from households with children rises by 2.1 ± 1.5 pp (base 54%): within a third of the tolerance, but real. If it matters, recruit at the polity level or cap naming density per settlement. No Great Person met an empty reserve in 1,000 draws. (V§5, OD §3.6.)
 
 ## Not yet covered
 
 - Great Person exhaustion with every eligible non-reserve member named and an empty reserve, as a hand-built case.
-- Kin allocation after a merge (capacity accumulated over the range).
+- Merging: the docs now keep each season's departure table through a merge (dates coarsen, links don't) up to a retention horizon; the horizon's memory cost against history length is unmeasured.
 - The scheduler: equal-date delivery, first links, the two-node zero-lookahead test, the equal-date context race, commands at the interactive horizon. These test the pairwise extension; the baseline barrier needs none of them.
 - Worst-case cost: claim latency and pending storage as population grows. The chain walk recomputes pool matches per step here; the docs' per-block counts are not built.
 - Calibration: the settlement's rules are a toy; the gate's verdict is about the mechanisms, not about any real rule file.
