@@ -3,7 +3,7 @@
 Step 0 of the build order in [OVERALL_DESIGN.md](../../docs/v2/OVERALL_DESIGN.md) §12.2: small hand-built cases, each written so that the design could fail it, run before the machinery they test exists. It is engine-independent like the design (Python, standard library only), and `experiments/.gdignore` keeps Godot from scanning it.
 
 ```sh
-python3 -m unittest discover -s experiments/v2_step0 -v      # 54 tests, ~30 s
+python3 -m unittest discover -s experiments/v2_step0 -v      # 66 tests, ~30 s
 python3 experiments/v2_step0/table_memory.py                 # what departure tables cost a 5-million-person world
 python3 experiments/v2_step0/gate.py [seeds] [--polity]      # the observation-effect gate, 1600 seeds, ~1 min on 10 cores (--polity ~3)
 ```
@@ -13,9 +13,9 @@ python3 experiments/v2_step0/gate.py [seeds] [--polity]      # the observation-e
 - `settlement.py`: one settlement's coarse books over ten years with the mechanisms together: households by composition and reserve label, adults by origin group, children by single year of age, attached (named) households inside those counts, two-stage household events with minimal clamps, the reserve and its controller, immigration by arrival bin, Great Persons from the reserve. `Settlement.check()` runs the OD §11 invariants after every season. Switches keep the replaced rules: `PICKS = "detach"`, `CLAMP = "redraw"`, `RESERVE = "reserve-born"` (and `"recruit"`, within one settlement). `Polity` and `run_polity` run four settlements sharing the reserve controller (`RESERVE = "polity"`), only the first observed and shocked.
 - `gate.py`: the observation-effect gate (V§8) on that settlement.
 - `chain.py`: migration chains over a few settlements: departure bins with provenance and fate layouts, onward links by position, pools with dated greedy matching, root identities, exposure. Switches keep the replaced rules: `CLAIM = "back"`, `ID = "movement"`, `POOL_MATCH = "undated"`.
-- `mechanisms.DepartureTable` / `resolve_back`: one origin season's departures over every exit, read from its household event table, and a household resolved backwards across seasons by composition.
+- `mechanisms.DepartureTable` / `resolve_back`: one origin season's departures over every exit, read from its household event table, and a household resolved backwards across seasons by composition. `MergedBin` / `resolve_chain`: seasons merged into a year with their tables kept, and a household's whole chain claimed from either end (`summed_table` keeps the rejected merge). `great_person_draw`: a Great Person's attributes from the reserve, with its fallback.
 - `scheduler.py`: the scheduler (OD §5.2) on a toy world whose steps are pure functions (transfers admitted in canonical order against a room, contexts read at a version, dated commands re-opening a step). `Barrier` is the baseline; `Pairwise` is the extension with promises, run under a seeded thread schedule (a random interleaving of plan, start, finish and commit), optionally interactive (a displayed date, computing ahead, committing up to it, commands issued while it runs). Switches keep the rejected rules: `start_rule = "reached"` (the plain horizon rule), `"past"` (potential senders = those that have sent), `read_rule = "latest"`.
-- `test_step0.py`, `test_settlement.py`, `test_chain.py`, `test_departures.py`, `test_scheduler.py`: the counterexamples. Wherever a replaced rule exists, the test also checks that the counterexample catches it, so a passing test is known to be able to fail.
+- `test_step0.py`, `test_settlement.py`, `test_chain.py`, `test_departures.py`, `test_merge.py`, `test_great_person.py`, `test_scheduler.py`: the counterexamples. Wherever a replaced rule exists, the test also checks that the counterexample catches it, so a passing test is known to be able to fail.
 
 ## Covered
 
@@ -39,6 +39,12 @@ python3 experiments/v2_step0/gate.py [seeds] [--polity]      # the observation-e
 | A household resolved backwards across seasons | `test_departures.AcrossSeasons` | an index per season chosen independently |
 | Partial-season exits follow the hazard | `test_departures.HazardDates` | uniform dates within the season |
 | A household resolved backwards when births and deaths also change it | `test_departures.WithBirthsAndDeaths` | review 6's rule (composition after departures = what is known later) counts the unborn |
+| Every slot keeps its household across a merge | `test_merge.SlotsSurviveTheMerge` | — |
+| Claims before and after a merge, from both ends, then every household resolved: each leaver once, nobody over capacity | `test_merge.EveryHouseholdAcrossTheMerge` | a destination claim resolved only backwards (about half the households left with no index) |
+| A merged year's tables | `test_merge.SummedMerge` | adding the seasons' tables (three quarters of the leavers belong to nobody) |
+| The date of a slot claimed after a merge | `test_merge.ClaimDateAfterMerge` | dating it anywhere in the merged bin (about 3/4 contradict the household's season) |
+| Great Person exhaustion: no pick, one, every eligible non-reserve member, everyone; reserve with no eligible member; empty reserve | `test_great_person.Exhaustion` | drawing from the anonymous members, nearest age when all are named |
+| Every non-reserve household of the combined settlement named | `test_great_person.InTheSettlement` | — |
 | Two mutually linked nodes at zero lookahead; a three-node cycle on unequal steps | `test_scheduler.ZeroLookahead` | the plain horizon rule deadlocks |
 | Equal-date delivery from two senders, one on its first link | `test_scheduler.EqualDateDelivery` | waiting only for nodes that have sent before (67 of 200 schedules wrong) |
 | The equal-date context race | `test_scheduler.ContextRace` | reading whatever is committed (134 of 200 wrong) |
@@ -81,9 +87,12 @@ In isolation, under ordinary observation the clamp is rare; the combined runs be
 
 10. **The scheduler's pairwise extension passes on a toy** (`test_scheduler.py`): every case of OD §5.2 gives one history under every thread schedule, and the barrier's own history when run on the barrier's step plan. Two things it changed in the docs. A promise must be about *committed* output: a step computed ahead under the interactive horizon has made transfers no receiver may see, so it promises nothing, and a year-stepping region beside a zoomed node computes its year only when the display reaches its end. And "identical to the barrier" holds on the same step plan only; on mixed step lengths the difference is a resolution difference, for the batching check. Over 12 interactive runs, 143 commands (40 inside the region's year) discarded and re-ran 43 computed-ahead steps, and no command fell in a committed step.
 
+11. **Kin across a merge** (`test_merge.py`): keeping each season's table through the merge keeps every claim and resolution exact, but two rules had to change. A destination claim must take its origin household's whole chain, forward to a household now as well as back: resolved only backwards from the slot's season (the docs' first wording), the later seasons stay unclaimed, each size's unclaimed indices stop matching across seasons, and with a third of slots claimed from the destination about half the remaining households (797 over 40 worlds of 40) found no index. With whole chains, none. And a slot claimed after a merge is dated in its own season while the table is kept, not anywhere in the bin. Without births and deaths whole chains are exact; with them the "lost nobody" urn of finding 9 makes exhaustion a counted shortfall.
+12. **Great Person exhaustion** (`test_great_person.py`), hand-built: the reserve draw and its fallbacks are the same whatever is named, down to every non-reserve member; naming the whole combined settlement never touches the reserve's counts. The rejected anonymous-pool sketch changes the person with a single pick and, with every eligible member named, falls back to another age.
+
 ## Not yet covered
 
-- Great Person exhaustion with every eligible non-reserve member named and an empty reserve, as a hand-built case.
 - The scheduler on real threads and step costs, polities as senders, and the batching check (arrival timing from long-step nodes against an all-seasonal run).
+- Whole-chain resolution with births and deaths across a merge, measured (exhaustion counted under the urn).
 - Worst-case cost: claim latency and pending storage as population grows. The chain walk recomputes pool matches per step here; the docs' per-block counts are not built.
 - Calibration: the settlement's rules are a toy; the gate's verdict is about the mechanisms, not about any real rule file.

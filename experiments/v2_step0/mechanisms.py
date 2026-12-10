@@ -426,3 +426,155 @@ def reserve_after_marriages(n_reserve, n_other, named, seasons, key, rule="new")
             n_other -= k
         out.append(n_reserve)
     return out
+
+
+# ------------------------------------------- departure tables across a merge (§6.2, §6.5)
+
+class MergedBin:
+    """One exit's slots over several seasons merged into one bin (a year). Merging keeps
+    each season's departure table: the merged bin renumbers nothing (sequence
+    numbers run season by season, so slot ids are stable) and coarsens how dates are
+    shown. `season_len` days per season, the bin starting at day 0."""
+
+    def __init__(self, tables, exit, season_len=90):
+        self.tables, self.exit, self.len = tables, exit, season_len
+        self.count = [dict(T.exits).get(exit, 0) for T in tables]
+
+    def slot(self, t, k):
+        """The merged id of season t's k-th slot to this exit (its id before the merge)."""
+        return sum(self.count[:t]) + k
+
+    def locate(self, s):
+        for t, c in enumerate(self.count):
+            if s < c:
+                return t, s
+            s -= c
+        raise IndexError(s)
+
+    def household_of(self, s):
+        """(season, household index) the slot's migrant left from."""
+        t, k = self.locate(s)
+        return t, self.tables[t].household_of(self.exit, k)
+
+    def date(self, s, key, rule="season"):
+        """The exact departure day of a slot claimed after the merge. rule="season": inside
+        the slot's own season, whose table is kept. rule="bin": anywhere in the merged bin
+        (the docs' first wording, right only once the season tables are dropped)."""
+        t, _ = self.locate(s)
+        u = h64("date", key, self.exit, s) % 10**6 / 10**6
+        if rule == "bin":
+            return int(u * self.len * len(self.count))
+        return t * self.len + int(u * self.len)
+
+
+def summed_table(tables, key):
+    """The merge that adds capacities: one table whose blocks and exits are the seasons'
+    sums, as if each season's households were different households (review 6's
+    counterexample; kept as the rejected rule)."""
+    events, exits = {}, {}
+    for T in tables:
+        for kj, n in T.blocks:
+            events[kj] = events.get(kj, 0) + n
+        for e, c in T.exits:
+            exits[e] = exits.get(e, 0) + c
+    return DepartureTable(events, exits, key)
+
+
+def resolve_chain(tables, now, start, key, claimed, forward=True):
+    """Claim a household's whole chain through the kept seasons (no births or deaths here:
+    sizes chain exactly). `now` = current household sizes; `start` = ("now", i) for a
+    household met now, or (t, h) for one met through a destination slot. From (t, h) the
+    chain is claimed back to the first season and, with `forward`, on to the last and to
+    an unclaimed current household of the size it ends with. Without `forward` (the
+    rule as first written: "resolving that origin household later starts from h(s)") the
+    later seasons are left unclaimed. Returns {t: (h, K, j), "now": i} or None if a season
+    has no unclaimed index that fits (counted as exhausted)."""
+    chain = {}
+
+    def pick(cands, *k):
+        cands = [c for c in cands if c not in claimed]
+        if not cands:
+            return None
+        c = min(cands, key=lambda c: (h64("chain", key, *k, c), c))
+        claimed.add(c)
+        return c
+
+    if start[0] == "now":
+        if start in claimed:
+            return None
+        claimed.add(start)
+        chain["now"] = start[1]
+        last, size = len(tables), now[start[1]]
+    else:
+        t, h = start
+        if start in claimed:
+            return None
+        claimed.add(start)
+        (K, j), _ = tables[t].household(h)
+        chain[t] = (h, K, j)
+        last, size = t, K
+        after = K - j
+        if forward:
+            for u in range(t + 1, len(tables)):
+                T = tables[u]
+                c = pick([(u, x) for (KK, jj), _ in T.blocks if KK == after
+                          for x in T.indices_with(KK, jj)], "fwd", u)
+                if c is None:
+                    return None
+                (KK, jj), _ = T.household(c[1])
+                chain[u] = (c[1], KK, jj)
+                after = KK - jj
+            c = pick([("now", i) for i, n in enumerate(now) if n == after], "now")
+            if c is None:
+                return None
+            chain["now"] = c[1]
+    for u in range(last - 1, -1, -1):
+        T = tables[u]
+        c = pick([(u, x) for (KK, jj), _ in T.blocks if KK - jj == size
+                  for x in T.indices_with(KK, jj)], "back", u)
+        if c is None:
+            return None
+        (KK, jj), _ = T.household(c[1])
+        chain[u] = (c[1], KK, jj)
+        size = KK
+    return chain
+
+
+# ------------------------------------------- Great Person draw and its fallback (V§5)
+
+def great_person_draw(cell, named, ages, key, fallback="nearest", rule="reserve"):
+    """Draw a Great Person's attributes for one event.
+
+    `cell` maps (reserve, age, origin) -> members; `named` maps (age, origin) -> named
+    members (picks name only non-reserve people); `ages` = (lo, hi), the event's
+    eligible ages. rule="reserve": the pool is the reserve's eligible members; if there
+    are none, `fallback` says what happens: "nearest" (the reserve's members at the
+    nearest age to the range, younger first on a tie) or "none". Either way it reads only
+    the reserve's counts, which picks never touch. rule="anonymous" is the rejected
+    sketch: the pool is the eligible members nobody has named, with a nearest-age
+    fallback when all are named. Returns ((age, origin), how) or (None, reason): the
+    reason is logged."""
+    lo, hi = ages
+    if rule == "reserve":
+        pool = {(a, o): n for (r, a, o), n in cell.items() if r and n}
+    else:
+        pool = {}
+        for (r, a, o), n in cell.items():
+            free = n - (0 if r else named.get((a, o), 0))
+            if free > 0:
+                pool[(a, o)] = pool.get((a, o), 0) + free
+    elig = {k: n for k, n in pool.items() if lo <= k[0] <= hi}
+    how = "eligible"
+    if not elig:
+        if fallback == "none" or not pool:
+            return None, "no eligible member" if pool else "pool empty"
+        dist = lambda a: (lo - a if a < lo else a - hi, a)      # noqa: E731
+        best = min(dist(a) for a, _ in pool)
+        elig = {k: n for k, n in pool.items() if dist(k[0]) == best}
+        how = "nearest age"
+    r = h64("great", key) % sum(elig.values())
+    for k in sorted(elig):
+        if r < elig[k]:
+            return k, how
+        r -= elig[k]
+    raise AssertionError
