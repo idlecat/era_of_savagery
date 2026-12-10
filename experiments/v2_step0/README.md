@@ -3,7 +3,7 @@
 Step 0 of the build order in [OVERALL_DESIGN.md](../../docs/v2/OVERALL_DESIGN.md) §12.2: small hand-built cases, each written so that the design could fail it, run before the machinery they test exists. It is engine-independent like the design (Python, standard library only), and `experiments/.gdignore` keeps Godot from scanning it.
 
 ```sh
-python3 -m unittest discover -s experiments/v2_step0 -v      # 40 tests, ~20 s
+python3 -m unittest discover -s experiments/v2_step0 -v      # 54 tests, ~30 s
 python3 experiments/v2_step0/table_memory.py                 # what departure tables cost a 5-million-person world
 python3 experiments/v2_step0/gate.py [seeds] [--polity]      # the observation-effect gate, 1600 seeds, ~1 min on 10 cores (--polity ~3)
 ```
@@ -14,7 +14,8 @@ python3 experiments/v2_step0/gate.py [seeds] [--polity]      # the observation-e
 - `gate.py`: the observation-effect gate (V§8) on that settlement.
 - `chain.py`: migration chains over a few settlements: departure bins with provenance and fate layouts, onward links by position, pools with dated greedy matching, root identities, exposure. Switches keep the replaced rules: `CLAIM = "back"`, `ID = "movement"`, `POOL_MATCH = "undated"`.
 - `mechanisms.DepartureTable` / `resolve_back`: one origin season's departures over every exit, read from its household event table, and a household resolved backwards across seasons by composition.
-- `test_step0.py`, `test_settlement.py`, `test_chain.py`, `test_departures.py`: the counterexamples. Wherever a replaced rule exists, the test also checks that the counterexample catches it, so a passing test is known to be able to fail.
+- `scheduler.py`: the scheduler (OD §5.2) on a toy world whose steps are pure functions (transfers admitted in canonical order against a room, contexts read at a version, dated commands re-opening a step). `Barrier` is the baseline; `Pairwise` is the extension with promises, run under a seeded thread schedule (a random interleaving of plan, start, finish and commit), optionally interactive (a displayed date, computing ahead, committing up to it, commands issued while it runs). Switches keep the rejected rules: `start_rule = "reached"` (the plain horizon rule), `"past"` (potential senders = those that have sent), `read_rule = "latest"`.
+- `test_step0.py`, `test_settlement.py`, `test_chain.py`, `test_departures.py`, `test_scheduler.py`: the counterexamples. Wherever a replaced rule exists, the test also checks that the counterexample catches it, so a passing test is known to be able to fail.
 
 ## Covered
 
@@ -38,6 +39,11 @@ python3 experiments/v2_step0/gate.py [seeds] [--polity]      # the observation-e
 | A household resolved backwards across seasons | `test_departures.AcrossSeasons` | an index per season chosen independently |
 | Partial-season exits follow the hazard | `test_departures.HazardDates` | uniform dates within the season |
 | A household resolved backwards when births and deaths also change it | `test_departures.WithBirthsAndDeaths` | review 6's rule (composition after departures = what is known later) counts the unborn |
+| Two mutually linked nodes at zero lookahead; a three-node cycle on unequal steps | `test_scheduler.ZeroLookahead` | the plain horizon rule deadlocks |
+| Equal-date delivery from two senders, one on its first link | `test_scheduler.EqualDateDelivery` | waiting only for nodes that have sent before (67 of 200 schedules wrong) |
+| The equal-date context race | `test_scheduler.ContextRace` | reading whatever is committed (134 of 200 wrong) |
+| Pairwise against the barrier on the barrier's step plan; one history on mixed steps | `test_scheduler.AgainstBarrier` | — |
+| A zoomed day-stepping node beside a year-stepping region, commands at the displayed date, replayed headless | `test_scheduler.Interactive` | — |
 
 ## First finding, in isolation
 
@@ -73,9 +79,11 @@ In isolation, under ordinary observation the clamp is rare; the combined runs be
 8. **Polity-level recruitment** (`gate.py --polity`: four settlements, the first observed): the polity's reserve holds at 4.7% under any naming, but the densely named settlement's own reserve still sags to 4.3%, because recruits from elsewhere cannot fill it. At 4,800 seeds every gated cell passes, demographic (largest |mean| 0.06 pp, ±0.05–0.09 against ±0.33) and Great Person attributes. Dense naming still shifts the observed settlement's Great Persons measurably: two adults +1.21 ± 0.68 pp (tolerance ±2.02), with children +1.59 ± 0.67 pp (±2.78). At 1,600 seeds the two-adults cell was inconclusive (+0.94 ± 1.17). A cap on naming density per settlement is the remaining lever; it is not needed to pass here.
 9. **What departure tables cost** (`table_memory.py`): for 5 million people in 5,000 nodes, full per-season tables take 257 MB a decade and 1.5 GB over 60 years, 80–95% of it households that lost nobody. Keeping only households that lost someone to departures takes 16 MB a decade; a one-generation horizon of 25 years is ~40 MB, the design's largest single store. That needs a backward resolution that does not assume departures are the only change: review 6's rule counted members born later as present earlier. The new rule reads births from ages, draws the household's own deaths as facts, and weighs "lost nobody" by today's histogram as an urn (`resolve_with_facts`). It never gives a household more leavers than it had; its declared bias is kin abroad 55% against 58% in truth with five households resolved per world (leavers 6% short), 54% against 58% with all resolved (11% short), and 42% (34% short) without the urn.
 
+10. **The scheduler's pairwise extension passes on a toy** (`test_scheduler.py`): every case of OD §5.2 gives one history under every thread schedule, and the barrier's own history when run on the barrier's step plan. Two things it changed in the docs. A promise must be about *committed* output: a step computed ahead under the interactive horizon has made transfers no receiver may see, so it promises nothing, and a year-stepping region beside a zoomed node computes its year only when the display reaches its end. And "identical to the barrier" holds on the same step plan only; on mixed step lengths the difference is a resolution difference, for the batching check. Over 12 interactive runs, 143 commands (40 inside the region's year) discarded and re-ran 43 computed-ahead steps, and no command fell in a committed step.
+
 ## Not yet covered
 
 - Great Person exhaustion with every eligible non-reserve member named and an empty reserve, as a hand-built case.
-- The scheduler: equal-date delivery, first links, the two-node zero-lookahead test, the equal-date context race, commands at the interactive horizon. These test the pairwise extension; the baseline barrier needs none of them.
+- The scheduler on real threads and step costs, polities as senders, and the batching check (arrival timing from long-step nodes against an all-seasonal run).
 - Worst-case cost: claim latency and pending storage as population grows. The chain walk recomputes pool matches per step here; the docs' per-block counts are not built.
 - Calibration: the settlement's rules are a toy; the gate's verdict is about the mechanisms, not about any real rule file.
