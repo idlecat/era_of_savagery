@@ -292,16 +292,32 @@ Population is not changed by either.
 
 When someone is sampled, their immediate world is drawn at once:
 - **Household.** Drawn from their cell: a composition from the cell's histogram, the other members' ages from the cell's age vectors by the exchangeability assumption (still as counts unless they are sampled too), and for a detached household, its stock share.
-- **Kin abroad.** A household resolved at an origin reads how many of its members left, and where to, from the origin's **departure table** for each season (§3.4), never from a draw of its own. The table *is* the season's household event table for departures (§5.3): how many households of each composition lost how many members. One table per (origin cell, season, lane) covers every exit together: every destination bin of that season, and the deaths and other exits that compete for the same members.
-  - Household indices `0…H−1` are laid out over the (composition, members lost) blocks by a keyed permutation. The leaver positions are the households' losses back to back in that order, and the exits (each destination bin, death) are laid out over the positions by a second keyed permutation. So a household's leavers over all exits together are exactly what the event table gave it, never more than its eligible members, and every exit's count is exact.
+- **Kin abroad.** A household resolved at an origin reads how many of its members left, and where to, from the origin's **departure table** for each season (§3.4), never from a draw of its own. The table is the departure part of the season's household event table (§5.3): how many households of each composition lost how many members to departures. It keeps **only the households that lost someone**, and covers every destination bin of that season together. Deaths and the households that lost nobody are not stored (below).
+  - Household indices are laid out over the (composition, members lost) blocks by a keyed permutation. The leaver positions are the households' losses back to back in that order, and the destination bins are laid out over the positions by a second keyed permutation. So a household's leavers to all destinations together are exactly what the event table gave it, never more than its eligible members, and every bin's count is exact.
   - "Where did household `h`'s leavers go" and "which household did slot `s` leave" are each a block lookup and a permutation step: O(blocks), never O(migrants).
-  - **Across seasons** a household is resolved backwards from what is known of it now. In each season, newest first, it takes (keyed, among unclaimed indices) an index whose composition *after* the season's departures is the composition known so far; that index's composition *before* them is what is known for the season before. Its losses over the years therefore add up to the members it had.
+  - **Across seasons** a household is resolved backwards from what is known of it now. Departures are not the only change to a household, so in each season, newest first:
+    1. Its births in the season are read from its members' ages, which are facts.
+    2. Its own deaths in the season are drawn, keyed, by the exchangeability assumption, and become facts.
+    3. That gives its size after the season's departures. It then takes either an unclaimed lossy index whose composition after departures is that size, or "lost nobody".
+    4. The odds between the two are the unclaimed lossy candidates against the node's *current* count of households of that size, less the households already resolved as "lost nobody" there (an urn).
+    
+    So at every season the household holds exactly the members it had then: those born before, and those who later left or died. It can never have lost more than it had. The "lost nobody" weight is a declared approximation that costs no storage. In step 0, five resolved households per world had kin abroad 55% of the time against 58% for the same households in truth, with 6% fewer leavers. With every household resolved, it was 54% against 58% and 11% fewer; without the urn, 42% and 34% fewer. Review 6's first rule, "composition after departures = what is known later", counted members born later as present earlier.
   - An earlier rule allocated each bin's leavers on its own and chose a household's index in each bin independently. Each bin was exact, but one household could be given three leavers out of two members across two simultaneous bins, or more than it ever had across seasons (review 6; step 0 shows both).
   - A destination-first claim on slot `s` names index `h(s)` in its season's table, and resolving that origin household later starts from `h(s)`. If no unclaimed index fits, the household has no record in that season; this is counted, like an exhausted lane.
 
   The tables are fixed facts of each season's history, not claim-dependent layouts, so a claim never conditions on another.
 
-  **Merging keeps the tables.** A merged bin coarsens how its dates are presented, but keeps each season's departure table. The tables are what link a household's seasons: two seasons' capacities cannot be added without knowing whether they describe the same households, and the books do not know that (review 6). The cost is one table per origin cell, season and lane with departures. That is bounded by compositions, not people, but it grows with history. Beyond a declared **retention horizon**, a season's unclaimed links are dropped: a household resolved afterwards has no record of kin who left before the horizon. That loss is declared and counted.
+  **Merging keeps the tables.** A merged bin coarsens how its dates are presented, but keeps each season's departure table. The tables are what link a household's seasons: two seasons' capacities cannot be added without knowing whether they describe the same households, and the books do not know that (review 6). Beyond a declared **retention horizon**, a season's unclaimed links are dropped: a household resolved afterwards has no record of kin who left before the horizon. That loss is declared and counted.
+
+  **What the tables cost** (step 0, `table_memory.py`: a 5-million-person world of 5,000 nodes, four seasons a year, 0.5% per member per season leaving and as many dying):
+
+  | Kept per season | 10 years | 60 years |
+  |---|---|---|
+  | Full tables (every household, deaths included) | 257 MB | 1.5 GB |
+  | Households that lost someone, deaths included | 27 MB | 163 MB |
+  | Households that lost someone to departures only (the rule above) | 16 MB | 95 MB |
+
+  The households that lost nobody are 80–95% of a full table, which is why they are not stored. A table's entries grow with a node's departing households until its compositions fill. So a small node pays about one entry per departing household, and a 25,000-household node about 150. The proposed horizon is one generation, **25 years: about 40 MB** for this world. That is the largest single store in the design, and it is the price of kin abroad that stays consistent across seasons.
 - **The relative's fate** is read off the layout, never drawn from a shrinking pool:
   - *Still at the destination:* the relative is named (attached) in the laid-out cell of the destination's origin group.
   - *Died:* a dated death becomes a fact, and the books are untouched.
@@ -374,6 +390,7 @@ The camera can request detail for display. That refinement is incremental (§4) 
 Rough orders for a large world:
 - 10³–10⁴ nodes × about a thousand integers, plus origin-group tables at hubs: about 10–100 MB.
 - 10⁴ links × tens of bins: about 1–10 MB.
+- Departure tables, kept for the 25-year horizon: about 40 MB for 5 million people (§6.2), growing with the number of people who leave.
 - 10⁴–10⁵ sampled people at under 1 KB packed: about 10–100 MB.
 
 ## 8. Command and query API
@@ -454,7 +471,7 @@ An optional narrator, such as an LLM, reads queries and the fact journal and pro
 | Scheduler, global barrier | Low–medium | High | Compute, exchange, commit; a date is complete after the exchange |
 | Scheduler, pairwise extension | High | Unproven | Potential senders plus planned-end promises; the progress argument is simple, but adopted only after its tests |
 | Ledger, slots, lanes, compaction | Medium | High | Append-only sequences with derived ids; compaction is a fold over bins |
-| Origin groups, fate tables, bin layouts, departure tables, root identities | Medium–high | Medium | Person-level provenance, per-season departure tables over all exits (households resolved backwards by composition) and date-ordered pooled matching keep counts exact and chains linked in order; all lazy, per bin and block; season tables are kept through merges up to a retention horizon, so history costs memory; whether pooled dates lose too much is open |
+| Origin groups, fate tables, bin layouts, departure tables, root identities | Medium–high | Medium | Person-level provenance, per-season departure tables over all exits (households resolved backwards by composition) and date-ordered pooled matching keep counts exact and chains linked in order; all lazy, per bin and block; departure tables keep only households that lost someone (~40 MB for 5 million people over a 25-year horizon, the largest store), and resolving backwards weighs "lost nobody" by today's histogram (leavers ~6% short in step 0); whether pooled dates lose too much is open |
 | Sampling, kin claims, Great Persons | Medium–high | Medium–high | The mechanics are simple; the counterexample and fuzz tests decide |
 | Refinement with constraints | High | Medium | Feasibility can fail in corner cases; Failure keeps the system safe, but how often it fires is unknown |
 | Coarse-model accuracy (the behaviour gate) | Research | Uncertain | This is what the experiment answers. Exchangeability may lose too much, and representative households may need more state |

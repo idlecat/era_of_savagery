@@ -4,6 +4,7 @@ Step 0 of the build order in [OVERALL_DESIGN.md](../../docs/v2/OVERALL_DESIGN.md
 
 ```sh
 python3 -m unittest discover -s experiments/v2_step0 -v      # 40 tests, ~20 s
+python3 experiments/v2_step0/table_memory.py                 # what departure tables cost a 5-million-person world
 python3 experiments/v2_step0/gate.py [seeds] [--polity]      # the observation-effect gate, 1600 seeds, ~1 min on 10 cores (--polity ~3)
 ```
 
@@ -36,6 +37,7 @@ python3 experiments/v2_step0/gate.py [seeds] [--polity]      # the observation-e
 | A household's leavers across simultaneous destination bins and a competing exit | `test_departures.AcrossExits` | each bin allocated on its own (review 6's counterexample) |
 | A household resolved backwards across seasons | `test_departures.AcrossSeasons` | an index per season chosen independently |
 | Partial-season exits follow the hazard | `test_departures.HazardDates` | uniform dates within the season |
+| A household resolved backwards when births and deaths also change it | `test_departures.WithBirthsAndDeaths` | review 6's rule (composition after departures = what is known later) counts the unborn |
 
 ## First finding, in isolation
 
@@ -69,11 +71,11 @@ In isolation, under ordinary observation the clamp is rare; the combined runs be
 6. **Departures and dates** (review 6): per-bin leaver allocations let a household lose more members than it had across simultaneous bins and across seasons; one departure table per origin season, over all exits, resolved backwards by composition, cannot. Exit dates now follow the hazard (50% of a season's exits in its first half at hT = ln 4, not 37.5%).
 7. **The reserve must recruit outside itself.** Recruiting only reserve-born households, the reserve fell from 4.8% to 2.8% of households in ten years (worst seed 0.7%): at a few percent, most of its unions cross the label and leave it. A controller that also labels anonymous non-reserve households as they form holds it at 4.7%. Under dense observation recruitment runs short of anonymous households (~2 logged clamps per run, share 4.4%), and the drawn Great Persons' share from households with children rises by 2.1 ± 1.5 pp (base 54%): within a third of the tolerance, but real. No Great Person met an empty reserve in 1,000 draws. (V§5, OD §3.6.)
 8. **Polity-level recruitment** (`gate.py --polity`: four settlements, the first observed): the polity's reserve holds at 4.7% under any naming, but the densely named settlement's own reserve still sags to 4.3%, because recruits from elsewhere cannot fill it. At 4,800 seeds every gated cell passes, demographic (largest |mean| 0.06 pp, ±0.05–0.09 against ±0.33) and Great Person attributes. Dense naming still shifts the observed settlement's Great Persons measurably: two adults +1.21 ± 0.68 pp (tolerance ±2.02), with children +1.59 ± 0.67 pp (±2.78). At 1,600 seeds the two-adults cell was inconclusive (+0.94 ± 1.17). A cap on naming density per settlement is the remaining lever; it is not needed to pass here.
+9. **What departure tables cost** (`table_memory.py`): for 5 million people in 5,000 nodes, full per-season tables take 257 MB a decade and 1.5 GB over 60 years, 80–95% of it households that lost nobody. Keeping only households that lost someone to departures takes 16 MB a decade; a one-generation horizon of 25 years is ~40 MB, the design's largest single store. That needs a backward resolution that does not assume departures are the only change: review 6's rule counted members born later as present earlier. The new rule reads births from ages, draws the household's own deaths as facts, and weighs "lost nobody" by today's histogram as an urn (`resolve_with_facts`). It never gives a household more leavers than it had; its declared bias is kin abroad 55% against 58% in truth with five households resolved per world (leavers 6% short), 54% against 58% with all resolved (11% short), and 42% (34% short) without the urn.
 
 ## Not yet covered
 
 - Great Person exhaustion with every eligible non-reserve member named and an empty reserve, as a hand-built case.
-- Merging: the docs now keep each season's departure table through a merge (dates coarsen, links don't) up to a retention horizon; the horizon's memory cost against history length is unmeasured.
 - The scheduler: equal-date delivery, first links, the two-node zero-lookahead test, the equal-date context race, commands at the interactive horizon. These test the pairwise extension; the baseline barrier needs none of them.
 - Worst-case cost: claim latency and pending storage as population grows. The chain walk recomputes pool matches per step here; the docs' per-block counts are not built.
 - Calibration: the settlement's rules are a toy; the gate's verdict is about the mechanisms, not about any real rule file.

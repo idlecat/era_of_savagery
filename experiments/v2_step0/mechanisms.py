@@ -199,6 +199,56 @@ def resolve_back(tables, size_now, key, claimed=None):
     return out
 
 
+def resolve_with_facts(tables, births, histogram, death, key, claimed=None, rule="facts"):
+    """Resolve a household backwards when births and deaths also change it (OD §6.2).
+
+    `tables[t]` holds only season t's households that lost members to departures:
+    (K, j) blocks, K the eligible members at the season's start. `births` lists the
+    seasons the household's current members were born in (facts: their ages; -1 =
+    before the record); `histogram` maps a size to the node's households of that size
+    now, the stand-in weight for "lost nobody" (a declared approximation, no storage).
+    Going back through season t, the household's own deaths in it are drawn (keyed,
+    becoming facts), its births are read from its members' ages, and then it takes an
+    unclaimed lossy index with K - j = its size before departures, or none, weighted.
+    rule="chain" is review 6's rule: K - j = the size known so far, as if departures
+    were the only change. Returns [(t, index or None, K, j, deaths)], newest first."""
+    claimed = claimed if claimed is not None else set()
+    size = len(births)                     # the household now
+    out = []
+    for t in range(len(tables) - 1, -1, -1):
+        T = tables[t]
+        if rule == "facts":
+            b = sum(1 for x in births if x == t)
+            d = binomial(max(size - b, 0), death, "own-deaths", key, t)
+            before_dep = size - b + d          # after departures, before deaths and births
+        else:
+            b = d = 0
+            before_dep = size
+        cand = [(h, K, j) for (K, j), _ in T.blocks for h in T.indices_with(K, j)
+                if K - j == before_dep and (t, h) not in claimed]
+        n0 = histogram.get(before_dep, 0)
+        if URN:
+            n0 = max(0, n0 - sum(1 for c in claimed if c[:3] == ("none", t, before_dep)))
+        pick = None
+        if cand:
+            u = (h64("lost-any", key, t) % 10**6) / 10**6
+            if u < len(cand) / (len(cand) + n0):
+                cand.sort(key=lambda c: (h64("resolve", key, t, c[0]), c[0]))
+                pick = cand[0]
+                claimed.add((t, pick[0]))
+        if pick:
+            out.append((t, pick[0], pick[1], pick[2], d))
+            size = pick[1]
+        else:
+            out.append((t, None, before_dep, 0, d))
+            claimed.add(("none", t, before_dep, key))
+            size = before_dep
+    return out
+
+
+URN = True    # "lost nobody" weights are used up as households resolve; False: fixed
+
+
 def old_independent_leavers(households, leavers, key):
     """The replaced rule: each household draws Binomial(L, 1/H) on its own."""
     return [binomial(leavers, 1.0 / households, "kin", key, h) for h in range(households)]

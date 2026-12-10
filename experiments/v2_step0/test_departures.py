@@ -12,6 +12,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(__file__))
 from keyed import binomial, h64                                     # noqa: E402
 from mechanisms import (DepartureTable, LeaverAllocation, count_in,  # noqa: E402
+                        resolve_with_facts,
                         resolve_back)
 
 EXITS = ("to-B", "to-C", "died")
@@ -124,3 +125,73 @@ class HazardDates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def truth_with_life(seed, H=60, seasons=12, emig=0.03, death=0.01, birth=0.08):
+    """Households whose members also die and are born. The books keep, per season, only
+    the households that lost members to departures (lossy blocks) and the exits."""
+    members = [[-1] * (1 + h64("size", seed, h) % 4) for h in range(H)]   # birth seasons
+    tables = []
+    for t in range(seasons):
+        events, exits = {}, {e: 0 for e in ("to-B", "to-C")}
+        for h in range(H):
+            m = members[h]
+            K = len(m)
+            j = binomial(K, emig, "emig", seed, t, h)
+            if j:
+                events[(K, j)] = events.get((K, j), 0) + 1
+                for i in range(j):
+                    exits[("to-B", "to-C")[h64("x", seed, t, h, i) % 2]] += 1
+            # who leaves and who dies: the oldest first, a toy choice
+            m = m[j:]
+            dd = binomial(len(m), death, "die", seed, t, h)
+            m = m[dd:]
+            if m and uniform_ok(seed, t, h, birth):
+                m = m + [t]
+            members[h] = m
+        tables.append(DepartureTable(events, exits, (seed, "season", t)))
+    hist = {}
+    for m in members:
+        hist[len(m)] = hist.get(len(m), 0) + 1
+    return tables, members, hist
+
+
+def uniform_ok(seed, t, h, p):
+    return (h64("birth", seed, t, h) % 10**6) / 10**6 < p
+
+
+class WithBirthsAndDeaths(unittest.TestCase):
+    """Departure tables hold only households that lost members; a resolved household
+    draws its own deaths and reads its births from its members' ages (review 6 follow-up:
+    the memory measurement, table_memory.py, and the fact that departures are not the
+    only change to a household)."""
+
+    def _bound_violations(self, rule):
+        bad = total = 0
+        for seed in range(20):
+            tables, members, hist = truth_with_life(seed)
+            claimed = set()
+            for h, m in enumerate(members):
+                if not m:
+                    continue
+                chain = resolve_with_facts(tables, m, hist, 0.01, (seed, h), claimed, rule)
+                later_left = later_dead = 0
+                for t, idx, K, j, d in chain:            # newest first
+                    later_left += j
+                    later_dead += d
+                    existed = sum(1 for x in m if x < t)  # current members born before t
+                    total += 1
+                    # At season t's start the household held its members born before t,
+                    # those who left from t on, and those who died from t on: no more.
+                    bad += K > existed + later_left + later_dead
+                    self.assertGreaterEqual(K - j, 0)
+            # every lossy index claimed at most once (claimed is a set of (t, index))
+        return bad, total
+
+    def test_facts_rule_respects_ages(self):
+        bad, total = self._bound_violations("facts")
+        self.assertEqual(bad, 0, (bad, total))
+
+    def test_chain_rule_counts_the_unborn(self):
+        bad, _ = self._bound_violations("chain")
+        self.assertGreater(bad, 0)
