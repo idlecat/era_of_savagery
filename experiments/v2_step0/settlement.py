@@ -19,7 +19,8 @@ CLASSES = [(a, c) for a in (1, 2) for c in range(4)]
 SEASONS_PER_YEAR = 4
 COME_OF_AGE = 15
 PICKS = "attach"      # or "detach": the replaced rule, named people outside the hazards
-RESERVE = "recruit"   # or "reserve-born": only reserve-born households stay in it
+RESERVE = "recruit"   # or "reserve-born": only reserve-born households stay in it;
+                      # "polity": recruited across a polity's settlements (Polity)
 CLAMP = "minimal"     # or "redraw": re-place the whole anonymous remainder
 
 
@@ -184,6 +185,7 @@ class Settlement:
         return children / max(adults, 1)
 
     def step(self, shock=False):
+        self._shock = shock
         s = self.season
         R = self.R
         dep = self.context()
@@ -197,6 +199,16 @@ class Settlement:
         self._births(s, R.birth / mult, agg)
         if s % SEASONS_PER_YEAR == SEASONS_PER_YEAR - 1:
             self._come_of_age(s, agg)
+        self._agg = agg
+        if RESERVE != "polity":
+            self.step_rest()
+
+    def step_rest(self):
+        """The season after coming of age (split so a polity can label forming
+        households across its settlements in between)."""
+        s, R, agg = self.season, self.R, self._agg
+        shock = self._shock
+        emul = R.shock_emigrate if shock and s in R.shock_seasons else 1.0
         self._marriages(s, agg)
         self._emigration(s, R.emigrate * emul, agg)
         self._immigration(s, agg)
@@ -564,6 +576,10 @@ class Settlement:
         total_h = sum(self.H[r][K] for r in (0, 1) for K in CLASSES)
         res_t, _ = new_households[1]
         oth_t, named_t = new_households[0]
+        self.forming = {"s": s, "total_h": total_h, "res_t": res_t, "oth_t": oth_t,
+                        "named_t": named_t, "H1": sum(self.H[1].values())}
+        if RESERVE == "polity":
+            return          # the polity labels them (Polity.step)
         want = round(self.R.reserve_share * (total_h + res_t + oth_t)) - sum(self.H[1].values())
         stay = max(0, min(res_t, want))
         recruit = 0
@@ -575,7 +591,13 @@ class Settlement:
             if recruit > oth_t - named_t:
                 self.clamps.append((s, "reserve-recruit", recruit - (oth_t - named_t)))
                 recruit = oth_t - named_t
-        for r, n in ((1, stay + recruit), (0, oth_t + res_t - stay - recruit)):
+        self.label_forming(stay, recruit)
+
+    def label_forming(self, stay, recruit):
+        """Add this year's new single households: `stay` reserve-born and `recruit`
+        non-reserve ones into the reserve, the rest outside it."""
+        f = self.forming
+        for r, n in ((1, stay + recruit), (0, f["oth_t"] + f["res_t"] - stay - recruit)):
             self.H[r][(1, 0)] += n
             self._add_adults(r, (1, 0), "native", n)
 
@@ -721,4 +743,66 @@ def run(seed, observe=0.0, shock=False, years=10, great_every=8):
         if s % great_every == great_every - 1:
             greats.append((s, st.great_person(s)))
     st.greats = greats
+    return st
+
+
+class Polity:
+    """Settlements sharing one reserve controller (RESERVE = "polity"). Each year the
+    polity's recruits are allocated over its settlements' forming non-reserve households
+    as if nobody were named; a settlement's shortfall of anonymous ones moves, keyed, to
+    settlements with anonymous households to spare, and is logged as a clamp where it
+    arises. Only settlement 0 is observed or shocked here."""
+
+    def __init__(self, seed, n=4):
+        self.seed = seed
+        self.towns = [Settlement(seed if k == 0 else seed * 1000 + k) for k in range(n)]
+
+    def step(self, shock=False):
+        for k, t in enumerate(self.towns):
+            t.forming = None
+            t.step(shock=shock and k == 0)
+        if self.towns[0].forming is not None:
+            self._label()
+        for t in self.towns:
+            t.step_rest()
+
+    def _label(self):
+        T = self.towns
+        F = [t.forming for t in T]
+        s = F[0]["s"]
+        share = T[0].R.reserve_share
+        want = [round(share * (f["total_h"] + f["res_t"] + f["oth_t"])) - f["H1"] for f in F]
+        stay = [max(0, min(f["res_t"], w)) for f, w in zip(F, want)]
+        need = max(0, sum(want) - sum(stay))
+        oth = {k: f["oth_t"] for k, f in enumerate(F)}
+        need = min(need, sum(oth.values()))
+        alloc = multi_hypergeom(oth, need, (self.seed, "polity-recruit", s))
+        anon = {k: f["oth_t"] - f["named_t"] for k, f in enumerate(F)}
+        short = 0
+        for k in alloc:
+            if alloc[k] > anon[k]:
+                T[k].clamps.append((s, "reserve-recruit", alloc[k] - anon[k]))
+                short += alloc[k] - anon[k]
+                alloc[k] = anon[k]
+        spare = {k: anon[k] - alloc[k] for k in alloc}
+        moved = multi_hypergeom(spare, min(short, sum(spare.values())),
+                                (self.seed, "polity-move", s))
+        for k, t in enumerate(T):
+            t.label_forming(stay[k], alloc[k] + moved[k])
+
+
+def run_polity(seed, observe=0.0, shock=False, years=10, great_every=8, n=4):
+    """A polity of n settlements; settlement 0 observed and shocked, and returned."""
+    pol = Polity(seed, n)
+    st = pol.towns[0]
+    if observe:
+        st.pick_households(round(observe * sum(st.H[0].values())), "start")
+    greats = []
+    for s in range(years * SEASONS_PER_YEAR):
+        pol.step(shock=shock)
+        if s % great_every == great_every - 1:
+            greats.append((s, st.great_person(s)))
+    st.greats = greats
+    st.polity_reserve = sum(sum(t.H[1].values()) for t in pol.towns) / sum(
+        sum(t.H[r].values()) for t in pol.towns for r in (0, 1))
     return st
