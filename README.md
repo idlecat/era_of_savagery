@@ -2,6 +2,18 @@
 
 A Godot 4 simulation of a human society's evolution, from a band of foragers to an advanced city: simple rules that mirror the real world, from which the complexity emerges, steered by the player through policies, dilemmas and decisions ([docs/VISION.md](docs/VISION.md)). It began as the MVP of a PRD (in git history), a tribe RTS with LLM-negotiated Task Contracts, which lives on as an optional storyteller layer. It uses a 2.5D isometric view (an Age-of-Empires-style diamond map). People, animals, plants and buildings are 3D models built in code and pre-rendered to sprites, so there are no external art assets. The simulation runs in flat world coordinates, and only rendering and mouse picking are projected.
 
+## Screenshots
+
+A village grows from a handful of shelters into a settlement with farms, workshops and civic buildings. Its people gather for festivals, and the surrounding land brings its own dangers.
+
+| A Bronze Age settlement | Festival of Renewal |
+|---|---|
+| ![A settlement with huts, a farm plot, an aurochs pen, a granary and a smelter](screenshots/settlement.png) | ![Villagers gathering around the fire for a festival](screenshots/festival.png) |
+
+**The Fire Mountain erupts:** ash darkens the sky as wildfire spreads through the forest.
+
+![The Fire Mountain erupting beside a burning forest](screenshots/volcano.png)
+
 ## Download
 
 | Platform | Download |

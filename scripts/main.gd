@@ -396,6 +396,10 @@ func _debug_shot(args: Dictionary) -> void:
 	while not ready_done: await get_tree().process_frame
 	hud.feat_popups = args.get("demo", "") == "feat" # (achievement dialogs would cover the scenes)
 	hud.feat_queue.clear()
+	if args.has("shot"):
+		sim.auto.set_on(true)
+		sim.pending_event = ""
+		sim.paused = false
 	var fast := float(args.get("fast", "0"))
 	if fast > 0:
 		hud._close_modal()
@@ -414,6 +418,8 @@ func _debug_shot(args: Dictionary) -> void:
 			hud._start_contract_for_selected()
 		"evolve": # debug: fast-forward the tribe through the ages
 			hud._close_modal()
+			sim.pending_event = ""
+			sim.paused = false
 			sim.fog_enabled = false
 			var stage := int(args.get("era", "3"))
 			sim.stock["lore"] = 2000
@@ -1008,6 +1014,10 @@ func _debug_shot(args: Dictionary) -> void:
 		world.focus_on(hs[0].pos)
 		await get_tree().process_frame
 		get_viewport().warp_mouse(world.get_viewport().get_canvas_transform() * world.iso(hs[0].pos))
+	if args.has("shot"):
+		sim.pending_event = ""
+		sim.paused = false
+		hud._close_modal()
 	await get_tree().create_timer(float(args.get("delay", "2"))).timeout
 	get_viewport().get_texture().get_image().save_png(args["shot"])
 	get_tree().quit()
