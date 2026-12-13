@@ -320,7 +320,7 @@ When someone is sampled, their immediate world is drawn at once:
   | Households that lost someone, deaths included | 27 MB | 163 MB |
   | Households that lost someone to departures only (the rule above) | 16 MB | 95 MB |
 
-  The households that lost nobody are 80–95% of a full table, which is why they are not stored. A table's entries grow with a node's departing households until its compositions fill. So a small node pays about one entry per departing household, and a 25,000-household node about 150. The proposed horizon is one generation, **25 years: about 40 MB** for this world. That is the largest single store in the design, and it is the price of kin abroad that stays consistent across seasons.
+  The households that lost nobody are 80–95% of a full table, which is why they are not stored. A table's entries grow with a node's departing households until its compositions fill. So a small node pays about one entry per departing household, and a 25,000-household node about 150. The proposed horizon is one generation, **25 years: about 40 MB** for this world. That is the departure-table payload alone, not a total world-memory estimate; the complete budget in §13 includes the larger flow/fate stores, journals and runtime overhead.
 - **The relative's fate** is read off the layout, never drawn from a shrinking pool:
   - *Still at the destination:* the relative is named (attached) in the laid-out cell of the destination's origin group.
   - *Died:* a dated death becomes a fact, and the books are untouched.
@@ -382,19 +382,41 @@ The camera can request detail for display. That refinement is incremental (§4) 
 ## 7. Persistence
 
 - **Snapshot + journal.** A save is the latest snapshot plus the command log and the fact journal since then.
-  - A snapshot holds the books (column-wise), the ledger, the entity store with every established fact to date, the cause log, the scheduler queue, the rule-set version and the seed.
+  - A snapshot holds the books (column-wise), the ledger, the entity store, the scheduler queue, the rule-set version and the seed, with watermarks into the durable cause and fact journals. Facts are retained once in those journals, with only a recent window cached in memory.
   - Replaying the command log from a snapshot must reproduce the next snapshot exactly. This is also the regression test for determinism.
 - **What is never stored:** unnamed reconstructed detail. It is regenerated from `R`.
 - **Dormant compression.** Dormant sampled people are kept as packed records plus a compressed fact list. Ids, facts and anything referenced are never dropped.
 - **Versioning.** Rule sets are versioned. An old save runs under its own version, or is migrated by an explicit, logged migration.
 - **Initial worlds** are data: a scenario file (the experiment's fixed four-settlement world) or a seeded generator. A save records which and the seed; nothing else in the design depends on the difference.
-- **Size.** It grows with nodes × cells × ages, links × bins (with their fate tables), tracked origin groups, and sampled people × their facts. It does not grow with population.
+- **Size.** It grows with nodes × cells × ages, links × retained bins and fate edges, tracked origin groups, and sampled people × their facts. Sparse departure tables also grow with departures until their composition blocks fill (§6.2). Historical facts grow with elapsed time even when current population is constant. §13 replaces the earlier rough estimates with a reproducible CPU/RAM/disk budget; packed state, resident memory and a complete save are different quantities.
 
-Rough orders for a large world:
-- 10³–10⁴ nodes × about a thousand integers, plus origin-group tables at hubs: about 10–100 MB.
-- 10⁴ links × tens of bins: about 1–10 MB.
-- Departure tables, kept for the 25-year horizon: about 40 MB for 5 million people (§6.2), growing with the number of people who leave.
-- 10⁴–10⁵ sampled people at under 1 KB packed: about 10–100 MB.
+### 7.1 Proposed storage decision
+
+**Use SQLite as the transactional save container and index, with versioned packed chunks for simulation state.** This is a recommendation for the first persistent prototype, not a claim that its performance has been measured. It works with any core runtime in [ENGINE_OPTIONS.md](ENGINE_OPTIONS.md). JSON remains the authoring and external command format; it is not the representation of millions of saved counts.
+
+| Stored material | Representation and access |
+|---|---|
+| Manifest and versions | SQLite rows: schema version, world/branch id, seed, rule-package content hash, RNG/math/codec versions, calendar, current committed snapshot generation and journal watermark |
+| Books, entities, departure tables, bins and fate blocks | Immutable chunks, initially 64 KiB–1 MiB uncompressed; explicit little-endian fixed-width columns, sparse arrays with offsets where occupancy is low. No native object dumps, pointers or platform-sized integers |
+| Commands, causes and facts | Append-only rows with sequence, logical date, kind, subject and scope; payload in a restricted deterministic CBOR encoding (integer map keys, sorted encoding, no authoritative floats). IDs use fixed 8-byte blobs, preserving unsigned 64-bit values |
+| History indexes | B-trees on `(subject, date, sequence)` and `(scope, date, sequence)` where needed; sequence is the tie-break. Index references to history rather than duplicating full biographies in entity records |
+| Large payloads | Independently Zstandard-compressed chunks with an uncompressed-length limit and SHA-256 checksum of the canonical uncompressed bytes. Small journal payloads may remain uncompressed. Codec/version is recorded; compression never participates in simulation hashes |
+
+The save contains the exact rule package, scenario inputs and name data needed for replay, or an embedded immutable content-addressed copy; a version label alone cannot recover a package that has disappeared. Asset caches, textures, audio and generated narration are separate, regenerable stores. Cross-platform fingerprints hash canonical uncompressed state, never SQLite page order, row iteration order or compressed output. Read operations always have explicit ordering. JSON-facing IDs are strings, since many clients cannot represent 64-bit integers exactly.
+
+**One writer owns persistence.** The simulation publishes a committed, immutable state view to a bounded background writer queue. Queries and history paging use readers; the tick never waits on a per-person SQL query. SQLite WAL mode with `synchronous=FULL` provides the proposed durability boundary. Batch command commits for at most 250 ms of wall time; a command is called *durable* only after its transaction commits. Simulation effects and the UI may appear sooner, but the UI must not label them saved. An explicit Save waits for the durable watermark. In headless benchmarks durability is a separately declared setting, not silently disabled in reported save timings.
+
+Checkpoint a coherent logical state, including pending seasonal draws, scheduler horizons and queue contents—not arbitrary mixtures of worker progress. Write chunks for a new snapshot generation in bounded transactions, then atomically publish its manifest and watermark. A crash before publication leaves the previous generation usable; orphan chunks can be collected later. Keep the previous committed generation until the new one has been verified. A reader can see one generation, never half of each. Start with full checkpoints every five wall-clock minutes or 64 MiB of command-tail growth, whichever comes first; tune against measured replay latency. Replay deterministic commands after the watermark to rebuild derived facts, checking their hashes rather than applying both replayed and recorded effects twice.
+
+Do not make a fresh full snapshot on every short autosave interval (§13.4). Start with streaming checkpoints, a 32 MiB buffer budget and backpressure; skip redundant pending checkpoints rather than accumulate whole-world copies. Dirty-chunk reuse is a later optimization with the same manifest contract. Long-lived readers must release old transactions so WAL checkpointing can finish. Saving a portable copy uses SQLite's backup API or a completed checkpoint/close, never a live copy of just the database file while its WAL is outstanding.
+
+**Retention is semantic, not a database cleanup policy.** Expire only unresolved departure links allowed by §6.2, and merge only the bins allowed by §6.5. Established identities, facts and referenced links remain, including after death; move them to cold indexed history rather than delete them. SQL `VACUUM`, WAL checkpointing and semantic history compaction are three different operations. Major schema/rule migrations create a new validated save generation or copy and keep the source until successful. The load boundary rejects unsupported versions, invalid references and oversized decompression requests before activating the world.
+
+### 7.2 Storage alternatives and decision gate
+
+SQLite is recommended because transactions, recovery, portable backup and indexed history queries are already provided. Custom binary files plus an append log can improve sequential throughput, but would make this project own transaction publication, recovery, indexing and migration. Parquet/Arrow are useful exports for metrics and analysis; they do not provide the mutable save's transaction protocol. A server database is unnecessary for a local single-player world. A directory of one JSON file per entity adds parsing, object and filesystem overhead without solving consistency.
+
+Before adopting the container, benchmark the baseline and stress profiles in §13: checkpoint while ticking, kill the process during every publication phase, replay after recovery, page a person's history, and migrate a copy. If database overhead dominates, first change chunk sizes, indexes and batching; replace the container only with measured evidence. Native SQLite and Zstandard libraries, their versions, licenses, packaging and platform CI support are deployment decisions even when the core language has been chosen.
 
 ## 8. Command and query API
 
@@ -504,3 +526,120 @@ Step 0 is days of work. Steps 1–4 are a small, headless program, on the order 
 5. A fast clock is unreadable to players.
 
 The first three are found cheaply in steps 0–4. The last two are found only once the world exists, so they are pushed behind a working core rather than ahead of it.
+
+## 13. Resource budgets and architecture decisions
+
+These are **planning calculations, not measured whole-game performance**. The executable worksheet is [resource_budget.py](../../experiments/v2_step0/resource_budget.py): `python3 experiments/v2_step0/resource_budget.py` (or `--json`). It uses decimal MB/GB; explicitly named MiB/GiB are binary. The draw-kernel measurements in [ENGINE_OPTIONS.md](ENGINE_OPTIONS.md) and departure-table estimates in §6.2 are evidence for particular components, not validation of the totals below.
+
+### 13.1 Workloads and targets
+
+Size by represented state and retained history, not implied population alone. Two worlds with five million people can have very different costs if one has many more settlements, migration links, observations or historical obligations.
+
+| Input | Baseline world | Stress world |
+|---|---:|---:|
+| Implied population, contextual only | 5 million | 20 million |
+| Tracked spatial nodes `N` | 5,000 | 10,000 |
+| Historical directed pairs `L` | 20,000 | 40,000 |
+| Mean retained nonempty flow bins per pair `B` | 64 | 128 |
+| Mean active origin groups per node `G` | 16 | 32 |
+| Retained people `P`, including named kin | 50,000 | 200,000 |
+| Retained households | `P/2` | `P/2` |
+| World history | 300 years | 300 years |
+| Departure-table payload for 25-year horizon | 40 MB | 160 MB |
+| Seasons/year; pairs emitting this season | 4; 25% | 4; 25% |
+
+The departure payloads are budget inputs: the baseline follows §6.2's toy workload; the stress value is a fourfold allowance, not a new measurement. Named kin must be included in `P`, not counted as free additions to a pick. `B` is measured occupancy after compaction, not a guarantee of constant history size: keeping 25 years seasonal, another 75 yearly and 200 decadal can retain up to `100 + 75 + 20 = 195` nonempty bins per continuously active pair. Fate edges and arrival blocks can grow faster than bins; the calculation explicitly assumes two edges per bin and must be rerun for a high-connectivity hub.
+
+Proposed initial targets on an **8-core, 16 GiB desktop with an SSD**: the baseline advances at least one season per wall second, core resident memory stays below 2 GiB, and background save work never blocks the UI thread. A 60 Hz UI has a 16.7 ms frame budget; give core-to-UI publication at most 2 ms of that, independently of the duration of a seasonal update. A four-seasons-per-second fast clock is a stretch goal. For stress tests allow 4 GiB core RAM and a slower clock; reserve the rest for the renderer, assets, OS and checkpoint spikes. These targets need product approval through play tests, but make engineering comparisons concrete now. GPU/VRAM, art, audio and the visible daily scene are outside these core numbers and need their own scene benchmarks.
+
+### 13.2 CPU: operations, throughput and sensitivity
+
+Let `A = 240` active composition cells per node, `R = 12` rule evaluations per active cell and `D = 1,000` random draws per node per season. These are assumed mean occupancies. Do not multiply by every age and origin label blindly; additional nonempty subdivisions must be counted and included in the measured workload.
+
+Baseline work per season:
+
+- Rule evaluations: `N × A × R = 5,000 × 240 × 12 = 14.4 million`.
+- Random draws: `N × D = 5 million`. The engine note measured about **55 ns/draw** for one particular small-binomial native kernel; large-population binomial/hypergeometric sampling and reconstruction may cost much more.
+- Entity transitions: `P = 50,000`; emitting pairs: `0.25L = 5,000`; origin-group updates: `NG = 80,000`.
+
+Use this explicit model, with timings in seconds:
+
+`Tseason = (NAR × trule + ND × tdraw + P × tperson + 0.25L × tflow + NG × tgroup) / E + Tserial`
+
+For the worksheet, `trule = 100 ns` **excluding random draws**, `tdraw = 55 ns`, `tperson = 2 µs`, `tflow = 2 µs`, `tgroup = 0.2 µs`, effective parallelism `E = 4` on eight hardware cores, and `Tserial = 25 ms`. Everything except the cited kernel timing is an assumption to benchmark; flow costs presume batched records, not individual migrants. `E` includes load imbalance and memory contention, not just thread count. Reconstruction, rendering and checkpoint encoding need additional capacity or scheduling outside this steady-state allowance.
+
+| Result | Baseline | Stress |
+|---|---:|---:|
+| Rule evaluations/season | 14.4 million | 28.8 million |
+| Draws/season | 5 million | 10 million |
+| Estimated wall seconds/season | 0.485 | 1.004 |
+| Simulated years/wall second | 0.515 | 0.249 |
+| If both rule and draw costs are 10× higher | 4.344 s/season | 8.721 s/season |
+
+The CPU limit is thus not settled by choosing a language. At the nominal baseline costs, one season/second has headroom but four seasons/second does not. Increasing core count cannot eliminate the serial term. A ten-years-per-second clock permits only 25 ms per season, already consumed by the assumed serial work. To reach it, reduce evaluated work, shorten the serial path or validate longer simulation steps; skipping rules because a city is offscreen would violate the observation contract.
+
+Benchmarks must report rule evaluations, draw counts and distributions, active cells, origin groups, transfer/fate blocks, clamp work and named transitions alongside p50/p95/p99 wall times. Include the worst occupied hub, a war/shock burst, a long reconstruction chain and a checkpoint in progress. Batch rule execution over typed arrays; avoid per-person allocation and dictionary/string dispatch in these loops. Give named-person/history queries a bounded worker budget; a long query can return a pending operation rather than freeze a frame.
+
+### 13.3 RAM: packed state is not process memory
+
+The worksheet uses **3,000 64-bit values per node** (24 KB), a more conservative allowance than §3.3's thousand-integer sketch. This includes books and auxiliary counts but excludes the separately listed origin groups and history. The following are proposed average encodings, not guaranteed maxima: origin groups use 256 bytes as a sparse table; flow bins 192 bytes; fate edges 32 bytes; retained people 512 bytes; households 160 bytes; relationship entries 16 bytes. A dense origin-age table or a large bin will exceed these averages and must be charged explicitly.
+
+| Packed component and formula | Baseline MB | Stress MB |
+|---|---:|---:|
+| Books: `N × 3,000 × 8` | 120.00 | 240.00 |
+| Origin groups: `N × G × 256` | 20.48 | 81.92 |
+| Flow bins: `L × B × 192` | 245.76 | 983.04 |
+| Fate edges: `L × B × 2 × 32` | 81.92 | 327.68 |
+| Departure tables | 40.00 | 160.00 |
+| People: `P × 512` | 25.60 | 102.40 |
+| Households: `(P/2) × 160` | 4.00 | 16.00 |
+| Relationships: `P × 6 × 16` | 4.80 | 19.20 |
+| Hot fact cache: `P × 12 × 64` | 38.40 | 153.60 |
+| Pending events: `N × 64 × 32` | 10.24 | 20.48 |
+| **Packed subtotal** | **591.20** | **2,104.32** |
+
+Add **50%** for lookup indexes, allocator slack, handles and runtime bookkeeping, then a **512 MiB** bounded database/history cache and **32 MiB** checkpoint buffers: `RAM = 1.5 × packed + 544 MiB`. That gives **1.457 GB baseline** and **3.727 GB stress** (about 1.36 and 3.47 GiB). This assumes packed arrays; millions of maps/objects can exceed the allowance substantially. An immutable snapshot mechanism must share or stream chunks and charge copied dirty pages; cloning the entire world for every save adds another packed subtotal and can break the budget.
+
+The largest baseline term is flow history, not the sampled people or the 40 MB departure table. Doubling retained bins adds about **328 MB packed / 492 MB resident** before caches. Growing from two to ten fate edges per bin adds another **328 MB packed**. Retaining 50,000 more people adds about **73 MB packed** at these household, relation and hot-history ratios. A world with stable population still grows as facts accumulate; only the recent fact window is resident, while older facts are paged from disk.
+
+### 13.4 Disk capacity, save throughput and write amplification
+
+Disk includes the full journals, not just live books. Assume an average retained population of `P/2` over 300 years, **two durable facts/person/year at 64 bytes each**, **two cause entries/node/season at 64 bytes each**, and **100,000 commands at 128 bytes each**. Record widths include small headers/payloads but not indexes. These rates are assumptions; logging every errand instead of consequential events changes the result by orders of magnitude.
+
+For the baseline: facts are `(50,000/2) × 300 × 2 × 64 = 960 MB`; causes are `5,000 × 4 × 300 × 2 × 64 = 768 MB`; commands are `12.8 MB`. Thus raw historical payload is **1.741 GB**, besides a **553 MB** snapshot. The snapshot excludes the hot fact cache, since those facts already live in the journal. Apply a provisional **2:1 overall payload compression** and **25%** for SQLite pages, indexes and fragmentation. Neither compression nor the index ratio is measured yet; the uncompressed case is included.
+
+| Save capacity | Baseline GB | Stress GB |
+|---|---:|---:|
+| Raw snapshot | 0.553 | 1.951 |
+| Raw journals over 300 years | 1.741 | 5.389 |
+| One live save, assumed 2:1 compression + 25% overhead | 1.433 | 4.587 |
+| Same save with no compression | 2.867 | 9.174 |
+| Live save plus one previous snapshot generation | 1.779 | 5.806 |
+| Maintenance peak, with compression assumption | 4.249 | 14.051 |
+
+The maintenance peak budgets the retained save, a full replacement database for `VACUUM`/migration, a newly building snapshot and a WAL allowance of one encoded snapshot. It is an operational allowance, not a SQLite hard bound: long readers or stalled checkpoints can grow WAL further, so monitor its size and defer maintenance when space is insufficient. Without compression, the same peak is about **8.5 GB / 28.1 GB**. Reserve at least **10 GB free per baseline world / 30 GB per stress world** before full-copy maintenance; additional save slots and backups consume additional space. Fact retention is unbounded in principle, so always estimate from the actual world before a copy.
+
+At a conservative effective **100 MB/s** of end-to-end snapshot encoding and writing, the raw snapshot alone takes **5.5 s baseline / 19.5 s stress**. Rewriting it every 15 seconds would require **36.9 / 130.0 MB/s** continuously before WAL and index writes. This is why durable command append and full checkpoints have different cadences (§7.1). Compression can reduce device bytes while increasing CPU; measure both. Loading must be benchmarked separately: it adds decompression, validation and index reconstruction, so a sequential SSD bandwidth figure is not a load-time promise.
+
+Durable history growth is `r_fact × average retained people + r_cause × nodes × seasons`, multiplied by elapsed world years. Great Person creation, naming rate, immediate-kin expansion and biography detail are therefore storage-policy decisions. Do not drop established facts to hit a disk target. Budget their rate before introducing a new event stream, and coalesce repeated current-value updates only where they are explicitly not historical facts.
+
+### 13.5 Decisions to record before world-scale implementation
+
+Language/runtime selection is covered by [ENGINE_OPTIONS.md](ENGINE_OPTIONS.md). The following decisions are equally consequential; each should become a short decision record with alternatives, workload evidence and a revision trigger.
+
+| Decision | Proposed default | What would force reconsideration |
+|---|---|---|
+| Save container and history encoding | SQLite WAL, packed little-endian state chunks, deterministic CBOR journal payloads, Zstandard for large chunks (§7.1) | Checkpoint/recovery/history-query benchmarks miss their budgets after batching and chunk tuning |
+| In-memory layout | Structure-of-arrays for books and bulk entity fields; compact sparse blocks for history; stable ID indexes | Occupancy measurements show dense storage is cheaper, or index rebuilding dominates load |
+| Numeric and replay contract | Fixed quantity units with checked integer arithmetic; versioned RNG and deterministic math; canonical serialization | A rule cannot meet accuracy/overflow constraints at the chosen units; change is a versioned migration |
+| Scheduling and concurrency | Global barrier first, deterministic merge order, bounded worker pool; effective parallelism measured at four, not assumed eight | Validated world-size throughput requires the pairwise extension; retain the same replay tests |
+| Persistence concurrency | One writer, immutable committed snapshot view, bounded queues, no database calls in inner simulation loops | Writer backlog grows continuously under the target clock; reduce checkpoint frequency or add dirty-chunk reuse |
+| History resolution and retention | 25-year unresolved departure-link horizon as proposed in §6.2; retain referenced facts and identity chains; cold history paging | Reconstruction quality gate fails, or actual bin/fate growth exceeds §13.3–§13.4; changing the horizon changes what can be reconstructed |
+| Core/UI boundary | Batched summaries and event deltas, published at most 10 times/second; UI renders/interpolates at its own frame rate | Profiled query traffic favors in-process sharing over IPC; never expose mutable core arrays to the renderer |
+| Sampling and biography budget | Count picks, Great Persons and all materialized kin together; cache a small recent history window | Visits or kin recursion grow retained state faster than budget; add progressive history loading, not deletion of exposed identity |
+| World topology | Track nonempty directed pairs and explicit fate edges; instrument high-degree hubs and polity memberships | Pair/edge density, rather than population, drives cost beyond the baseline |
+| Clock and checkpoint cadence | One season/second baseline target; durable append within 250 ms; full checkpoint every five minutes or 64 MiB command tail initially | Measured replay/load latency or play-test legibility requires a different tradeoff |
+
+The UI boundary itself has a calculable cost: `5,000 summaries × 64 bytes × 10 publications/s = 3.2 MB/s` before encoding. Publishing the whole map at 60 Hz costs 19.2 MB/s and adds repeated decoding/allocation for no simulation benefit. Prefer changed-node deltas and one reusable snapshot buffer. An external game master gets the same versioned queries and commands, with a world-date/sequence watermark so it can tell which state it read.
+
+Before step 5, replace the worksheet's assumed bytes and timings with measurements from the actual formats and kernels. Record peak RSS, save bytes, temporary disk high-water mark, checkpoint CPU time, recovery time and p95 reconstruction latency for both profiles. Keep the calculator and measured reports separate: a passing correctness gate does not establish a resource budget, and a fast draw microbenchmark does not establish whole-world throughput.

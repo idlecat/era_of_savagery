@@ -349,4 +349,4 @@ The user supplied another model's recommendations: grouped demographic/resource 
 
 ## 10. Implementation
 
-The engine-independent design of the system that keeps these promises (components, data model, algorithms, storage, the command surface and a feasibility assessment) is in [OVERALL_DESIGN.md](OVERALL_DESIGN.md).
+The engine-independent design of the system that keeps these promises (components, data model, algorithms, storage, the command surface and a feasibility assessment) is in [OVERALL_DESIGN.md](OVERALL_DESIGN.md). Its [persistence proposal](OVERALL_DESIGN.md#71-proposed-storage-decision) specifies the save container, encodings and recovery protocol; its [resource budget](OVERALL_DESIGN.md#13-resource-budgets-and-architecture-decisions) calculates CPU, resident RAM, save size and temporary disk requirements for baseline and stress worlds, with explicit assumptions and a runnable calculator.

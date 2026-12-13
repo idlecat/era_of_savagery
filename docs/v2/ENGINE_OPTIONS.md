@@ -5,7 +5,7 @@ Status: options for a decision before build step 1 ([OVERALL_DESIGN.md](OVERALL_
 ## What the core must do
 
 - **Step a large world fast.** OD §5.5: a step costs nodes × cells × compositions × rules, never population. The scale target is 5,000 nodes and 5 million people (OD §6.2's sizing). Its hot loop is keyed integer draws: about a thousand per node per season, so **5 million draws a season** before rules, splits and household events. Those plausibly add 3–10× more.
-- **A speed target, assumed here because the docs set none.** A fast clock of about one season a second on a 4–8-core machine, so a century takes seven minutes. Headless runs for the gates (hundreds to thousands of paired seeds) on small worlds.
+- **A proposed speed target, now budgeted in [OD §13](OVERALL_DESIGN.md#13-resource-budgets-and-architecture-decisions).** A fast clock of about one season a second on a 4–8-core machine, so a century takes seven minutes. OD §13 separates this kernel measurement from assumed whole-step costs and adds RAM, disk and save-throughput budgets. Headless runs for the gates (hundreds to thousands of paired seeds) on small worlds.
 - **Be bit-for-bit deterministic** for a seed, rule set and command log, whatever the thread count (OD §1.2). A save made on macOS must replay the same on Windows. That needs integer state (it is) and draws whose floating point is the same everywhere.
 - **Serve one command and query surface** (OD §8) to the Godot UI, an LLM game master and the tests.
 - **Keep the game shippable** as Godot exports for macOS and Windows (`tools/build.sh`, `tools/release.sh`).
