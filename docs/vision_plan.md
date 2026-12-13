@@ -7,6 +7,10 @@ decisions still to make, each with the default we proceed on until it is made.
 order. Progress is recorded in society.md §14 (the model's findings) and the commit log;
 §7 gathers the open work of the docs it retired.
 
+**The north test (M5, next_step.md §8):** a city reached in play, storyteller off, by
+policies alone. Every phase below is a step toward that, and the metrics runs measure
+the distance to it.
+
 ## 1. Gaps at the November 28 review
 
 1. **The docs described another game.** PRD.md, the opening of CLAUDE.md and the README
@@ -104,6 +108,17 @@ their own interest. The order stays §15.10's:
 
 Each stage is measured as §15.10 says, plus the divergence report (§5, phase 5) as soon as
 it exists.
+
+**Open steps of this phase** (the two phase-defining fixes of next_step.md §3, recorded
+there in full):
+- **B1 — traded prices as flows** (§14.30's own conclusion): demand and supply measured
+  as flows, a price that clears them, a check that it tracks the planner's marginal
+  value. Unifies the two-currency problem; the prerequisite of debt (D.2), employment
+  (D.3) and the market's growth. Sequenced after the D5 decision (next_step.md §10).
+- **B2/D10 — the art-comfort price** (§14.22, §14.26): the birth-projection experiment
+  first (`--art-price=birth_projection` in `tools/metrics.gd`), counting the carvers as
+  the control; adoption is the designer's call on the evidence of a larger matched-seed
+  run.
 
 ## 5. Phases 2–5
 
@@ -222,6 +237,15 @@ history). Each item names the phase it belongs to, or none.
   parley thresholds, the field wedge, children's play, trade trips, hunt crits, contract
   sanitize bounds and the starting stock. For each, ask first whether the model should
   decide it (delete or fold it in) before moving it to data; most go with 0.3.
+
+**Deliberate absences** (decisions, not oversights):
+- People are **ungendered**: no rule reads sex; marriage is between any two people, and
+  there is no gendered division of labour.
+- No **boom-and-bust at town scale** yet: the sim's growth levels off rather than
+  oscillating (D9's good/bad years are the open answer).
+- No **pastoralism**: herds are hunted, not herded.
+- No **travel on water** (F.6): rivers are crossed at fords and bridges, not plied.
+- No **captives** (F.7): the beaten die, flee or are absorbed, never taken.
 
 **Storyteller layer** (designed, not built; kept so, unless the layer is revisited, §2)
 - Site factors for buildings (a river band, a ghost's site, `site_value()`) and timing (a

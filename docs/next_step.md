@@ -127,34 +127,24 @@ The highest-leverage fun work, and all of it shows or reports state the game alr
 (A6 is a metrics report, not on-screen presentation). It should leave `replay.gd`'s
 fingerprints untouched (except where it saves a new field, A1).
 
-- **A1. A "why" on every person.** At decision time, keep the reason (a small dict on the
-  person: the top few priced jobs as price × productivity, the taste term, the cost, the
-  winner's margin over the runner-up — a dozen keys, saved, not a `_cache`), and show it on
-  the person's sheet: *"She gathers berries — food's price is 14, twice anything else she
-  could do; her sister is at the same work."* This is what makes the winter playtest's
-  question 3 answerable with the game's own reasoning, and what lets a player *predict* what
-  a Council decision changes — VISION.md §4's readable test, exactly. The cheapest investment
-  in the vision's own success criterion.
-- **A2. A Society panel.** H5 designed it (the public purse, the Gini, civic); add coverage
-  and price sparklines per need, and the walk's share of work time (1.8). `soc.summary()`
-  computes nearly all of it. A stock-board of the invisible hand is thematically the point of
-  the game.
-- **A3. The binding constraint always on screen.** Give `places_summary()`'s `binds` a
-  permanent HUD home, with its number: "what holds us back right now" is the one-line answer
-  to "what should I do next".
-- **A4. The family story.** A per-family timeline in the Families panel from
-  `E.Family.history` plus the chronicle lines that name the house (founded, split, the winter
-  it nearly lost, the wedding, the office won); the person sheet's family line links to it.
-  Attachment is the stated source of the fun (make_it_fun.md) and families are its best
-  vehicle. Nearly free.
+*Built (2026-12-05): A1, A2, A3, A4 and A6 — `E.Unit.work_reason` and the person sheet's
+why-line, the Society panel, the binding constraint in the HUD's top refresh, the family
+timeline with its link from the person sheet, and the metrics run's dilemma-ID counts
+(`_dilemma_report`). What remains open of this track is A5, A7 and A8 (§10 step 7).*
+
+- **A1. A "why" on every person.** *Built: `u.work_reason`, the sheet line
+  (`scripts/hud.gd` `_work_reason_line`).*
+- **A2. A Society panel.** *Built (`scripts/hud.gd`, `soc.summary()`).*
+- **A3. The binding constraint always on screen.** *Built (the HUD's top refresh).*
+- **A4. The family story.** *Built: the timeline in the Families panel, linked from the
+  person sheet's family line.*
 - **A5. The year's report.** The calculator's per-season table (`society_calc.gd --seasons`:
   the autumn rush, the winter workshop, 0% field hands in winter) is the year's story;
   surface the game's own measured version as a panel after each year, so the rhythm the
   model produces is something the player sees rather than a metric.
-- **A6. A dilemma-firing report in `tools/metrics.gd`.** G1 measures how *often* dilemmas
-  come, not *which*. A count of which state and family dilemmas fired in N-day games would
-  have caught the strike, the heir question and the feud marriage being dead content (1.5).
-  The cheapest guard against the project's main content smell; add it to the emergence run.
+- **A6. A dilemma-firing report in `tools/metrics.gd`.** *Built: the per-run
+  `dilemma_fired` counts and the pooled `_dilemma_report` under `--emergence`.* G1 measures
+  how *often* dilemmas come, not *which*.
 - **A7. Social moments made spatial.** A wedding is a chronicle line and a morale bump; make
   it a *gathering*: the pair and their kin at the fire in house colours, a ring of dancers
   (the festival dance exists). A notable funeral the same: the household at the grave. While
@@ -467,8 +457,11 @@ need them — reachable.
   it had famine, 144 empty-store hours, and 13 settle contracts (12 interrupted). It did not
   reach City. The 532 figure includes all settlements, while City is gated on the home settlement
   reaching 500 people, 480 beds, a temple or grand altar, a stone wall, a trading post and 3,000
-  food storage. The metrics report does not show which home-settlement gates remain unmet; add
-  that breakdown before the next expensive run. None of the five tested runs reached City, and
+  food storage. The metrics report now shows the breakdown (2026-12-06): each run under
+  `--emergence` prints its unmet home-settlement City gates with current counts, and
+  daily samples record home population — note that
+  the 3,000 food gate is the **tribe-wide** `food_cap()`, while people, beds and buildings
+  are the home settlement's. None of the five tested runs reached City, and
   this sample is still too small to establish the full policy/seed range. The growth frame: at ~1
   person a day a city is 300+ days out — fine
   for a campaign *if* the middle game is rich (tracks A, D, F are what make it rich); births are
@@ -505,29 +498,10 @@ model change), the other the broken prices (the pillar's own rule). They don't c
 the same hands, and the readable game is also the instrument that makes every later change
 checkable by eye, so both start at once:
 
-1. **First tranche — make the society legible and instrument it (A1–A4, A6).** Sequence
-   the work by its data dependencies:
-   - Add A6's per-run dilemma-ID counts from `sim.event_fired` and report pooled counts by
-     policy under `--emergence`; preserve the existing total/cadence semantics, checking
-     their relationship before changing the counter.
-   - Add A1's saved `E.Unit.work_reason`, recording the chosen job and its scoring inputs,
-     runner-up and margin only after assignment succeeds. Keep scoring and random draw order
-     untouched; explain when a soft draw selects a non-top-scoring job. Show the result on the
-     person sheet.
-   - Build A2's Society panel from `sim.soc.summary()`. Before drawing sparklines, add a
-     bounded history source for coverage and prices and expose the measured walk share; the
-     current summary only has current values. Use the existing Families/Settlements modal
-     patterns and pause restoration.
-   - Add A3's binding constraint to the regular HUD refresh. For multiple settlements, show
-     the constraint for the settlement the player is viewing/has selected; define a fallback
-     for when none is selected.
-   - Add A4's family timeline from `E.Family.history`, then link to it from `_family_line()`.
-     Add chronicle entries only after defining how a log line is associated with a family;
-     current family records have IDs but no chronicle association.
-
-   Verify A1's save/load display, A2's bounded history and walk measure, A3's settlement
-   selection, and A4's links with focused checks. Presentation should leave replay fingerprints
-   unchanged except for A1's saved field; A6 adds reporting only.
+1. **First tranche — make the society legible and instrument it (A1–A4, A6).** *Done
+   (2026-12-05): `work_reason` and the sheet line, the Society panel, the binding constraint
+   in the HUD, the family timeline and its link, the dilemma-ID counts in the metrics run —
+   see §2's built notes.*
 2. **Run the art-price experiment (D10, B2)** with the three `tools/metrics.gd --art-price`
    modes: `baseline`, `birth_projection` and `art_hands_control`. Use the same policies and
    seeds for each mode; report births, end children, ending and minimum stores, and famine.
@@ -557,6 +531,12 @@ the game should not change, the baseline rewritten where it should.
 ---
 
 ## 11. The docs themselves
+
+*(2026-12-06: the checks, the level sizes, the families history line, the vision_plan steps
+and north test, the turn_model holds, the battle lab rows, the deliberate absences, the
+camp-talk note and the §9 pointer are done. Still open: the full §9/society.md §4–§8
+dedup (only a pointer added), the marketplace's drawn-shopper consideration, and the
+ranks calculator's level-4–5 check.)*
 
 - **simulation.md §8.1** marks "tires soil until the patch is rested" **built**, but no soil
   fatigue exists in the code — only the herds' half ("thins game") is real. Mark the soil

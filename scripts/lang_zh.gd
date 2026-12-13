@@ -338,6 +338,7 @@ const STRINGS := {
 	"Run, and take what food we can": "跑吧，能带多少食物带多少",
 	"Go home. Please.": "回家吧。求你了。",
 	"Send someone else to deal with them": "派别人去对付它们",
+	"someone": "某人",
 	"Fine, we fight": "好吧，我们打",
 	"Bah! A scratch - %s HP left. I've had worse from a cave bear. Let me keep going!": "呸！擦破点皮——还剩 %s 生命。洞熊给我的伤比这重多了。让我接着干！",
 	"Chieftain... I am hurt badly (%s HP). The work is %d%% done. A dead builder raises no huts.": "酋长……我伤得很重（%s 生命）。工程完成了 %d%%。死掉的工匠可盖不了房子。",

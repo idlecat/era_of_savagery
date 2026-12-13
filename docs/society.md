@@ -389,7 +389,10 @@ keeper serve more; a wall makes each guard worth more; roads make each trip quic
 tribe that grows without its level's methods is bigger and worse off.
 
 **The share of hands per need** (design intent, the calculator's first target; every
-hand in exactly one need, capital upkeep included):
+hand in exactly one need, capital upkeep included). The sizes are the model's `N` from
+`config/society.json` `levels` — the populations the calculator solves the year for; the
+game's own gates (`reach`: 35 people, 16 beds, ...) are what a settlement must actually
+show (simulation.md §13.1). One source, two readings:
 
 | Level (size) | Food | Shelter, warmth | Health | Safety | Order | Knowledge | Comfort, spirit | Time walking (of work time) |
 |---|---|---|---|---|---|---|---|---|

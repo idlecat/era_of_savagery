@@ -474,12 +474,15 @@ bands, and the tick is timed in a release export against the same step's serial 
    to 3.3–3.9 ms over 800 ticks in two 20 s runs. The replay fingerprints are identical
    (five games, three days), the suite passes (168), and the balance canary prints the
    same verdict as 1g.
-2. **Movement**: `step_move`, `approach`, routing over fords (`D.route`) and round walls
-   (`walls.gd`). Reads only static data, writes only the mover's position.
+2. **Movement** *(on hold pending a kernel that pays: §1f's evidence, 2026-12-05 — the
+   walk is 5% of the tick and spread over small steps)*: `step_move`, `approach`, routing
+   over fords (`D.route`) and round walls (`walls.gd`). Reads only static data, writes
+   only the mover's position.
 3. **Abort conditions as data**: the night rest (`_night_rest`), freezing, starving,
    attacked, flood (`weigh.hold_at_flood`), the target gone. CHECK runs them every turn;
    APPLY calls the existing `set_aside()` and `react.trigger()`.
-4. **Work progress**: gather, build, field, tend, craft, hunt: claims held for the task's
+4. **Work progress** *(on hold pending a kernel that pays, same evidence)*: gather,
+   build, field, tend, craft, hunt: claims held for the task's
    life, yields and practice as deltas, takes from nodes as requests, "used up" and
    "done" as events. The per-person fields move into the packed arrays for good.
 5. **What is left of `update_unit`** (life acts, festivals, children's play, reactions'

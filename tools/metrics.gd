@@ -421,6 +421,7 @@ func _play(pol: Dictionary, sd: int, land := "random", order_case := false, map_
 	r["city_day"] = _first_level_day(daily, "city")
 	var m2 := _m2_measures(daily)
 	r.merge(m2, true)
+	r["city_lacks"] = sim.tier_lacks(D.VILLAGE, sim.tier_row("city")) # home-settlement gates; food stores are tribe-wide
 	r["structure"] = _structure(sim, daily, r)
 	r["min_food_days"] = snappedf(float(r.get("min_food_days", 99.0)), 0.01)
 	r["short_hours"] = snappedf(float(r.get("short_hours", 0.0)), 0.1)
@@ -977,7 +978,7 @@ func _day_sample(sim, soc: Dictionary, daily: Array, nat: Dictionary, raid_probe
 		for family_id in office_families: office_capture = maxf(office_capture, float(office_families[family_id]) / occupied_offices)
 	var short: Dictionary = sim.soc.shortfalls()
 	var disaster_t := maxf(float(sim.flags.get("disaster_t", -1.0)), float(sim.flags.get("flood_active", -1.0)))
-	daily.append({"day": sim.day(), "time": sim.time, "season": (sim.hz.year() - 1) * 4 + sim.hz.season_idx(), "pop": sim.living().size(), "level": sim.soc.level(), "methods": sim.techs.keys().filter(func(t): return sim.techs[t]).size(),
+	daily.append({"day": sim.day(), "time": sim.time, "season": (sim.hz.year() - 1) * 4 + sim.hz.season_idx(), "pop": sim.living().size(), "home": sim.people_of(D.VILLAGE).size(), "level": sim.soc.level(), "methods": sim.techs.keys().filter(func(t): return sim.techs[t]).size(),
 		"share": share, "walk_share": walk_seconds / work_seconds if work_seconds > 0.0 else -1.0, "work_seconds": nat["work"], "walk_seconds": nat["walk"],
 		"gini": sim.soc.gini(), "keep": sim.soc.keep_now(), "office_capture": office_capture, "occupied_offices": occupied_offices, "short_food": float(short.get("food", 0.0)), "short_health": float(short.get("health", 0.0)), "disaster_t": disaster_t,
 		"wealth": sim.soc.wealth(), "safety": sim.soc.safety_coverage(), "raided": raided,
@@ -1307,6 +1308,10 @@ func _m6_report(rows: Array, town_rows: Array, large_rows: Array) -> void:
 	var towns: Array = rows.filter(func(r): return int(r["town_day"]) >= 0)
 	var cities: Array = rows.filter(func(r): return int(r["city_day"]) >= 0)
 	print("\nM6 time-to-town: %d/%d normal runs, mean day %s; City: %d/%d runs" % [towns.size(), rows.size(), _f(_avg(towns.map(func(r): return float(r["town_day"])))), cities.size(), rows.size()])
+	for r in rows:
+		var lacks: Array = r.get("city_lacks", [])
+		if int(r["city_day"]) >= 0 or lacks.is_empty(): continue
+		print("  City not reached (%s, seed %d): %s — food-store gate is the tribe's, people/beds/buildings are the home settlement's" % [r["policy"], int(r["seed"]), ", ".join(lacks)])
 
 func _avg(xs: Array) -> float:
 	return xs.reduce(func(s, x): return s + x, 0.0) / xs.size() if not xs.is_empty() else NAN

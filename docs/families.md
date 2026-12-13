@@ -302,7 +302,9 @@ unchanged) and the metrics (where it should move).
      `fam.households()`, each family once.
    - A good is shared by the members who want it (`users()`); the ledger `brought` is
      written by pay, patronage, workshop fees and goods bought for one member.
-   - `history` is kept but nothing writes to it yet. `ties` is left for marriage (step 7).
+   - `history` is written by the later steps (founding, splits, heads, joins, ends,
+     inheritances, marriages); what is undecided is showing it (A4). `ties` is left for
+     marriage (step 7).
      An ended family's purse is still lost, as a dead person's was: step 2 passes it on.
    - Old saves: `save_game.LEGACY` keeps a person's `purse` and `goods` on load for
      `fam.convert_old()`.

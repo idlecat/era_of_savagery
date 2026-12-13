@@ -1286,18 +1286,28 @@ ally, splitting, orders, screening, water).
 | outnumbered 5 v 8 with a War Chief | 5 / 90 / 5 % | 3.25 / 1.05 | against 3.0 / 0.65 without: the commander's band takes more of the enemy with it, but still loses |
 | mirror, one band commanded (swarms) | 32 / 47 / 21 % | | against 47 / 40 with none: a commander does not yet win a swarm fight |
 
-**Open findings**, for phase 4 and after:
+**Open findings**, for phase 4 and after — now tracked as lab rows (2026-12-06, 40
+seeds each; the rows named are in `tools/battle_lab.gd MATCHUPS`, so they are measured
+on every run, not remembered):
 
-- *A commander does not yet pay in a fight between crowds*: their aura and steadier cohesion do not
+- *A commander does not yet pay in a fight between crowds* (`m_cmd` against `m_even`):
+  their aura and steadier cohesion do not
   outweigh the shock of their fall and the groups they hold back. Their tactics matter where there is
   something to choose: lines, reserves, ground. The value of leading is worth a lab of its own
   in phase 5 with the player's orders.
+  | Row | Won / lost | Breaks | Reads |
+  |---|---|---|---|
+  | `m_even` (no commander) | 45 / 53 % | 2.4 | |
+  | `m_cmd` (our chief, crowds) | 35 / 63 % | 2.5 | a chief is worth −10 % in a crowd fight today |
 - *A held reserve only helps when there is time*: in fights that turn in seconds, a reserve
   must already be close. Its value should show in longer fights (lines, phase 4's charge and
   missiles).
 - *Fights between crowds are fast and bloody for the side that breaks*: the pursuit and the
   rear guard (phase 4).
-
+- *Mirror line-vs-line leans by the order of sides* (`m_lines` against `m_even_swap`, both
+  tracked rows): swapping which side plays "ours" moves the lean (28/48 for `m_lines`,
+  38/60 for `m_even_swap` against `m_even`'s 45/53), so the lean is the order of sides,
+  not the rule.
 ## 15. Build notes: phase 4
 
 What was built: **the charge** (one who covers the last `charge_r` to its foe at speed, in a group

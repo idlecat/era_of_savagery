@@ -394,7 +394,8 @@ A second of work yields
 - **Techniques:** small permanent gains from inventions (smoking meat, bone setting).
 - **Culture:** a tradition's lean, up to ×1.2 on one kind of work.
 - **The land:** each extra hand on the same patch adds less than the last. Over-harvest
-  thins game and tires soil until the patch is rested.
+  thins game **[built: herds and nodes deplete and regrow, `regrow`]** and tires soil
+  until the patch is rested **[designed: no soil fatigue in the code yet; E.1]**.
 - **Also multiplied in:** morale, fatigue, the tribe's mood, weather, darkness.
 
 ### 8.2 The kinds of work (built)
@@ -437,6 +438,11 @@ making them is upkeep charged to that work's need.
 ---
 
 ## 9. Choosing work: the society model
+
+*The derivations — channel values, the price formula's terms and their fit, keep and civic
+— are society.md's (§4–§8, and §10 for the needs); this section keeps the behaviour only:
+what a person, a Steward or a career does under them. Where the two files overlap, society.md
+is the model and this is the rule.*
 
 ### 9.1 Nine needs (built)
 
@@ -885,7 +891,10 @@ price as the town spreads, so walls and roads come when they pay.
 ### 13.1 Levels (built)
 
 One ladder for each settlement and the tribe, climbed in order by people, beds and the
-methods in use:
+methods in use. The one source for every size and gate is `config/society.json` `levels`:
+`reach` is what the game asks for at that level (below); `N` is the model's population
+size, what the calculator's share table (society.md §6) is solved for — two readings of
+the same rows, not two numbers.
 
 | Level | Reached with |
 |---|---|
@@ -1165,7 +1174,10 @@ ill fame (rule 8) the second; others (a rich find) can ride the same rules later
    because fame and trust travel further; deaths 35 → 47 on those seeds but level on 20
    others (49, 49), within the games' spread. In camp (off work at home: eating, idle, at an idle act) each
    person talks every second with someone else in camp, picked at random: this is where
-   those who work apart hear each other. People of an outpost live, eat and work there, so
+   those who work apart hear each other. (A **small-world assumption**: camp talk ignores
+   hearth proximity, so news and methods go homogeneous at any size; if knowledge pockets
+   across families should ever matter, weight it by hearth proximity — measurable as
+   gossip's time-to-common-talk rising with size.) People of an outpost live, eat and work there, so
    its news reaches the village only with someone who passes, and the other way round.
 4. **Trust follows the ties.** The chance grows with the bond between the two: kin and
    close friends tell each other almost everything, strangers some of it, and rivals
